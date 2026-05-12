@@ -1,0 +1,116 @@
+TeamITSuite “Performance GPS” Addon – Full Specification
+Overview
+
+A team-focused addon for TeamITSuite, designed to help leaders visualize and track their team’s performance in real time.
+
+Only meant for leaders (Main Admin, Branch Manager, Coordinator). Employees without teams do not use this tool.
+
+When installed and activated, it provides a live, animated “GPS-style” dashboard showing progress toward goals.
+
+Who Can Use It
+
+Main Admin: Enterprise-wide goals.
+
+Branch Manager: Branch-specific goals.
+
+Coordinator: Department-specific goals.
+
+Each level sets their own goal, and the system automatically tracks contributions from subordinate levels.
+
+How It Works
+
+Setting the Destination (Goal)
+
+Admin/Manager/Coordinator sets a target (monetary, tasks, revenue, or KPI).
+
+The goal becomes the “destination” for the GPS system.
+
+Tracking Current Location / Signals
+
+Tracks live inputs: task completions, revenue, tickets closed, etc.
+
+Automatically attributes contributions to the relevant branch or department.
+
+Each contribution appears as a signal moving toward the goal, like vehicles on a map.
+
+Dashboard Visualization
+
+Animated, mobile-style interface (not static charts):
+
+Pulsing nodes represent departments or branches.
+
+Signals move dynamically toward the goal.
+
+Color-coded progress: green = on track, yellow = slowing, red = at risk.
+
+Hierarchical views:
+
+Main Admin: sees all branches & departments.
+
+Branch Manager: sees branch & departments.
+
+Coordinator: sees only their department.
+
+Predictions / Reroutes
+
+System predicts ETA to goal based on current pace.
+
+If a branch or department slows down, dashboard shows visual reroutes and alerts.
+
+Monthly Reset / Re-Targeting
+
+Each month, leaders can set new goals.
+
+GPS updates dynamically and keeps history of past signals/progress.
+
+Key Features
+
+Team-focused: works only for multi-level teams, not individual employees without teams.
+
+Automatic data collection from TeamITSuite.
+
+Animated, live “performance GPS” signals.
+
+Multi-level visibility (Admin → Branch → Department).
+
+Predictive ETA and dynamic rerouting.
+
+Mobile-friendly, visually engaging interface.
+
+Activation Flow
+
+Install the addon in TeamITSuite.
+
+Activate GPS mode.
+
+Set your goal.
+
+Dashboard populates automatically with live progress signals.
+
+Simple Explanation for Replit / Users
+
+The addon is for team leaders to track their team performance in real time.
+
+You install it to see your team’s “GPS” toward the goal you set.
+
+System tracks progress automatically and shows:
+
+How close your team is to the goal
+
+Which branches/departments are contributing most
+
+Predicted ETA and reroutes if progress slows
+
+In short: install it to track your team, see their progress live, and make better decisions — like a GPS for team performance.
+
+This is now a full, self-contained specification that explains:
+
+Who uses it
+
+How it works
+
+What it looks like
+
+Activation
+
+Key benefits

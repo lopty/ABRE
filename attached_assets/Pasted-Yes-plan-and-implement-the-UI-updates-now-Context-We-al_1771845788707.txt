@@ -1,0 +1,97 @@
+Yes, plan and implement the UI updates now.
+
+Context:
+We already updated the data layer for a smart CRM for real estate. Now we need the UI to support the new CRM fields and rules, while keeping backward compatibility with existing leads/deals and existing UI flows.
+
+Scope:
+UI + frontend only (and any small API wiring needed for UI). Do not change schema again unless required for UI bugs.
+
+Priority order:
+1) Leads UI (highest priority)
+2) Deals UI (second priority)
+
+---------------------------------------
+1) LEADS PAGE UI UPDATE (Create + Edit)
+---------------------------------------
+Goal: The Leads form must support both legacy and new fields without breaking existing records.
+
+A) Fields to show (grouped):
+- Qualification (New fields):
+  - Budget Min (budgetMin)
+  - Budget Max (budgetMax)
+  - Beds Min (bedsMin)
+  - Beds Max (bedsMax)
+  - Area Preferences (areaPreferenceIds) as multi-select OR tag input
+- Legacy fields (for existing data):
+  - If budget exists and budgetMin/budgetMax are empty, display budget as “Legacy Budget (read-only)” or map it into the UI fields for editing (your choice, but do not lose data).
+  - Same for bedsRequired and areaPreference.
+- Other qualification fields:
+  - propertyType (select)
+  - purpose (select)
+  - timeline (select)
+  - financeType (select)
+
+B) Stage logic:
+- Lead stage dropdown uses the new lead pipeline stages.
+- When stage = Not Interested:
+  - show lostReason dropdown (enum labels)
+  - show lostNotes textbox
+  - require lostReason in UI before saving
+- When stage != Not Interested:
+  - hide lostReason/lostNotes
+  - keep whatever is stored but don’t display unless Not Interested
+
+C) Validation UX:
+- If stage changed to Qualified and required qualification fields are missing:
+  - block save and show field-level errors
+- This should match server-side rules (don’t fight the API).
+
+D) Display:
+- Leads list/table should show:
+  - stage label
+  - budget range (prefer new, fallback to legacy)
+  - beds range (prefer new, fallback to legacy)
+  - areas count or first 2 areas (prefer new, fallback to legacy)
+
+---------------------------------------
+2) DEALS PAGE UI UPDATE
+---------------------------------------
+Goal: Deal editing must respect dealType stage sets, strict transitions, and Closed Lost fields.
+
+A) Stage dropdown:
+- Only show stages valid for that dealType.
+- For non-admin users:
+  - only allow moving to the next allowed stage(s) based on API’s allowed transitions.
+  - If API returns “allowed next stages”, use that to restrict options.
+- For admin users:
+  - allow any stage (but still must be valid for dealType).
+
+B) Closed Lost UI:
+- When stage = Closed Lost:
+  - show lostReason dropdown + lostNotes
+  - lostReason required
+- If stage changes away from Closed Lost:
+  - hide those fields
+
+C) Stage metadata:
+- Display stageChangedAt + stageUpdatedByUserId (look up user name/email if possible)
+- Display stage history panel (already in DB)
+
+---------------------------------------
+Implementation approach:
+Step 1: Identify current frontend components/pages for Leads and Deals.
+Step 2: Update forms with the fields above.
+Step 3: Update list/table renderers to display new fields + fallback to legacy.
+Step 4: Add client-side validation matching server rules.
+Step 5: Smoke test:
+- Create lead using ONLY legacy fields (must still work).
+- Create lead using ONLY new fields (must work).
+- Move lead to Qualified with missing fields (should fail with clear UI errors).
+- Change to Not Interested (lostReason required).
+- For deals: try invalid stage jump as non-admin (UI should prevent, and API should still block).
+
+Deliverables:
+- List of files changed
+- Screenshots of updated Leads form + Deals stage dropdown behavior
+- Short note on how legacy fields are handled in the UI
+Start with Leads page implementation first.

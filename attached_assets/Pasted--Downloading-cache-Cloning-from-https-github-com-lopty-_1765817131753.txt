@@ -1,0 +1,175 @@
+==> Downloading cache...
+==> Cloning from https://github.com/lopty/teamitsuite-final
+==> Checking out commit 1341f8b8451ec1fc7dd29de6d16b61d2c9426134 in branch main
+==> Downloaded 418MB in 2s. Extraction took 16s.
+==> Using Node.js version 22.16.0 (default)
+==> Docs on specifying a Node.js version: https://render.com/docs/node-version
+==> Running build command 'npm install --production=false && npm run build'...
+up to date, audited 837 packages in 2s
+107 packages are looking for funding
+  run `npm fund` for details
+14 vulnerabilities (3 low, 7 moderate, 4 high)
+To address issues that do not require attention, run:
+  npm audit fix
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+Run `npm audit` for details.
+> rest-express@1.0.0 build
+> vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist
+vite v5.4.14 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 14 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+==> Uploading build...
+✓ 6268 modules transformed.
+rendering chunks...
+warnings when minifying css:
+▲ [WARNING] Unexpected ".5" [css-syntax-error]
+    <stdin>:18499:10:
+      18499 │ button.p-1.5,
+            ╵           ~~
+▲ [WARNING] Unexpected ".5" [css-syntax-error]
+    <stdin>:18504:10:
+      18504 │ button.p-1.5:hover,
+            ╵           ~~
+▲ [WARNING] Unexpected "#1a1a1a\\]" [css-syntax-error]
+    <stdin>:18877:20:
+      18877 │ .dark .dark\:bg-\[\\#1a1a1a\] {
+            ╵                     ~~~~~~~~~
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /opt/render/project/src/node_modules/jspdf/dist/jspdf.es.min.js is dynamically imported by /opt/render/project/src/client/src/pages/Performance.tsx but also statically imported by /opt/render/project/src/client/src/utils/pdfGenerator.ts, dynamic import will not move module into another chunk.
+computing gzip size...
+../dist/public/index.html                                                           5.55 kB │ gzip:   1.69 kB
+../dist/public/assets/no-results-DkKQF5o7.svg                                      12.58 kB │ gzip:   3.85 kB
+../dist/public/assets/disney-princess-dresses-Cjj8uIOi.jpg                        111.68 kB
+../dist/public/assets/bathroom-essentials-cvlkOIR7.jpg                            124.17 kB
+../dist/public/assets/main_logo_white_text_2_copy_2_1764955985872-BTH2sD63.png    311.42 kB
+../dist/public/assets/main_logo_black_text_copy_2_1764955985872-DiGzzy3A.png      312.45 kB
+../dist/public/assets/apple-smartwatch-BudkkcRE.jpg                               488.57 kB
+../dist/public/assets/home-decor-range-CcM1ybHr.jpg                               915.33 kB
+../dist/public/assets/main_icon_1764962905069-ChU9sp-K.png                      1,030.54 kB
+../dist/public/assets/TrendingNow-D68hljRG.css                                      7.37 kB │ gzip:   1.53 kB
+../dist/public/assets/index-C_M_lxGB.css                                          405.39 kB │ gzip:  54.36 kB
+../dist/public/assets/format-functions-CRMNNJyb.js                                  0.20 kB │ gzip:   0.17 kB
+../dist/public/assets/toPropertyKey-CNebn5TJ.js                                     0.37 kB │ gzip:   0.27 kB
+../dist/public/assets/string-avatar-Dtoks3Rc.js                                     0.49 kB │ gzip:   0.34 kB
+../dist/public/assets/core-DZYcAP_r.js                                              1.43 kB │ gzip:   0.79 kB
+../dist/public/assets/Earnings-DDKrHMud.js                                          1.81 kB │ gzip:   0.95 kB
+../dist/public/assets/Level-yRiCCFz7.js                                             2.41 kB │ gzip:   1.08 kB
+../dist/public/assets/VisitorInsights-DVNu1YqL.js                                   2.52 kB │ gzip:   1.23 kB
+../dist/public/assets/TodaysSales-DJm4fCNS.js                                       3.63 kB │ gzip:   2.30 kB
+../dist/public/assets/Divider-CEqNLnJi.js                                           3.65 kB │ gzip:   1.26 kB
+../dist/public/assets/TopProducts-B56Ci0-T.js                                       5.13 kB │ gzip:   1.80 kB
+../dist/public/assets/LinearProgress-Cuyd4FFX.js                                    6.36 kB │ gzip:   1.87 kB
+../dist/public/assets/TableCell-YBJwMA41.js                                        11.90 kB │ gzip:   3.68 kB
+../dist/public/assets/purify.es-BFmuJLeH.js                                        21.93 kB │ gzip:   8.62 kB
+../dist/public/assets/TrendingNow-Be8tqDkn.js                                     112.42 kB │ gzip:  34.46 kB
+../dist/public/assets/index.es-zeT639DJ.js                                        150.25 kB │ gzip:  51.40 kB
+../dist/public/assets/html2canvas.esm-CBrSDip1.js                                 201.42 kB │ gzip:  48.03 kB
+../dist/public/assets/ReactEChart-CeubgBYZ.js                                     391.73 kB │ gzip: 133.28 kB
+../dist/public/assets/Customers-P-J9rqM5.js                                       464.18 kB │ gzip: 140.35 kB
+../dist/public/assets/CustomerFulfillment-6TGAalxn.js                             669.31 kB │ gzip: 220.75 kB
+../dist/public/assets/index-BlrafDy0.js                                         3,435.00 kB │ gzip: 885.90 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 25.98s
+▲ [WARNING] Duplicate member "sendDailyEmails" in class body [duplicate-class-member]
+    server/dailyEmailService.ts:741:8:
+      741 │   async sendDailyEmails() {
+          ╵         ~~~~~~~~~~~~~~~
+  The original member "sendDailyEmails" is here:
+    server/dailyEmailService.ts:362:8:
+      362 │   async sendDailyEmails() {
+          ╵         ~~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getUsersByRole" in class body [duplicate-class-member]
+    server/storage.ts:630:8:
+      630 │   async getUsersByRole(organizationId: string, userRole: string, ...
+          ╵         ~~~~~~~~~~~~~~
+  The original member "getUsersByRole" is here:
+    server/storage.ts:625:8:
+      625 │   async getUsersByRole(role: string): Promise<User[]> {
+          ╵         ~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getActivePlatformSurveys" in class body [duplicate-class-member]
+    server/storage.ts:2437:8:
+      2437 │   async getActivePlatformSurveys(): Promise<PlatformSurvey[]> {
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~
+  The original member "getActivePlatformSurveys" is here:
+    server/storage.ts:2328:8:
+      2328 │   async getActivePlatformSurveys(): Promise<PlatformSurvey[]> {
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getPlatformSurvey" in class body [duplicate-class-member]
+    server/storage.ts:2445:8:
+      2445 │   async getPlatformSurvey(id: string): Promise<PlatformSurvey | ...
+           ╵         ~~~~~~~~~~~~~~~~~
+  The original member "getPlatformSurvey" is here:
+    server/storage.ts:2305:8:
+      2305 │   async getPlatformSurvey(id: string): Promise<PlatformSurvey | ...
+           ╵         ~~~~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getPlatformSurveyResponses" in class body [duplicate-class-member]
+    server/storage.ts:2471:8:
+      2471 │   async getPlatformSurveyResponses(surveyId: string): Promise<Pl...
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~~~
+  The original member "getPlatformSurveyResponses" is here:
+    server/storage.ts:2463:8:
+      2463 │   async getPlatformSurveyResponses(surveyId: string): Promise<Pl...
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getUserPlatformSurveyResponse" in class body [duplicate-class-member]
+    server/storage.ts:2479:8:
+      2479 │   async getUserPlatformSurveyResponse(surveyId: string, userId: ...
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  The original member "getUserPlatformSurveyResponse" is here:
+    server/storage.ts:2454:8:
+      2454 │   async getUserPlatformSurveyResponse(surveyId: string, userId: ...
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+6 of 20 warnings shown (disable the message limit with --log-limit=0)
+  dist/index.js  1.4mb ⚠️
+⚡ Done in 65ms
+==> Deploying...
+==> Uploaded in 25.0s. Compression took 109.4s
+==> Build successful 🎉
+==> No open ports detected, continuing to scan...
+==> Docs on specifying a port: https://render.com/docs/web-services#port-binding
+==> Running 'npm run start'
+> rest-express@1.0.0 start
+> NODE_ENV=production node dist/index.js
+node:internal/modules/package_json_reader:256
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'googleapis' imported from /opt/render/project/src/dist/index.js
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:256:9)
+    at packageResolve (node:internal/modules/esm/resolve:768:81)
+    at moduleResolve (node:internal/modules/esm/resolve:854:18)
+    at defaultResolve (node:internal/modules/esm/resolve:984:11)
+    at ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:704:25)
+    at ModuleLoader.resolve (node:internal/modules/esm/loader:687:38)
+    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38)
+    at ModuleJob._link (node:internal/modules/esm/module_job:137:49) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+Node.js v22.16.0
+==> Exited with status 1
+==> Common ways to troubleshoot your deploy: https://render.com/docs/troubleshooting-deploys
+==> Running 'npm run start'
+> rest-express@1.0.0 start
+> NODE_ENV=production node dist/index.js
+node:internal/modules/package_json_reader:256
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'googleapis' imported from /opt/render/project/src/dist/index.js
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:256:9)
+    at packageResolve (node:internal/modules/esm/resolve:768:81)
+    at moduleResolve (node:internal/modules/esm/resolve:854:18)
+    at defaultResolve (node:internal/modules/esm/resolve:984:11)
+    at ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:704:25)
+    at ModuleLoader.resolve (node:internal/modules/esm/loader:687:38)
+    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38)
+    at ModuleJob._link (node:internal/modules/esm/module_job:137:49) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+Node.js v22.16.0
+Need

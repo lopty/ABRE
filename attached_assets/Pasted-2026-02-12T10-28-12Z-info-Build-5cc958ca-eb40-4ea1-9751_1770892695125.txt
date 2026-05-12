@@ -1,0 +1,64 @@
+2026-02-12T10:28:12Z info: Build: 5cc958ca-eb40-4ea1-9751-34f6265563d8
+2026-02-12T10:28:12Z info: Running Security Scan
+2026-02-12T10:28:32Z info: Connecting to builder
+2026-02-12T10:28:33Z info: Builder connected
+2026-02-12T10:28:34Z info: Installing packages
+2026-02-12T10:28:36Z info: Starting Build
+
+> abre@1.0.0 build
+> vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist
+
+
+vite v6.4.1 building for production...
+
+transforming...
+
+✓ 7505 modules transformed.
+
+rendering chunks...
+
+computing gzip size...
+
+../dist/public/index.html                              3.36 kB │ gzip:   1.15 kB
+
+✓ built in 17.59s
+
+▲ [WARNING] Duplicate member "getPlatformSurvey" in class body [duplicate-class-member]
+
+    server/storage.ts:2484:8:
+      2484 │   async getPlatformSurvey(id: string): Promise<PlatformSurvey | ...
+           ╵         ~~~~~~~~~~~~~~~~~
+
+  The original member "getPlatformSurvey" is here:
+
+    server/storage.ts:2344:8:
+      2344 │   async getPlatformSurvey(id: string): Promise<PlatformSurvey | ...
+           ╵         ~~~~~~~~~~~~~~~~~
+
+
+npm notice
+npm notice New major version of npm available! 10.8.2 -> 11.10.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.10.0
+npm notice To update run: npm install -g npm@11.10.0
+npm notice
+
+2026-02-12T10:29:00Z info: Pushing pid1 binary layer...
+2026-02-12T10:29:07Z info: Pushing Repl layer...
+2026-02-12T10:29:07Z info: Pushing hosting layer...
+2026-02-12T10:29:08Z info: Retrieved cached nix layer
+2026-02-12T10:29:08Z info: Created hosting layer
+2026-02-12T10:29:10Z info: Created pid1 binary layer
+2026-02-12T10:32:35Z info: Pushing Repl (cache) layer...
+2026-02-12T10:32:36Z info: Created Repl (cache) layer
+2026-02-12T10:32:45Z info: Pushed image manifest
+2026-02-12T10:32:49Z info: Pushed soci index manifest
+2026-02-12T10:32:53Z info: Creating Autoscale service
+metasidecar: loaded enterprise status from environment is_enterprise=false
+forwarding local port 5000 to external port 80 (mapped as 1104)
+Requirement already satisfied: typing-inspection>=0.4.2 in ./.pythonlibs/lib/python3.11/site-packages (from fastapi->-r scraper/requirements.txt (line 1)) (0.4.2)
+Requirement already satisfied: h11>=0.8 in ./.pythonlibs/lib/python3.11/site-packages (from uvicorn->-r scraper/requirements.txt (line 2)) (0.16.0)
+INFO:     Started server process [43]
+INFO:     Application startup complete.
+✅ Email automation scheduler started successfully
+INFO:     Uvicorn running on http://0.0.0.0:8099 (Press CTRL+C to quit)
+2026-02-12T10:37:53Z error: The deployment is failing health checks. This can happen if the application isn't responding, responds with an error, or doesn't respond in time. Health checks are sent to the / endpoint by default and must respond as soon as possible. Make sure that the / endpoint is implemented and returns a 200 status code in a timely manner. Avoid doing expensive or long running operations on the / endpoint, prefer deferring them to a different route. Check the logs for more information.

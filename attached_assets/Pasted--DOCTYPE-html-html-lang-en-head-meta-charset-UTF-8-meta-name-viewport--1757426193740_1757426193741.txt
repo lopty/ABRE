@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    
+    <!-- Primary Meta Tags -->
+    <title>Team-IT - Enterprise Productivity Management Software & Team Collaboration</title>
+    <meta name="description" content="The only AI-powered Human OS for Managing, troubleshooting and fixing teams." />
+    
+    <!-- PWA Meta Tags -->
+    <meta name="application-name" content="Team-IT Dashboard" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Team-IT" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#8B5CF6" />
+    
+    <!-- Icons and Manifest - Multiple sizes for Chrome/Opera compatibility -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2025-chrome" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/team-it-icon.png?v=2025-chrome" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/team-it-icon.png?v=2025-chrome" />
+    <link rel="shortcut icon" type="image/x-icon" href="/teamit-icon.ico?v=2025-chrome" />
+    <link rel="manifest" href="/manifest.json" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" sizes="152x152" href="/team-it-icon.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/team-it-icon.png" />
+    
+    <!-- Splash Screen -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    
+    <!-- Windows Metro Tiles -->
+    <meta name="msapplication-TileColor" content="#8B5CF6" />
+    <meta name="msapplication-TileImage" content="/team-it-icon.png" />
+    <meta name="msapplication-config" content="none" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    
+    <!-- Service Worker Registration -->
+    <script>
+      // Register service worker for PWA functionality
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then((registration) => {
+              console.log('Service Worker registered successfully:', registration.scope);
+              
+              // Check for updates
+              registration.addEventListener('updatefound', () => {
+                const newWorker = registration.installing;
+                if (newWorker) {
+                  newWorker.addEventListener('statechange', () => {
+                    if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                      // New content is available, notify user
+                      if (confirm('A new version of Team-IT is available. Reload to update?')) {
+                        window.location.reload();
+                      }
+                    }
+                  });
+                }
+              });
+            })
+            .catch((error) => {
+              console.log('Service Worker registration failed:', error);
+            });
+        });
+      }
+      
+      // Handle app install banner
+      let deferredPrompt;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        // Prevent the mini-infobar from appearing on mobile
+        e.preventDefault();
+        // Stash the event so it can be triggered later
+        deferredPrompt = e;
+        // Show custom install button/banner if needed
+        console.log('Install prompt available');
+      });
+      
+      // Track installation
+      window.addEventListener('appinstalled', (evt) => {
+        console.log('App was installed successfully');
+        // Track analytics if needed
+      });
+    </script>
+
+  </body>
+</html>

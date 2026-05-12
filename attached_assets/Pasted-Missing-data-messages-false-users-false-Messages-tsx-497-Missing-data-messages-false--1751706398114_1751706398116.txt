@@ -1,0 +1,118 @@
+Missing data: 
+{messages: false, users: false}
+Messages.tsx:497 Missing data: 
+{messages: false, users: false}
+Messages.tsx:497 Missing data: 
+{messages: false, users: true}
+Messages.tsx:497 Missing data: 
+{messages: false, users: true}
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+Messages.tsx:538 🔍 CHAT DEBUG: No conversations found but unread count exists
+Messages.tsx:539 📊 Unread counts: 
+{totalUnreadChats: 1, unreadCountsByChat: {…}}
+Messages.tsx:540 📝 Total messages: 1
+Messages.tsx:541 👥 Total users: 1
+Messages.tsx:542 🔑 Current user ID: cb104dea-268a-478e-bb1e-378726e6cca7
+Messages.tsx:545 📨 All messages: 
+[{…}]
+Messages.tsx:556 👤 All users: 
+[{…}]
+﻿
+
+New performance insights
+The Performance > Insights tab gets new insights: duplicated JavaScript, modern HTTP, and use efficient cache lifetimes.
+
+Click events to keep them highlighted in Performance
+Click items in Summary, Bottom-up, Call tree, and Event log tables to keep the corresponding events highlighted in the trace and dim the rest.
+
+Filter cookies in Privacy and security
+The cookies table in the 'Privacy and security' panel gets a filter, so you can quickly find the cookie you want to inspect.

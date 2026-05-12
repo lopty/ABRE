@@ -1,0 +1,1872 @@
+import React, { useState, useEffect } from 'react';
+import { useApi, apiCall } from '../hooks/useApi';
+import { useAuth } from '../contexts/AuthContext';
+import { useCurrency } from '../contexts/CurrencyContext';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import PremiumIcon from '../components/PremiumIcon';
+
+import { 
+  generateAnalyticsReport,
+  generateTaskReport,
+  generateRoleBasedReport,
+  generateDepartmentReport
+} from '../utils/pdfGenerator';
+import { 
+  calculateTaskAnalytics,
+  generateTaskTimeline,
+  filterTasksByCreatedDate,
+  filterTasksByCompletedDate,
+  filterTasksByApprovalDate
+} from '../utils/taskAnalytics';
+import AnimatedBackground from '../components/AnimatedBackground';
+import { useAnimation } from '../contexts/AnimationContext';
+import CurrencySelector from '../components/CurrencySelector';
+import { 
+  BarChart3, 
+  TrendingUp, 
+  AlertTriangle, 
+  Users, 
+  CheckSquare, 
+  Clock, 
+  Calendar, 
+  Download, 
+  Filter, 
+  Search, 
+  ChevronDown, 
+  ChevronUp, 
+  ArrowUpDown,
+  Star,
+  DollarSign,
+  Target,
+  Award,
+  Zap
+} from 'lucide-react';
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  ResponsiveContainer, 
+  PieChart, 
+  Pie, 
+  Cell, 
+  LineChart, 
+  Line, 
+  Legend, 
+  AreaChart, 
+  Area 
+} from 'recharts';
+
+const Analytics: React.FC = () => {
+  const { user, token } = useAuth();
+  const { formatCurrency } = useCurrency();
+  const { animationType } = useAnimation();
+  const { hasFeature, getUpgradeMessage } = useSubscription();
+  const [dateRange, setDateRange] = useState('30');
+
+  // Initialize all state hooks before any conditional returns
+  const [startDate, setStartDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 30);
+    return date.toISOString().split('T')[0];
+  });
+  const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [showFilters, setShowFilters] = useState(false);
+  const [activeTab, setActiveTab] = useState('performance');
+  const [selectedBranch, setSelectedBranch] = useState('all');
+  const [selectedDepartment, setSelectedDepartment] = useState('all');
+  const [selectedUser, setSelectedUser] = useState('all');
+  
+  // ALL HOOKS MUST BE CALLED BEFORE ANY CONDITIONAL RETURNS
+  const { data: tasks } = useApi('/api/tasks');
+  const { data: users } = useApi('/api/users');
+  const { data: branches } = useApi('/api/branches');
+  const { data: departments } = useApi('/api/departments');
+  const { data: meetings } = useApi('/api/meetings');
+  const { data: organization } = useApi('/api/organization');
+  
+  // Check if analytics is available
+  const canAccessAnalytics = hasFeature('analytics');
+  
+  // Show appropriate message if feature is not available
+  if (!canAccessAnalytics) {
+    const isAdmin = user?.role === 'Admin';
+    
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+        <div className="max-w-md mx-auto text-center p-8">
+          <div className="w-16 h-16 mx-auto mb-6 rounded-full flex items-center justify-center bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg">
+            <BarChart3 className="h-8 w-8 text-white" strokeWidth={1.5} />
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
+            Analytics Dashboard
+          </h2>
+          <p className="text-gray-600 dark:text-gray-400 mb-6">
+            {isAdmin 
+              ? "Advanced analytics including performance charts, revenue tracking, and team insights are available with TEAM plan or higher. Upgrade to access all features!"
+              : "Your company is on a free plan. You can't access this feature."
+            }
+          </p>
+          {isAdmin && (
+            <button
+              onClick={() => window.location.href = '/subscription-upgrade'}
+              className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-medium transition-colors"
+            >
+              Upgrade to Unlock
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Generate performance data using standardized system
+  const generatePerformanceData = () => {
+    if (!tasks || !users) return [];
+    
+    // Get date range for standardized time filtering
+    const timeRange = {
+      startDate: new Date(startDate),
+      endDate: (() => {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999); // Include the entire end day
+        return end;
+      })()
+    };
+    
+    // Use standardized timeline generation
+    const timeline = generateTaskTimeline(tasks, timeRange, user?.role, user?.id, user?.branchId, user?.departmentId);
+
+    // Apply UI filter selections and regenerate timeline with filtered data
+    let relevantTasks = tasks;
+    let relevantUsers = users;
+    
+    if (selectedBranch !== 'all') {
+      const branchUsers = users.filter((u: any) => u.branchId === selectedBranch);
+      const userIds = branchUsers.map((u: any) => u.id);
+      relevantTasks = relevantTasks.filter((task: any) => userIds.includes(task.assigneeId));
+      relevantUsers = branchUsers;
+    }
+    
+    if (selectedDepartment !== 'all') {
+      const deptUsers = users.filter((u: any) => u.departmentId === selectedDepartment);
+      const userIds = deptUsers.map((u: any) => u.id);
+      relevantTasks = relevantTasks.filter((task: any) => userIds.includes(task.assigneeId));
+      relevantUsers = deptUsers;
+    }
+    
+    if (selectedUser !== 'all') {
+      relevantTasks = relevantTasks.filter((task: any) => task.assigneeId === selectedUser);
+      relevantUsers = relevantUsers.filter((u: any) => u.id === selectedUser);
+    }
+    
+    // Generate final timeline with all filters applied
+    const filteredTimeline = generateTaskTimeline(relevantTasks, timeRange, user?.role, user?.id, user?.branchId, user?.departmentId);
+    // Return standardized timeline data
+    return filteredTimeline.map((day: any) => ({
+      date: day.date,
+      tasks: day.tasksCreated,
+      completed: day.tasksCompleted,
+      completion: day.completionRate,
+      sales: day.revenue,
+      rating: day.averageRating
+    }));
+  };
+
+  // Get days in date range
+  const getDaysInRange = (start: Date, end: Date) => {
+    const days = [];
+    let currentDate = new Date(start);
+    
+    while (currentDate <= end) {
+      days.push(new Date(currentDate));
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+    
+    return days;
+  };
+
+  // Generate task distribution data
+  const generateTaskDistribution = () => {
+    if (!tasks) return [];
+    
+    // Get date range
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+    
+    // Filter tasks by date range using approval date for revenue accuracy
+    let filteredTasks = tasks.filter((task: any) => {
+      // For revenue calculations, use approval date when available, otherwise creation date
+      const taskDate = task.approvedAt ? new Date(task.approvedAt) : new Date(task.createdAt);
+      return taskDate >= start && taskDate <= end;
+    });
+
+    // Server already filters tasks by role, apply only UI filter selections
+    if (selectedBranch !== 'all') {
+      const branchUsers = users?.filter((u: any) => u.branchId === selectedBranch) || [];
+      const userIds = branchUsers.map((u: any) => u.id);
+      filteredTasks = filteredTasks.filter((task: any) => userIds.includes(task.assigneeId));
+    }
+    
+    if (selectedDepartment !== 'all') {
+      const deptUsers = users?.filter((u: any) => u.departmentId === selectedDepartment) || [];
+      const userIds = deptUsers.map((u: any) => u.id);
+      filteredTasks = filteredTasks.filter((task: any) => userIds.includes(task.assigneeId));
+    }
+    
+    if (selectedUser !== 'all') {
+      filteredTasks = filteredTasks.filter((task: any) => task.assigneeId === selectedUser);
+    }
+    
+    // Count tasks by status
+    const statusCounts = {
+      Completed: filteredTasks.filter((t: any) => t.status === 'Completed').length,
+      'In Progress': filteredTasks.filter((t: any) => t.status === 'In Progress').length,
+      Pending: filteredTasks.filter((t: any) => t.status === 'Pending').length
+    };
+    
+    // Count tasks by priority
+    const priorityCounts = {
+      High: filteredTasks.filter((t: any) => t.priority === 'High').length,
+      Medium: filteredTasks.filter((t: any) => t.priority === 'Medium').length,
+      Low: filteredTasks.filter((t: any) => t.priority === 'Low').length
+    };
+    
+    // Count tasks by type
+    const typeCounts = {
+      Sales: filteredTasks.filter((t: any) => t.type === 'Sales').length,
+      Operations: filteredTasks.filter((t: any) => t.type === 'Operations').length
+    };
+    
+    return {
+      status: [
+        { name: 'Completed', value: statusCounts.Completed, color: '#10B981' },
+        { name: 'In Progress', value: statusCounts['In Progress'], color: '#3B82F6' },
+        { name: 'Pending', value: statusCounts.Pending, color: '#F59E0B' }
+      ],
+      priority: [
+        { name: 'High', value: priorityCounts.High, color: '#EF4444' },
+        { name: 'Medium', value: priorityCounts.Medium, color: '#F59E0B' },
+        { name: 'Low', value: priorityCounts.Low, color: '#10B981' }
+      ],
+      type: [
+        { name: 'Sales', value: typeCounts.Sales, color: '#8B5CF6' },
+        { name: 'Operations', value: typeCounts.Operations, color: '#3B82F6' }
+      ]
+    };
+  };
+
+  // Generate user performance data
+  const generateUserPerformanceData = () => {
+    if (!tasks || !users) return [];
+    
+    // Get date range
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+    
+    // Filter tasks by date range using approval date for revenue accuracy
+    let filteredTasks = tasks.filter((task: any) => {
+      // For revenue calculations, use approval date when available, otherwise creation date
+      const taskDate = task.approvedAt ? new Date(task.approvedAt) : new Date(task.createdAt);
+      return taskDate >= start && taskDate <= end;
+    });
+
+    // Server already filters tasks and users by role, apply only UI filter selections
+    let relevantUsers = users;
+    let relevantTasks = filteredTasks;
+    
+    if (selectedBranch !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.branchId === selectedBranch);
+    }
+    
+    if (selectedDepartment !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.departmentId === selectedDepartment);
+    }
+    
+    if (selectedUser !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.id === selectedUser);
+    }
+    
+    // Calculate performance metrics for each user
+    return relevantUsers.map((user: any) => {
+      const userTasks = relevantTasks.filter((task: any) => task.assigneeId === user.id);
+      const completedTasks = userTasks.filter((task: any) => task.status === 'Completed');
+      const totalRating = completedTasks.reduce((sum: number, task: any) => sum + (task.rating || 0), 0);
+      const maxRating = completedTasks.length * 5;
+      const performance = maxRating > 0 ? Math.round((totalRating / maxRating) * 100) : 0;
+      const salesRevenue = userTasks
+        .filter((task: any) => task.type === 'Sales' && task.salesApproved && parseFloat(task.salesApproved) > 0 && task.approvedAt)
+        .reduce((sum: number, task: any) => sum + parseFloat(task.salesApproved), 0);
+      
+      return {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        performance,
+        tasks: userTasks.length,
+        completed: completedTasks.length,
+        completion: userTasks.length > 0 ? Math.round((completedTasks.length / userTasks.length) * 100) : 0,
+        rating: completedTasks.length > 0 ? (totalRating / completedTasks.length).toFixed(1) : 0,
+        sales: salesRevenue
+      };
+    }).sort((a, b) => b.performance - a.performance);
+  };
+
+  // Generate anomaly detection data
+  const generateAnomalyData = () => {
+    if (!tasks || !users) return [];
+    
+    // Get date range
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+    
+    // Filter tasks by date range using approval date for revenue accuracy
+    let filteredTasks = tasks.filter((task: any) => {
+      // For revenue calculations, use approval date when available, otherwise creation date
+      const taskDate = task.approvedAt ? new Date(task.approvedAt) : new Date(task.createdAt);
+      return taskDate >= start && taskDate <= end;
+    });
+
+    // Server already filters tasks and users by role, apply only UI filter selections
+    let relevantUsers = users;
+    let relevantTasks = filteredTasks;
+    
+    if (selectedBranch !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.branchId === selectedBranch);
+    }
+    
+    if (selectedDepartment !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.departmentId === selectedDepartment);
+    }
+    
+    if (selectedUser !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.id === selectedUser);
+    }
+    
+    // Calculate anomaly metrics for each user
+    return relevantUsers.map((user: any) => {
+      const userTasks = relevantTasks.filter((task: any) => task.assigneeId === user.id);
+      const completedTasks = userTasks.filter((task: any) => task.status === 'Completed');
+      const overdueTasks = userTasks.filter((task: any) => {
+        if (task.status === 'Completed') return false;
+        const dueDate = new Date(task.dueDate);
+        return dueDate < new Date();
+      });
+      
+      // Calculate completion rate
+      const completionRate = userTasks.length > 0 ? (completedTasks.length / userTasks.length) * 100 : 0;
+      
+      // Calculate average task completion time (in days)
+      const completionTimes = completedTasks.map((task: any) => {
+        if (!task.completedAt) return 0;
+        const created = new Date(task.createdAt).getTime();
+        const completed = new Date(task.completedAt).getTime();
+        return (completed - created) / (1000 * 60 * 60 * 24); // Convert to days
+      });
+      
+      const avgCompletionTime = completionTimes.length > 0 
+        ? completionTimes.reduce((sum, time) => sum + time, 0) / completionTimes.length 
+        : 0;
+      
+      // Calculate anomaly score (higher is more anomalous)
+      // Factors: low completion rate, high overdue tasks, inconsistent completion times
+      const completionRateScore = Math.max(0, 100 - completionRate);
+      const overdueScore = overdueTasks.length * 10;
+      
+      // Calculate standard deviation of completion times
+      const mean = avgCompletionTime;
+      const variance = completionTimes.length > 0
+        ? completionTimes.reduce((sum, time) => sum + Math.pow(time - mean, 2), 0) / completionTimes.length
+        : 0;
+      const stdDev = Math.sqrt(variance);
+      
+      // Normalize and combine scores
+      const anomalyScore = (completionRateScore * 0.4) + (overdueScore * 0.4) + (stdDev * 5);
+      
+      return {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        anomalyScore: Math.min(100, Math.round(anomalyScore)),
+        completionRate: Math.round(completionRate),
+        overdueTasks: overdueTasks.length,
+        avgCompletionTime: avgCompletionTime.toFixed(1),
+        stdDevCompletionTime: stdDev.toFixed(1),
+        totalTasks: userTasks.length
+      };
+    }).sort((a, b) => b.anomalyScore - a.anomalyScore);
+  };
+
+  // Generate silent performers data
+  const generateSilentPerformers = () => {
+    if (!tasks || !users) return [];
+    
+    // Get date range
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+    
+    // Filter tasks by date range
+    let filteredTasks = tasks.filter((task: any) => {
+      const taskDate = new Date(task.createdAt);
+      return taskDate >= start && taskDate <= end;
+    });
+
+    // Server already filters tasks and users by role, apply only UI filter selections
+    let relevantUsers = users;
+    let relevantTasks = filteredTasks;
+    
+    if (selectedBranch !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.branchId === selectedBranch);
+    }
+    
+    if (selectedDepartment !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.departmentId === selectedDepartment);
+    }
+    
+    if (selectedUser !== 'all') {
+      relevantUsers = relevantUsers.filter((u: any) => u.id === selectedUser);
+    }
+    
+    // Calculate silent performer metrics for each user
+    return relevantUsers.map((user: any) => {
+      const userTasks = relevantTasks.filter((task: any) => task.assigneeId === user.id);
+      const completedTasks = userTasks.filter((task: any) => task.status === 'Completed');
+      const highValueTasks = completedTasks.filter((task: any) => 
+        (task.type === 'Sales' && parseFloat(task.salesApproved || '0') > 5000) || 
+        (task.priority === 'High')
+      );
+      
+      // Calculate quality score (average rating)
+      const totalRating = completedTasks.reduce((sum: number, task: any) => sum + (task.rating || 0), 0);
+      const avgRating = completedTasks.length > 0 ? totalRating / completedTasks.length : 0;
+      
+      // Calculate consistency score
+      // Higher score for users who consistently complete tasks on time
+      const onTimeTasks = completedTasks.filter((task: any) => {
+        if (!task.completedAt) return false;
+        const dueDate = new Date(task.dueDate);
+        const completedDate = new Date(task.completedAt);
+        return completedDate <= dueDate;
+      });
+      
+      const consistencyScore = completedTasks.length > 0 
+        ? (onTimeTasks.length / completedTasks.length) * 100 
+        : 0;
+      
+      // Calculate silent performer score
+      // High value = high quality + high consistency + high value tasks + not in top performers by volume
+      const qualityScore = avgRating * 20; // Convert 0-5 to 0-100
+      const valueScore = highValueTasks.length * 10;
+      
+      // Silent performers have high quality but may not have the highest task volume
+      const silentScore = (qualityScore * 0.4) + (consistencyScore * 0.3) + (valueScore * 0.3);
+      
+      return {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        silentScore: Math.round(silentScore),
+        qualityScore: Math.round(qualityScore),
+        consistencyScore: Math.round(consistencyScore),
+        valueScore: Math.round(valueScore),
+        completedTasks: completedTasks.length,
+        highValueTasks: highValueTasks.length,
+        avgRating: avgRating.toFixed(1)
+      };
+    }).sort((a, b) => b.silentScore - a.silentScore);
+  };
+
+  const performanceData = generatePerformanceData();
+  const taskDistribution = generateTaskDistribution();
+  const userPerformance = generateUserPerformanceData();
+  const anomalyData = generateAnomalyData();
+  const silentPerformers = generateSilentPerformers();
+
+  const getBrandingData = async () => {
+    let organizationBranding;
+    try {
+      const brandingResponse = await apiCall('/api/organization/branding', { token: token! });
+      organizationBranding = {
+        name: brandingResponse?.name || organization?.name || 'Team-IT',
+        logoData: brandingResponse?.logoData || null,
+        primaryColor: brandingResponse?.primaryColor || '#2563eb',
+        email: organization?.email || null
+      };
+    } catch (brandingError) {
+      console.warn('Failed to fetch organization branding, using fallback:', brandingError);
+      organizationBranding = {
+        name: organization?.name || 'Team-IT',
+        logoData: null,
+        primaryColor: '#2563eb',
+        email: organization?.email || null
+      };
+    }
+    return organizationBranding;
+  };
+
+  const exportAnalyticsPDF = async () => {
+    try {
+      console.log('Starting PDF export for tab:', activeTab);
+      
+      // Validate required data exists
+      if (!tasks || !users || !departments) {
+        alert('Loading data... Please wait and try again.');
+        return;
+      }
+      
+      const organizationBranding = await getBrandingData();
+      console.log('Organization branding:', organizationBranding);
+      let doc, filename;
+
+      switch (activeTab) {
+        case 'performance':
+          if (!userPerformance || userPerformance.length === 0) {
+            alert('No performance data available for export.');
+            return;
+          }
+          
+          const analyticsData = {
+            totalUsers: users.length,
+            totalTasks: tasks.length,
+            completedTasks: tasks.filter(t => t.status === 'Completed').length,
+            completionRate: tasks.length > 0 ? Math.round((tasks.filter(t => t.status === 'Completed').length / tasks.length) * 100) : 0,
+            metrics: {
+              averageRating: tasks.filter(t => t.rating).length > 0 
+                ? (tasks.filter(t => t.rating).reduce((acc, t) => acc + t.rating, 0) / tasks.filter(t => t.rating).length).toFixed(1)
+                : 'N/A',
+              onTimeRate: tasks.length > 0 ? Math.round((tasks.filter(t => t.status === 'Completed' && new Date(t.dueDate) >= new Date(t.updatedAt || t.createdAt)).length / tasks.length) * 100) : 0,
+              totalRevenue: tasks.filter(t => t.type === 'Sales' && t.salesApproved && parseFloat(t.salesApproved) > 0).reduce((acc, t) => acc + parseFloat(t.salesApproved), 0) || 0,
+              highPriorityTasks: tasks.filter(t => t.priority === 'High').length
+            },
+            topPerformers: userPerformance.slice(0, 10).map(user => ({
+              name: user.name || 'Unknown User',
+              role: user.role || 'Employee',
+              completionRate: user.completionRate || 0,
+              averageRating: user.averageRating || 'N/A'
+            }))
+          };
+          console.log('Analytics data:', analyticsData);
+          doc = await generateAnalyticsReport(analyticsData, organizationBranding);
+          console.log('PDF generated successfully');
+          filename = `${organizationBranding.name.toLowerCase().replace(/\s+/g, '-')}-performance-analytics-${new Date().toISOString().split('T')[0]}.pdf`;
+          break;
+
+        case 'tasks':
+          if (!taskDistribution || taskDistribution.length === 0) {
+            alert('No task distribution data available for export.');
+            return;
+          }
+          
+          const deptData = {
+            departments: taskDistribution.map(dept => {
+              // Find department record and calculate actual ratings
+              const deptRecord = departments.find(d => d.name === dept.name);
+              const deptUsers = users.filter(u => u.departmentId === deptRecord?.id);
+              const deptUserIds = deptUsers.map(u => u.id);
+              const deptTasks = tasks.filter(t => deptUserIds.includes(t.assigneeId));
+              const completedDeptTasks = deptTasks.filter(t => t.status === 'Completed');
+              const ratedDeptTasks = completedDeptTasks.filter(t => t.rating);
+              
+              const actualRating = ratedDeptTasks.length > 0 
+                ? (ratedDeptTasks.reduce((acc, t) => acc + t.rating, 0) / ratedDeptTasks.length).toFixed(1)
+                : 'N/A';
+              
+              return {
+                name: dept.name || 'Unknown Department',
+                totalTasks: dept.totalTasks || 0,
+                completedTasks: dept.completedTasks || 0,
+                completionRate: dept.completionRate || 0,
+                pendingTasks: dept.pendingTasks || 0,
+                averageRating: actualRating
+              };
+            })
+          };
+          console.log('Task distribution data:', deptData);
+          doc = await generateDepartmentReport(deptData, organizationBranding);
+          filename = `${organizationBranding.name.toLowerCase().replace(/\s+/g, '-')}-task-distribution-${new Date().toISOString().split('T')[0]}.pdf`;
+          break;
+
+        case 'users':
+          if (!userPerformance || userPerformance.length === 0) {
+            alert('No user performance data available for export.');
+            return;
+          }
+          
+          const userData = {
+            role: 'All Users',
+            totalMembers: users.length,
+            activeMembers: users.filter(u => u.isActive !== false).length,
+            metrics: {
+              avgCompletionRate: userPerformance.length > 0 ? Math.round(userPerformance.reduce((acc, u) => acc + u.completionRate, 0) / userPerformance.length) : 0,
+              avgRating: (() => {
+                const ratedTasks = tasks.filter(t => t.status === 'Completed' && t.rating);
+                return ratedTasks.length > 0 
+                  ? (ratedTasks.reduce((acc, t) => acc + t.rating, 0) / ratedTasks.length).toFixed(1)
+                  : 'N/A';
+              })(),
+              totalTasksCompleted: tasks.filter(t => t.status === 'Completed').length,
+              efficiencyScore: userPerformance.length > 0 ? Math.round((userPerformance.reduce((acc, u) => acc + u.completionRate, 0) / userPerformance.length) * 0.85) : 0
+            },
+            members: userPerformance.map(user => {
+              const userRecord = users.find(u => u.id === user.id);
+              const departmentRecord = departments.find(d => d.id === userRecord?.departmentId);
+              // Calculate actual average rating from tasks
+              const userTasks = tasks.filter(t => t.assigneeId === user.id && t.status === 'Completed');
+              const ratedTasks = userTasks.filter(t => t.rating);
+              const actualRating = ratedTasks.length > 0 
+                ? (ratedTasks.reduce((acc, t) => acc + t.rating, 0) / ratedTasks.length).toFixed(1)
+                : 'N/A';
+              
+              return {
+                name: user.name || 'Unknown User',
+                department: { name: departmentRecord?.name || 'Unassigned' },
+                tasksCompleted: user.completedTasks || 0,
+                completionRate: user.completionRate || 0,
+                averageRating: actualRating
+              };
+            })
+          };
+          console.log('User performance data:', userData);
+          doc = await generateRoleBasedReport(userData, organizationBranding);
+          filename = `${organizationBranding.name.toLowerCase().replace(/\s+/g, '-')}-user-performance-${new Date().toISOString().split('T')[0]}.pdf`;
+          break;
+
+        case 'anomalies':
+          if (!anomalyData || anomalyData.length === 0) {
+            alert('No anomaly data available for export.');
+            return;
+          }
+          
+          const anomaliesData = {
+            name: 'Anomaly Detection Report',
+            branch: { name: 'All Branches' },
+            totalMembers: anomalyData.length,
+            manager: { name: 'System Analysis' },
+            metrics: {
+              completedTasks: anomalyData.reduce((acc, a) => acc + (a.completedTasks || 0), 0),
+              completionRate: anomalyData.length > 0 ? Math.round(anomalyData.reduce((acc, a) => acc + a.completionRate, 0) / anomalyData.length) : 0,
+              averageRating: (() => {
+                const ratedTasks = tasks.filter(t => t.status === 'Completed' && t.rating);
+                return ratedTasks.length > 0 
+                  ? (ratedTasks.reduce((acc, t) => acc + t.rating, 0) / ratedTasks.length).toFixed(1)
+                  : 'N/A';
+              })(),
+              totalRevenue: 0
+            },
+            members: anomalyData.map(anomaly => {
+              const userRecord = users.find(u => u.id === anomaly.id);
+              const departmentRecord = departments.find(d => d.id === userRecord?.departmentId);
+              // Calculate actual average rating from tasks
+              const userTasks = tasks.filter(t => t.assigneeId === anomaly.id && t.status === 'Completed');
+              const ratedTasks = userTasks.filter(t => t.rating);
+              const actualRating = ratedTasks.length > 0 
+                ? (ratedTasks.reduce((acc, t) => acc + t.rating, 0) / ratedTasks.length).toFixed(1)
+                : 'N/A';
+              
+              return {
+                name: anomaly.name || 'Unknown User',
+                role: userRecord?.role || 'Employee',
+                tasksCompleted: anomaly.completedTasks || 0,
+                completionRate: anomaly.completionRate || 0,
+                averageRating: actualRating
+              };
+            })
+          };
+          console.log('Anomaly detection data:', anomaliesData);
+          doc = await generateDepartmentReport(anomaliesData, organizationBranding);
+          filename = `${organizationBranding.name.toLowerCase().replace(/\s+/g, '-')}-anomaly-detection-${new Date().toISOString().split('T')[0]}.pdf`;
+          break;
+
+        case 'silent':
+          if (!silentPerformers || silentPerformers.length === 0) {
+            alert('No silent performers data available for export.');
+            return;
+          }
+          
+          const silentData = {
+            role: 'Silent Performers',
+            totalMembers: silentPerformers.length,
+            activeMembers: silentPerformers.length,
+            metrics: {
+              avgCompletionRate: silentPerformers.length > 0 ? Math.round(silentPerformers.reduce((acc, s) => acc + s.consistencyScore, 0) / silentPerformers.length) : 0,
+              avgRating: (() => {
+                const validRatings = silentPerformers.filter(s => s.avgRating !== 'N/A' && typeof s.avgRating === 'string');
+                return validRatings.length > 0 
+                  ? (validRatings.reduce((acc, s) => acc + parseFloat(s.avgRating), 0) / validRatings.length).toFixed(1)
+                  : 'N/A';
+              })(),
+              totalTasksCompleted: silentPerformers.reduce((acc, s) => acc + s.completedTasks, 0),
+              efficiencyScore: silentPerformers.length > 0 ? Math.round(silentPerformers.reduce((acc, s) => acc + s.silentScore, 0) / silentPerformers.length) : 0
+            },
+            members: silentPerformers.map(performer => {
+              const userRecord = users.find(u => u.id === performer.id);
+              const departmentRecord = departments.find(d => d.id === userRecord?.departmentId);
+              // Calculate actual average rating from tasks
+              const userTasks = tasks.filter(t => t.assigneeId === performer.id && t.status === 'Completed');
+              const ratedTasks = userTasks.filter(t => t.rating);
+              const actualRating = ratedTasks.length > 0 
+                ? (ratedTasks.reduce((acc, t) => acc + t.rating, 0) / ratedTasks.length).toFixed(1)
+                : 'N/A';
+              
+              return {
+                name: performer.name || 'Unknown User',
+                department: { name: departmentRecord?.name || 'Unassigned' },
+                tasksCompleted: performer.completedTasks || 0,
+                completionRate: performer.consistencyScore || 0,
+                averageRating: actualRating
+              };
+            })
+          };
+          console.log('Silent performers data:', silentData);
+          doc = await generateRoleBasedReport(silentData, organizationBranding);
+          filename = `${organizationBranding.name.toLowerCase().replace(/\s+/g, '-')}-silent-performers-${new Date().toISOString().split('T')[0]}.pdf`;
+          break;
+
+        default:
+          throw new Error('Invalid tab selected for export');
+      }
+
+      doc.save(filename);
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      alert('Failed to generate PDF report. Please try again.');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header - Mobile Optimized */}
+      <div className="flex flex-col space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-3 sm:space-y-0">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">Analytics</h1>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Insights and metrics</p>
+          </div>
+          
+          {/* Mobile-first action buttons */}
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className="flex items-center justify-center px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white text-sm font-medium rounded-lg transition-colors duration-200 w-full sm:w-auto"
+            >
+              <Filter className="h-4 w-4 mr-2" />
+              <span className="sm:inline">Filters</span>
+            </button>
+            
+            <button
+              onClick={exportAnalyticsPDF}
+              className="flex items-center justify-center px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors duration-200 w-full sm:w-auto"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              <span className="sm:inline">Export</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters - Mobile Responsive */}
+      {showFilters && (
+        <div className="teams-card p-4 sm:p-6 animate-scale-in">
+          <div className="space-y-4">
+            {/* Date Range - Mobile First */}
+            <div>
+              <label className="monday-form-label text-sm">Date Range</label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="monday-input text-sm"
+                />
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="monday-input text-sm"
+                />
+              </div>
+            </div>
+            
+            {/* Branch and Department - Mobile Stack */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            
+
+              <div>
+                <label className="monday-form-label text-sm">Branch</label>
+                <select
+                  value={selectedBranch}
+                  onChange={(e) => {
+                    setSelectedBranch(e.target.value);
+                    if (e.target.value !== 'all') {
+                      setSelectedDepartment('all');
+                    }
+                  }}
+                  className="monday-form-select text-sm"
+                >
+                  <option value="all">All Branches</option>
+                  {branches?.map((branch: any) => (
+                    <option key={branch.id} value={branch.id}>{branch.name}</option>
+                  ))}
+                </select>
+              </div>
+              
+              <div>
+                <label className="monday-form-label text-sm">Department</label>
+                <select
+                  value={selectedDepartment}
+                  onChange={(e) => setSelectedDepartment(e.target.value)}
+                  className="monday-form-select text-sm"
+                  disabled={selectedBranch === 'all'}
+                >
+                  <option value="all">All Departments</option>
+                  {departments?.filter((dept: any) => 
+                    selectedBranch === 'all' || dept.branchId === selectedBranch
+                  ).map((dept: any) => (
+                    <option key={dept.id} value={dept.id}>{dept.name}</option>
+                ))}
+              </select>
+            </div>
+            
+            {/* User Selection - Mobile Responsive */}
+            <div>
+              <label className="monday-form-label text-sm">User</label>
+              <select
+                value={selectedUser}
+                onChange={(e) => setSelectedUser(e.target.value)}
+                className="monday-form-select text-sm"
+              >
+                <option value="all">All Users</option>
+                {users?.filter((u: any) => {
+                  if (selectedBranch !== 'all' && u.branchId !== selectedBranch) return false;
+                  if (selectedDepartment !== 'all' && u.departmentId !== selectedDepartment) return false;
+                  return true;
+                }).map((u: any) => (
+                  <option key={u.id} value={u.id}>{u.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Analytics Tabs - Mobile Responsive */}
+      <div className="border-b border-gray-200 dark:border-gray-700">
+        <nav className="flex flex-wrap gap-2 sm:gap-8 overflow-x-auto" aria-label="Tabs">
+          <button
+            onClick={() => setActiveTab('performance')}
+            className={`flex-shrink-0 py-2 px-3 sm:px-1 border-b-2 font-medium text-xs sm:text-sm transition-colors duration-200 ${
+              activeTab === 'performance'
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+            }`}
+          >
+            Performance
+          </button>
+          <button
+            onClick={() => setActiveTab('tasks')}
+            className={`flex-shrink-0 py-2 px-3 sm:px-1 border-b-2 font-medium text-xs sm:text-sm transition-colors duration-200 ${
+              activeTab === 'tasks'
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+            }`}
+          >
+            Task Distribution
+          </button>
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`flex-shrink-0 py-2 px-3 sm:px-1 border-b-2 font-medium text-xs sm:text-sm transition-colors duration-200 ${
+              activeTab === 'users'
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+            }`}
+          >
+            User Performance
+          </button>
+          <button
+            onClick={() => setActiveTab('anomalies')}
+            className={`flex-shrink-0 py-2 px-3 sm:px-1 border-b-2 font-medium text-xs sm:text-sm transition-colors duration-200 ${
+              activeTab === 'anomalies'
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+            }`}
+          >
+            Anomaly Detection
+          </button>
+          <button
+            onClick={() => setActiveTab('silent')}
+            className={`flex-shrink-0 py-2 px-3 sm:px-1 border-b-2 font-medium text-xs sm:text-sm transition-colors duration-200 ${
+              activeTab === 'silent'
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+            }`}
+          >
+            Silent Performers
+          </button>
+        </nav>
+      </div>
+
+      {/* Performance Tab - Mobile Responsive */}
+      {activeTab === 'performance' && (
+        <div className="space-y-4 sm:space-y-6">
+          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-6 mb-4 sm:mb-6">
+              <div>
+                <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white">Performance Metrics</h3>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Completion rate and sales revenue over time</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+                <div className="flex items-center space-x-2">
+                  <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                  <span className="text-gray-600 dark:text-gray-400">Completion Rate</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                  <span className="text-gray-600 dark:text-gray-400">Sales Revenue</span>
+                </div>
+              </div>
+            </div>
+            <div className="h-80 w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%" minWidth={300}>
+                <LineChart data={performanceData} margin={{ top: 5, right: 20, left: 5, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" className="dark:stroke-gray-600" />
+                  <XAxis 
+                    dataKey="date" 
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: window.innerWidth < 768 ? 10 : 12, fill: '#6b7280' }}
+                    interval={window.innerWidth < 768 ? 1 : 0}
+                  />
+                  <YAxis 
+                    yAxisId="left" 
+                    orientation="left" 
+                    domain={[0, 100]}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: window.innerWidth < 768 ? 10 : 12, fill: '#6b7280' }}
+                    width={window.innerWidth < 768 ? 40 : 60}
+                  />
+                  <YAxis 
+                    yAxisId="right" 
+                    orientation="right" 
+                    domain={[0, 'dataMax + 1000']}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: window.innerWidth < 768 ? 10 : 12, fill: '#6b7280' }}
+                    width={window.innerWidth < 768 ? 40 : 60}
+                  />
+                  <Tooltip 
+                    formatter={(value: any, name: string) => {
+                      if (name === 'Sales Revenue ($)') {
+                        return [formatCurrency(value), 'Sales Revenue'];
+                      }
+                      return [value, name];
+                    }}
+                    contentStyle={{
+                      backgroundColor: '#fff',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                    }}
+                  />
+                  <Line 
+                    yAxisId="left"
+                    type="monotone" 
+                    dataKey="completion" 
+                    name="Completion Rate (%)" 
+                    stroke="#3b82f6" 
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4, fill: '#3b82f6' }} 
+                  />
+                  <Line 
+                    yAxisId="right"
+                    type="monotone" 
+                    dataKey="sales" 
+                    name="Sales Revenue ($)" 
+                    stroke="#10b981" 
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4, fill: '#10b981' }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+          
+          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-6 mb-4 sm:mb-6">
+              <div>
+                <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white">Task Completion Trends</h3>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Total vs completed tasks</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+                <div className="flex items-center space-x-2">
+                  <div className="w-3 h-3 rounded-full bg-gray-400"></div>
+                  <span className="text-gray-600 dark:text-gray-400">Total Tasks</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                  <span className="text-gray-600 dark:text-gray-400">Completed Tasks</span>
+                </div>
+              </div>
+            </div>
+            <div className="h-48 sm:h-80">
+              <ResponsiveContainer width="100%" height="100%" minWidth={280}>
+                <AreaChart data={performanceData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" className="dark:stroke-gray-600" />
+                  <XAxis 
+                    dataKey="date" 
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 12, fill: '#6b7280' }}
+                  />
+                  <YAxis 
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 12, fill: '#6b7280' }}
+                  />
+                  <Tooltip 
+                    contentStyle={{
+                      backgroundColor: '#fff',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                    }}
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="tasks" 
+                    name="Total Tasks" 
+                    stackId="1"
+                    stroke="#9ca3af" 
+                    fill="#f3f4f6" 
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="completed" 
+                    name="Completed Tasks" 
+                    stackId="2"
+                    stroke="#10b981" 
+                    fill="#dcfce7" 
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+              <div className="flex items-center mb-3">
+                <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mr-3">
+                  <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                </div>
+                <h3 className="text-sm font-medium text-gray-900 dark:text-white">Task Completion</h3>
+              </div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                {performanceData.reduce((sum, day) => sum + day.completed, 0)}/
+                <span className="text-base font-normal text-gray-500">
+                  {performanceData.reduce((sum, day) => sum + day.tasks, 0)}
+                </span>
+              </div>
+              <p className="text-xs text-gray-600 dark:text-gray-400">tasks completed</p>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-xs text-gray-500">Avg. Completion Rate:</span>
+                <span className="text-xs font-medium text-gray-900 dark:text-white">
+                  {Math.round(
+                    performanceData.reduce((sum, day) => sum + day.completion, 0) / 
+                    (performanceData.length || 1)
+                  )}%
+                </span>
+              </div>
+              <div className="mt-2 w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                <div 
+                  className="bg-blue-600 h-2 rounded-full" 
+                  style={{ 
+                    width: `${Math.round(
+                      performanceData.reduce((sum, day) => sum + day.completion, 0) / 
+                      (performanceData.length || 1)
+                    )}%` 
+                  }}
+                ></div>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+              <div className="flex items-center mb-3">
+                <div className="w-8 h-8 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center mr-3">
+                  <DollarSign className="h-4 w-4 text-green-600 dark:text-green-400" />
+                </div>
+                <h3 className="text-sm font-medium text-gray-900 dark:text-white">Sales Revenue</h3>
+              </div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                {formatCurrency(performanceData.reduce((sum, day) => sum + (day.sales || 0), 0))}
+              </div>
+              <p className="text-xs text-gray-600 dark:text-gray-400">in selected period</p>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-xs text-gray-500">Avg. Daily Revenue:</span>
+                <span className="text-xs font-medium text-gray-900 dark:text-white">
+                  {formatCurrency(Math.round(
+                    performanceData.reduce((sum, day) => sum + (day.sales || 0), 0) / 
+                    (performanceData.length || 1)
+                  ))}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+              <div className="flex items-center mb-3">
+                <div className="w-8 h-8 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center mr-3">
+                  <Star className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
+                </div>
+                <h3 className="text-sm font-medium text-gray-900 dark:text-white">Quality Rating</h3>
+              </div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                {(
+                  performanceData.reduce((sum, day) => sum + (parseFloat(day.rating as string) || 0), 0) / 
+                  (performanceData.filter(day => parseFloat(day.rating as string) > 0).length || 1)
+                ).toFixed(1)}
+                <span className="text-base font-normal text-gray-500">/5</span>
+              </div>
+              <p className="text-xs text-gray-600 dark:text-gray-400">out of 5</p>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-xs text-gray-500">1 rated task</span>
+                <div className="flex">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className={`h-3 w-3 ${
+                        star <= Math.round(
+                          performanceData.reduce((sum, day) => sum + (parseFloat(day.rating as string) || 0), 0) / 
+                          (performanceData.filter(day => parseFloat(day.rating as string) > 0).length || 1)
+                        )
+                          ? 'text-yellow-400 fill-current'
+                          : 'text-gray-300'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+              <div className="flex items-center mb-3">
+                <div className="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center mr-3">
+                  <Users className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                </div>
+                <h3 className="text-sm font-medium text-gray-900 dark:text-white">Active Users</h3>
+              </div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                {userPerformance.filter(u => u.tasks > 0).length}
+              </div>
+              <p className="text-xs text-gray-600 dark:text-gray-400">active users</p>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-xs text-gray-500">5 total users</span>
+                <div className="flex -space-x-1">
+                  {[1, 2, 3, 4, 5].slice(0, Math.min(5, userPerformance.length)).map((i) => (
+                    <div
+                      key={i}
+                      className="w-5 h-5 rounded-full bg-purple-500 border-2 border-white dark:border-gray-800 flex items-center justify-center"
+                    >
+                      <span className="text-xs text-white font-medium">{i}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Task Distribution Tab */}
+      {activeTab === 'tasks' && (
+        <div className="space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Status Distribution */}
+            <div className="teams-card p-6">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Task Status Distribution</h3>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={taskDistribution.status}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {taskDistribution.status.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => [value, 'Tasks']} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {taskDistribution.status.map((entry) => (
+                  <div key={entry.name} className="flex items-center space-x-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.color }}></div>
+                    <span className="text-xs text-gray-600 dark:text-gray-400">{entry.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Priority Distribution */}
+            <div className="teams-card p-6">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Task Priority Distribution</h3>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={taskDistribution.priority}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {taskDistribution.priority.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => [value, 'Tasks']} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {taskDistribution.priority.map((entry) => (
+                  <div key={entry.name} className="flex items-center space-x-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.color }}></div>
+                    <span className="text-xs text-gray-600 dark:text-gray-400">{entry.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Type Distribution */}
+            <div className="teams-card p-6">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Task Type Distribution</h3>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={taskDistribution.type}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {taskDistribution.type.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => [value, 'Tasks']} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {taskDistribution.type.map((entry) => (
+                  <div key={entry.name} className="flex items-center space-x-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.color }}></div>
+                    <span className="text-xs text-gray-600 dark:text-gray-400">{entry.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Task Volume Over Time */}
+          <div className="teams-card p-6">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Task Volume Over Time</h2>
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={performanceData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#9ca3af" strokeOpacity={0.6} />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="tasks" name="Total Tasks" fill="#94A3B8" />
+                  <Bar dataKey="completed" name="Completed Tasks" fill="#10B981" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* User Performance Tab */}
+      {activeTab === 'users' && (
+        <div className="space-y-8">
+          {/* Top Performers */}
+          <div className="teams-card p-6">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">User Performance Ranking</h2>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead className="bg-gray-50 dark:bg-gray-700/50">
+                  <tr>
+                    <th className="teams-table-header">Rank</th>
+                    <th className="teams-table-header">User</th>
+                    <th className="teams-table-header">Role</th>
+                    <th className="teams-table-header">Performance</th>
+                    <th className="teams-table-header">Tasks</th>
+                    <th className="teams-table-header">Completion</th>
+                    <th className="teams-table-header">Rating</th>
+                    <th className="teams-table-header">Sales</th>
+                  </tr>
+                </thead>
+                <tbody className="monday-modal-content">
+                  {userPerformance.map((user, index) => (
+                    <tr key={user.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                      <td className="teams-monday-table-cell">
+                        <div className={`flex items-center justify-center w-8 h-8 rounded-full ${
+                          index === 0 ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300' :
+                          index === 1 ? 'bg-gray-100 text-gray-800 dark:bg-gray-700/50 dark:text-gray-300' :
+                          index === 2 ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' :
+                          'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300'
+                        }`}>
+                          <span className="font-bold text-sm">{index + 1}</span>
+                        </div>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <div className="flex items-center space-x-3">
+                          <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                            <span className="text-white font-semibold text-xs">
+                              {user.name.charAt(0).toUpperCase()}
+                            </span>
+                          </div>
+                          <span className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</span>
+                        </div>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.role}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-16 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                            <div 
+                              className={`h-2 rounded-full ${
+                                user.performance >= 90 ? 'bg-green-500' :
+                                user.performance >= 75 ? 'bg-blue-500' :
+                                user.performance >= 60 ? 'bg-yellow-500' : 'bg-red-500'
+                              }`}
+                              style={{ width: `${user.performance}%` }}
+                            ></div>
+                          </div>
+                          <span className="text-sm font-medium text-gray-900 dark:text-white">{user.performance}%</span>
+                        </div>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.tasks}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.completion}%</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <div className="flex items-center space-x-1">
+                          <Star className="h-4 w-4 text-yellow-400" />
+                          <span className="text-sm text-gray-900 dark:text-white">{user.rating}</span>
+                        </div>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm font-medium text-green-600 dark:text-green-400">${user.sales.toLocaleString()}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Performance Comparison */}
+          <div className="teams-card p-6">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Performance Comparison</h2>
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={userPerformance.slice(0, 10)}
+                  layout="vertical"
+                  margin={{ top: 5, right: 30, left: 100, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#9ca3af" strokeOpacity={0.6} />
+                  <XAxis type="number" domain={[0, 100]} />
+                  <YAxis type="category" dataKey="name" width={100} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="performance" name="Performance Score" fill="#3B82F6" />
+                  <Bar dataKey="completion" name="Completion Rate" fill="#10B981" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Anomaly Detection Tab */}
+      {activeTab === 'anomalies' && (
+        <div className="space-y-8">
+          {/* Anomaly Scores */}
+          <div className="teams-card p-6">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Workflow Anomalies</h2>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead className="bg-gray-50 dark:bg-gray-700/50">
+                  <tr>
+                    <th className="teams-table-header">User</th>
+                    <th className="teams-table-header">Role</th>
+                    <th className="teams-table-header">Anomaly Score</th>
+                    <th className="teams-table-header">Completion Rate</th>
+                    <th className="teams-table-header">Overdue Tasks</th>
+                    <th className="teams-table-header">Avg. Completion Time</th>
+                    <th className="teams-table-header">Consistency</th>
+                    <th className="teams-table-header">Total Tasks</th>
+                  </tr>
+                </thead>
+                <tbody className="monday-modal-content">
+                  {anomalyData.map((user) => (
+                    <tr key={user.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                      <td className="teams-monday-table-cell">
+                        <div className="flex items-center space-x-3">
+                          <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                            <span className="text-white font-semibold text-xs">
+                              {user.name.charAt(0).toUpperCase()}
+                            </span>
+                          </div>
+                          <span className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</span>
+                        </div>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.role}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-16 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                            <div 
+                              className={`h-2 rounded-full ${
+                                user.anomalyScore >= 75 ? 'bg-red-500' :
+                                user.anomalyScore >= 50 ? 'bg-yellow-500' :
+                                user.anomalyScore >= 25 ? 'bg-blue-500' : 'bg-green-500'
+                              }`}
+                              style={{ width: `${user.anomalyScore}%` }}
+                            ></div>
+                          </div>
+                          <span className={`text-sm font-medium ${
+                            user.anomalyScore >= 75 ? 'text-red-600 dark:text-red-400' :
+                            user.anomalyScore >= 50 ? 'text-yellow-600 dark:text-yellow-400' :
+                            user.anomalyScore >= 25 ? 'text-blue-600 dark:text-blue-400' : 'text-green-600 dark:text-green-400'
+                          }`}>
+                            {user.anomalyScore}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.completionRate}%</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className={`text-sm ${
+                          user.overdueTasks > 3 ? 'text-red-600 dark:text-red-400 font-medium' : 'text-gray-900 dark:text-white'
+                        }`}>
+                          {user.overdueTasks}
+                        </span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.avgCompletionTime} days</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.stdDevCompletionTime}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.totalTasks}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Anomaly Visualization */}
+          <div className="teams-card p-6">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Anomaly Visualization</h2>
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={anomalyData.slice(0, 10)}
+                  layout="vertical"
+                  margin={{ top: 5, right: 30, left: 100, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#9ca3af" strokeOpacity={0.6} />
+                  <XAxis type="number" domain={[0, 100]} />
+                  <YAxis type="category" dataKey="name" width={100} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar 
+                    dataKey="anomalyScore" 
+                    name="Anomaly Score" 
+                    fill="#EF4444"
+                    background={{ fill: '#eee' }}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Anomaly Insights */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="teams-card p-6">
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="p-3 bg-red-100 dark:bg-red-900/30 rounded-xl">
+                  <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">High Risk Users</h3>
+              </div>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Users with high anomaly scores may need attention or support.
+              </p>
+              <div className="space-y-3">
+                {anomalyData.filter(user => user.anomalyScore >= 75).slice(0, 5).map(user => (
+                  <div key={user.id} className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                        <span className="text-white font-semibold text-xs">
+                          {user.name.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{user.role}</p>
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold text-red-600 dark:text-red-400">{user.anomalyScore}</span>
+                  </div>
+                ))}
+                {anomalyData.filter(user => user.anomalyScore >= 75).length === 0 && (
+                  <p className="text-center text-gray-500 dark:text-gray-400 py-4">
+                    No high risk users detected
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="teams-card p-6">
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="p-3 bg-yellow-100 dark:bg-yellow-900/30 rounded-xl">
+                  <Clock className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Overdue Tasks</h3>
+              </div>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Users with the most overdue tasks in the selected period.
+              </p>
+              <div className="space-y-3">
+                {anomalyData.sort((a, b) => b.overdueTasks - a.overdueTasks).slice(0, 5).map(user => (
+                  <div key={user.id} className="flex items-center justify-between p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                        <span className="text-white font-semibold text-xs">
+                          {user.name.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{user.role}</p>
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold text-yellow-600 dark:text-yellow-400">{user.overdueTasks} tasks</span>
+                  </div>
+                ))}
+                {anomalyData.filter(user => user.overdueTasks > 0).length === 0 && (
+                  <p className="text-center text-gray-500 dark:text-gray-400 py-4">
+                    No overdue tasks detected
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="teams-card p-6">
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-xl">
+                  <Target className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Low Completion</h3>
+              </div>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Users with the lowest task completion rates.
+              </p>
+              <div className="space-y-3">
+                {anomalyData.sort((a, b) => a.completionRate - b.completionRate).slice(0, 5).map(user => (
+                  <div key={user.id} className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                        <span className="text-white font-semibold text-xs">
+                          {user.name.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{user.role}</p>
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">{user.completionRate}%</span>
+                  </div>
+                ))}
+                {anomalyData.filter(user => user.totalTasks > 0).length === 0 && (
+                  <p className="text-center text-gray-500 dark:text-gray-400 py-4">
+                    No task data available
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'silent' && (
+        <div className="space-y-8">
+          {/* Silent Performers Table */}
+          <div className="teams-card p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">Silent Performers</h2>
+              <div className="flex items-center space-x-2 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                <Zap className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <span className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                  {silentPerformers.filter(u => u.silentScore > 70).length} high-value performers
+                </span>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead className="bg-gray-50 dark:bg-gray-700/50">
+                  <tr>
+                    <th className="teams-table-header">User</th>
+                    <th className="teams-table-header">Role</th>
+                    <th className="teams-table-header">Silent Score</th>
+                    <th className="teams-table-header">Quality</th>
+                    <th className="teams-table-header">Consistency</th>
+                    <th className="teams-table-header">Value</th>
+                    <th className="teams-table-header">Tasks</th>
+                    <th className="teams-table-header">High-Value Tasks</th>
+                    <th className="teams-table-header">Avg. Rating</th>
+                  </tr>
+                </thead>
+                <tbody className="monday-modal-content">
+                  {silentPerformers.map((user) => (
+                    <tr key={user.id} className={`hover:bg-gray-50 dark:hover:bg-gray-700/50 ${
+                      user.silentScore > 70 ? 'bg-blue-50 dark:bg-blue-900/10' : ''
+                    }`}>
+                      <td className="teams-monday-table-cell">
+                        <div className="flex items-center space-x-3">
+                          <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                            <span className="text-white font-semibold text-xs">
+                              {user.name.charAt(0).toUpperCase()}
+                            </span>
+                          </div>
+                          <span className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</span>
+                        </div>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.role}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-16 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                            <div 
+                              className={`h-2 rounded-full ${
+                                user.silentScore >= 70 ? 'bg-blue-500' :
+                                user.silentScore >= 50 ? 'bg-green-500' :
+                                user.silentScore >= 30 ? 'bg-yellow-500' : 'bg-gray-500'
+                              }`}
+                              style={{ width: `${user.silentScore}%` }}
+                            ></div>
+                          </div>
+                          <span className={`text-sm font-medium ${
+                            user.silentScore >= 70 ? 'text-blue-600 dark:text-blue-400' :
+                            user.silentScore >= 50 ? 'text-green-600 dark:text-green-400' :
+                            user.silentScore >= 30 ? 'text-yellow-600 dark:text-yellow-400' : 'text-gray-600 dark:text-gray-400'
+                          }`}>
+                            {user.silentScore}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.qualityScore}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.consistencyScore}%</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.valueScore}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.completedTasks}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <span className="text-sm text-gray-900 dark:text-white">{user.highValueTasks}</span>
+                      </td>
+                      <td className="teams-monday-table-cell">
+                        <div className="flex items-center space-x-1">
+                          <Star className="h-4 w-4 text-yellow-400" />
+                          <span className="text-sm text-gray-900 dark:text-white">{user.avgRating}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Silent Performers Visualization */}
+          <div className="teams-card p-6">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Silent Performer Analysis</h2>
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={silentPerformers.slice(0, 10)}
+                  margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#9ca3af" strokeOpacity={0.6} />
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="qualityScore" name="Quality Score" fill="#3B82F6" />
+                  <Bar dataKey="consistencyScore" name="Consistency Score" fill="#10B981" />
+                  <Bar dataKey="valueScore" name="Value Score" fill="#8B5CF6" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Silent Performer Insights */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="teams-card p-6">
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-xl">
+                  <Award className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Top Silent Performers</h3>
+              </div>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Team members who deliver high value with minimal visibility.
+              </p>
+              <div className="space-y-3">
+                {silentPerformers.filter(user => user.silentScore > 70).slice(0, 5).map(user => (
+                  <div key={user.id} className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                        <span className="text-white font-semibold text-xs">
+                          {user.name.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{user.role}</p>
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">{user.silentScore}</span>
+                  </div>
+                ))}
+                {silentPerformers.filter(user => user.silentScore > 70).length === 0 && (
+                  <p className="text-center text-gray-500 dark:text-gray-400 py-4">
+                    No silent performers detected
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="teams-card p-6">
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-xl">
+                  <Star className="h-6 w-6 text-green-600 dark:text-green-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Quality Champions</h3>
+              </div>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Team members with the highest quality ratings.
+              </p>
+              <div className="space-y-3">
+                {silentPerformers.sort((a, b) => parseFloat(b.avgRating) - parseFloat(a.avgRating)).slice(0, 5).map(user => (
+                  <div key={user.id} className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                        <span className="text-white font-semibold text-xs">
+                          {user.name.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{user.role}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-1">
+                      <Star className="h-4 w-4 text-yellow-400" />
+                      <span className="text-sm font-semibold text-green-600 dark:text-green-400">{user.avgRating}</span>
+                    </div>
+                  </div>
+                ))}
+                {silentPerformers.filter(user => parseFloat(user.avgRating) > 0).length === 0 && (
+                  <p className="text-center text-gray-500 dark:text-gray-400 py-4">
+                    No rating data available
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="teams-card p-6">
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-xl">
+                  <Target className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Consistency Leaders</h3>
+              </div>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Team members with the most consistent performance.
+              </p>
+              <div className="space-y-3">
+                {silentPerformers.sort((a, b) => b.consistencyScore - a.consistencyScore).slice(0, 5).map(user => (
+                  <div key={user.id} className="flex items-center justify-between p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-md">
+                        <span className="text-white font-semibold text-xs">
+                          {user.name.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{user.role}</p>
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold text-purple-600 dark:text-purple-400">{user.consistencyScore}%</span>
+                  </div>
+                ))}
+                {silentPerformers.filter(user => user.consistencyScore > 0).length === 0 && (
+                  <p className="text-center text-gray-500 dark:text-gray-400 py-4">
+                    No consistency data available
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Analytics;

@@ -1,0 +1,66 @@
+Form submitted with data: {title: 'Lukonys Honey', content: 'Enjoy pure natural honey', imageUrl: 'https://broliumedus.lt/wp-content/uploads/2022/12/pavasaris-medus.jpg', linkUrl: 'https://mobileecosystemforum.com/wp-content/uploads/2020/10/mtn-banner.jpg', linkText: 'Learn More', …}
+BannerCreateModal.tsx:157 Submitting data: {title: 'Lukonys Honey', content: 'Enjoy pure natural honey', imageUrl: 'https://broliumedus.lt/wp-content/uploads/2022/12/pavasaris-medus.jpg', linkUrl: 'https://mobileecosystemforum.com/wp-content/uploads/2020/10/mtn-banner.jpg', linkText: 'Learn More', …}
+queryClient.ts:33 Making API request: {url: '/api/admin/banners', method: 'POST', headers: {…}}
+BannerCreateModal.tsx:179 Banner modal rendered, isOpen: true banner: null
+BannerCreateModal.tsx:179 Banner modal rendered, isOpen: true banner: null
+queryClient.ts:35 
+            
+            
+           POST https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/api/admin/banners 500 (Internal Server Error)
+apiRequest @ queryClient.ts:35
+mutationFn @ BannerCreateModal.tsx:91
+fn @ @tanstack_react-query.js?v=856a7983:1189
+run @ @tanstack_react-query.js?v=856a7983:494
+start @ @tanstack_react-query.js?v=856a7983:536
+execute @ @tanstack_react-query.js?v=856a7983:1225
+await in execute
+mutate @ @tanstack_react-query.js?v=856a7983:2630
+(anonymous) @ @tanstack_react-query.js?v=856a7983:3295
+handleSubmit @ BannerCreateModal.tsx:158
+callCallback2 @ chunk-RPCDYKBN.js?v=856a7983:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=856a7983:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=856a7983:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=856a7983:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=856a7983:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=856a7983:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=856a7983:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=856a7983:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=856a7983:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=856a7983:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=856a7983:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=856a7983:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=856a7983:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=856a7983:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=856a7983:5449Understand this error
+queryClient.ts:37 API response: {status: 500, statusText: 'Internal Server Error'}
+queryClient.ts:41 API error: {message: 'Failed to create banner'}
+apiRequest @ queryClient.ts:41
+await in apiRequest
+mutationFn @ BannerCreateModal.tsx:91
+fn @ @tanstack_react-query.js?v=856a7983:1189
+run @ @tanstack_react-query.js?v=856a7983:494
+start @ @tanstack_react-query.js?v=856a7983:536
+execute @ @tanstack_react-query.js?v=856a7983:1225
+await in execute
+mutate @ @tanstack_react-query.js?v=856a7983:2630
+(anonymous) @ @tanstack_react-query.js?v=856a7983:3295
+handleSubmit @ BannerCreateModal.tsx:158
+callCallback2 @ chunk-RPCDYKBN.js?v=856a7983:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=856a7983:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=856a7983:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=856a7983:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=856a7983:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=856a7983:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=856a7983:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=856a7983:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=856a7983:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=856a7983:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=856a7983:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=856a7983:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=856a7983:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=856a7983:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=856a7983:5449Understand this error
+BannerCreateModal.tsx:179 Banner modal rendered, isOpen: true banner: null
+BannerCreateModal.tsx:179 Banner modal rendered, isOpen: true banner: null
+BannerCreateModal.tsx:179 Banner modal rendered, isOpen: true banner: null
+BannerCreateModal.tsx:179 Banner modal rendered, isOpen: true banner: null

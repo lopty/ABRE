@@ -1,0 +1,65 @@
+modules = ["nodejs-20", "web", "python-3.11", "postgresql-16"]
+[agent]
+expertMode = true
+
+[nix]
+channel = "stable-25_05"
+packages = ["xcodebuild", "zlib", "imagemagick"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Lead Research Service"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow]]
+name = "Lead Research Service"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd scraper && python main.py"
+waitForPort = 8099
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 8099
+externalPort = 8099
+
+[userenv]
+
+[userenv.shared]
+JWT_SECRET = "OADgrdaDsYkcCnZar6gN8NWCcAoD/bd7phtIPHZNdzU="
+
+[deployment]
+deploymentTarget = "autoscale"
+run = ["bash", "-c", "pip install -r scraper/requirements.txt && cd /home/runner/workspace/scraper && python main.py & NODE_ENV=production node /home/runner/workspace/dist/production.mjs"]
+build = ["npm", "run", "build"]

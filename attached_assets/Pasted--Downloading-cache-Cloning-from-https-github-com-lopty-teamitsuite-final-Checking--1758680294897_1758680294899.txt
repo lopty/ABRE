@@ -1,0 +1,36 @@
+==> Downloading cache...
+==> Cloning from https://github.com/lopty/teamitsuite-final
+==> Checking out commit f0891ece5f7869e82479938953f0fa3f1b2415e4 in branch main
+==> Transferred 274MB in 9s. Extraction took 7s.
+==> Using Node.js version 22.16.0 (default)
+==> Docs on specifying a Node.js version: https://render.com/docs/node-version
+==> Running build command 'npm install --production=false && npm run build'...
+removed 11 packages, and audited 773 packages in 2s
+91 packages are looking for funding
+  run `npm fund` for details
+12 vulnerabilities (3 low, 7 moderate, 2 high)
+To address issues that do not require attention, run:
+  npm audit fix
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+Run `npm audit` for details.
+> rest-express@1.0.0 build
+> vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist
+vite v5.4.14 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 11 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 1695 modules transformed.
+x Build failed in 5.02s
+error during build:
+[vite:asset] Could not load /opt/render/project/src/attached_assets/friends-having-crowded-party-home_1758678054269.jpg (imported by client/src/pages/Landing.tsx): ENOENT: no such file or directory, open '/opt/render/project/src/attached_assets/friends-having-crowded-party-home_1758678054269.jpg'
+    at async open (node:internal/fs/promises:633:25)
+    at async Object.readFile (node:internal/fs/promises:1237:14)
+    at async fileToBuiltUrl (file:///opt/render/project/src/node_modules/vite/dist/node/chunks/dep-CHZK6zbr.js:20428:19)
+    at async Object.load (file:///opt/render/project/src/node_modules/vite/dist/node/chunks/dep-CHZK6zbr.js:20328:17)
+    at async PluginDriver.hookFirstAndGetPlugin (file:///opt/render/project/src/node_modules/rollup/dist/es/shared/node-entry.js:20689:28)
+    at async file:///opt/render/project/src/node_modules/rollup/dist/es/shared/node-entry.js:19809:33
+    at async Queue.work (file:///opt/render/project/src/node_modules/rollup/dist/es/shared/node-entry.js:20899:32)
+==> Build failed 😞
+==> Common ways to troubleshoot your deploy: https://render.com/docs/troubleshooting-deploys

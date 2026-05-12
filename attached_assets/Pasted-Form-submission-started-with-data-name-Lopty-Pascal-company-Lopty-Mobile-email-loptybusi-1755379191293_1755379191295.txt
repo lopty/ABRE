@@ -1,0 +1,47 @@
+Form submission started with data: {name: 'Lopty Pascal', company: 'Lopty Mobile', email: 'loptybusiness@gmail.com', phone: '673392682', country: 'Cameroon', …}
+CRM.tsx:110 Sending client data: {name: 'Lopty Pascal', company: 'Lopty Mobile', email: 'loptybusiness@gmail.com', phone: '673392682', country: 'Cameroon', …}
+useApiOptimized.ts:214 
+            
+            
+           POST https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/api/crm/clients 500 (Internal Server Error)
+apiCallOptimized @ useApiOptimized.ts:214
+handleCreateClient @ CRM.tsx:112
+callCallback2 @ chunk-RPCDYKBN.js?v=e34aa917:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=e34aa917:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=e34aa917:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=e34aa917:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=e34aa917:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=e34aa917:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=e34aa917:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=e34aa917:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=e34aa917:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=e34aa917:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=e34aa917:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=e34aa917:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=e34aa917:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=e34aa917:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=e34aa917:5449Understand this error
+useApiOptimized.ts:229 API Call Error: Error: Request failed with status 500: Internal Server Error
+    at apiCallOptimized (useApiOptimized.ts:223:15)
+    at async handleCreateClient (CRM.tsx:112:7)
+apiCallOptimized @ useApiOptimized.ts:229
+await in apiCallOptimized
+handleCreateClient @ CRM.tsx:112
+callCallback2 @ chunk-RPCDYKBN.js?v=e34aa917:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=e34aa917:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=e34aa917:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=e34aa917:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=e34aa917:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=e34aa917:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=e34aa917:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=e34aa917:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=e34aa917:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=e34aa917:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=e34aa917:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=e34aa917:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=e34aa917:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=e34aa917:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=e34aa917:5449Understand this error
+CRM.tsx:122 Client creation error: Error: Request failed with status 500: Internal Server Error
+    at apiCallOptimized (useApiOptimized.ts:230:11)
+    at async handleCreateClient (CRM.tsx:112:7)

@@ -1,0 +1,75 @@
+Daniel Wright, daniel.wright@teamitsuite.com , Software Engineer  Sophia Martinez, sophia.martinez@teamitsuite.com , Product Manager  Ethan Johnson, ethan.johnson@teamitsuite.com , Cloud Solutions Architect  Isabella Brown, isabella.brown@teamitsuite.com , Marketing Specialist  Michael Davis, michael.davis@teamitsuite.com , UX/UI Designer
+11:10:35 AM
+Aria
+🎯 Ready to Create 5 Users
+
+Department: Operations
+Branch: Dubai
+
+📋 User Previews:
+
+1. Daniel Wright
+- Email: daniel.wright@teamitsuite.com
+- Job Title: Software Engineer
+- Role: Employee (can be changed by admin)
+- Generated Password: [GENERATE_RANDOM_PASSWORD]
+
+2. Sophia Martinez
+- Email: sophia.martinez@teamitsuite.com
+- Job Title: Product Manager
+- Role: Employee (can be changed by admin)
+- Generated Password: [GENERATE_RANDOM_PASSWORD]
+
+3. Ethan Johnson
+- Email: ethan.johnson@teamitsuite.com
+- Job Title: Cloud Solutions Architect
+- Role: Employee (can be changed by admin)
+- Generated Password: [GENERATE_RANDOM_PASSWORD]
+
+4. Isabella Brown
+- Email: isabella.brown@teamitsuite.com
+- Job Title: Marketing Specialist
+- Role: Employee (can be changed by admin)
+- Generated Password: [GENERATE_RANDOM_PASSWORD]
+
+5. Michael Davis
+- Email: michael.davis@teamitsuite.com
+- Job Title: UX/UI Designer
+- Role: Employee (can be changed by admin)
+- Generated Password: [GENERATE_RANDOM_PASSWORD]
+
+🚀 Ready to Execute: All user data has been validated and passwords generated.
+
+
+
+1. [{"name":"Daniel Wright","email":"daniel.wright@teamitsuite.com","jobTitle":"Software Engineer","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+2. [{"name":"Sophia Martinez","email":"sophia.martinez@teamitsuite.com","jobTitle":"Product Manager","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+3. [{"name":"Ethan Johnson","email":"ethan.johnson@teamitsuite.com","jobTitle":"Cloud Solutions Architect","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+4. [{"name":"Isabella Brown","email":"isabella.brown@teamitsuite.com","jobTitle":"Marketing Specialist","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+5. [{"name":"Michael Davis","email":"michael.davis@teamitsuite.com","jobTitle":"UX/UI Designer","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+
+Please let me know if you'd like to proceed with creating these users, or if there are any changes needed!
+11:10:42 AM
+Michael Davis, michael.davis@teamitsuite.com , UX/UI Designer
+11:11:13 AM
+Aria
+🎯 Ready to Create 1 User
+
+Department: Operations
+Branch: Dubai
+
+📋 User Preview:
+
+1. Michael Davis
+- Email: michael.davis@teamitsuite.com
+- Job Title: UX/UI Designer
+- Role: Employee (can be changed by admin)
+- Generated Password: [GENERATE_RANDOM_PASSWORD]
+
+🚀 Ready to Execute: All user data has been validated and passwords generated.
+
+
+
+Please confirm if you'd like me to proceed with creating this user, or let me know if there's anything else you need!
+11:11:16 AM
+🚀 Create 1 User

@@ -1,0 +1,29 @@
+ Warning: Maximum update depth exceeded. This can happen when a component calls setState inside useEffect, but useEffect either doesn't have a dependency array, or one of the dependencies changes on every render.
+    at PhoneInput (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/components/PhoneInput.tsx:22:3)
+    at form
+    at div
+    at TabsContent (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/components/ui/tabs.tsx:77:31)
+    at div
+    at Tabs (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/components/ui/tabs.tsx:21:24)
+    at div
+    at _c9 (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/components/ui/card.tsx:114:12)
+    at div
+    at _c (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/components/ui/card.tsx:20:11)
+    at DeveloperAuth (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/components/DeveloperAuth.tsx:39:26)
+    at div
+    at Developers (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/pages/Developers.tsx:48:22)
+    at RenderedRoute (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.repli…r/workspace/node_modules/.vite/deps/react-router-dom.js?v=f745fbc6:5455:26)
+    at Routes (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.repli…er/workspace/node_modules/.vite/deps/react-router-dom.js?v=f745fbc6:6188:3)
+    at div
+    at AnimationProvider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/contexts/AnimationContext.tsx:20:37)
+    at CurrencyProvider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/contexts/CurrencyContext.tsx:107:36)
+    at SubscriptionProvider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/contexts/SubscriptionContext.tsx:22:40)
+    at AuthProvider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/contexts/AuthContext.tsx:38:32)
+    at ThemeProvider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/contexts/ThemeContext.tsx:29:33)
+    at App
+    at Router (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.repli…r/workspace/node_modules/.vite/deps/react-router-dom.js?v=f745fbc6:6131:13)
+    at BrowserRouter (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.repli…er/workspace/node_modules/.vite/deps/react-router-dom.js?v=f745fbc6:9149:3)
+    at QueryClientProvider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.repli…rkspace/node_modules/.vite/deps/@tanstack_react-query.js?v=f745fbc6:2805:3)
+
+﻿
+

@@ -1,0 +1,74 @@
+AsyncErrorBoundary.tsx:36 Warning: Cannot update a component (`AsyncErrorBoundary`) while rendering a different component (`SelectItem`). To locate the bad setState() call inside `SelectItem`, follow the stack trace as described in https://reactjs.org/link/setstate-in-render
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-select.js?v=e34aa917:939:7
+    at _c11 (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/components/ui/select.tsx:207:13)
+    at div
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-BOL2CCOG.js?v=e34aa917:42:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-EVLBUYTV.js?v=e34aa917:79:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-EVLBUYTV.js?v=e34aa917:56:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-select.js?v=e34aa917:81:15
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-select.js?v=e34aa917:850:13
+    at div
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-EVLBUYTV.js?v=e34aa917:79:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-EVLBUYTV.js?v=e34aa917:56:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-select.js?v=e34aa917:81:15
+    at Provider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=e34aa917:38:15)
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-select.js?v=e34aa917:393:58
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-EVLBUYTV.js?v=e34aa917:79:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-EVLBUYTV.js?v=e34aa917:56:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-BOL2CCOG.js?v=e34aa917:42:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-BLDBKIA3.js?v=e34aa917:473:22
+    at SelectPortal
+    at _c7 (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/src/components/ui/select.tsx:122:12)
+    at Provider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=e34aa917:38:15)
+    at Provider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=e34aa917:38:15)
+    at CollectionProvider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-select.js?v=e34aa917:71:13)
+    at Provider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=e34aa917:38:15)
+    at Provider (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=e34aa917:38:15)
+    at Popper (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-SVCK53DA.js?v=e34aa917:1921:11)
+    at Select (https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-select.js?v=e34aa917:181:5)
+    at div
+    at form
+    at div
+    at div
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-BOL2CCOG.js?v=e34aa917:42:13
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-BLDBKIA3.js?v=e34aa917:71:7
+    at https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/@fs/home
+@radix-ui_react-select.js?v=e34aa917:966 Uncaught Error: A <Select.Item /> must have a value prop that is not an empty string. This is because the Select value can be set to an empty string to clear the selection and show the placeholder.
+    at @radix-ui_react-sele…s?v=e34aa917:966:13
+    at renderWithHooks (chunk-RPCDYKBN.js?v=e34aa917:11548:26)
+    at updateForwardRef (chunk-RPCDYKBN.js?v=e34aa917:14325:28)
+    at beginWork (chunk-RPCDYKBN.js?v=e34aa917:15946:22)
+    at HTMLUnknownElement.callCallback2 (chunk-RPCDYKBN.js?v=e34aa917:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-RPCDYKBN.js?v=e34aa917:3699:24)
+    at invokeGuardedCallback (chunk-RPCDYKBN.js?v=e34aa917:3733:39)
+    at beginWork$1 (chunk-RPCDYKBN.js?v=e34aa917:19765:15)
+    at performUnitOfWork (chunk-RPCDYKBN.js?v=e34aa917:19198:20)
+    at workLoopSync (chunk-RPCDYKBN.js?v=e34aa917:19137:13)
+AsyncErrorBoundary.tsx:29 Global error: Error: A <Select.Item /> must have a value prop that is not an empty string. This is because the Select value can be set to an empty string to clear the selection and show the placeholder.
+    at @radix-ui_react-sele…s?v=e34aa917:966:13
+    at renderWithHooks (chunk-RPCDYKBN.js?v=e34aa917:11548:26)
+    at updateForwardRef (chunk-RPCDYKBN.js?v=e34aa917:14325:28)
+    at beginWork (chunk-RPCDYKBN.js?v=e34aa917:15946:22)
+    at beginWork$1 (chunk-RPCDYKBN.js?v=e34aa917:19753:22)
+    at performUnitOfWork (chunk-RPCDYKBN.js?v=e34aa917:19198:20)
+    at workLoopSync (chunk-RPCDYKBN.js?v=e34aa917:19137:13)
+    at renderRootSync (chunk-RPCDYKBN.js?v=e34aa917:19116:15)
+    at performSyncWorkOnRoot (chunk-RPCDYKBN.js?v=e34aa917:18874:28)
+    at flushSyncCallbacks (chunk-RPCDYKBN.js?v=e34aa917:9119:30)
+@radix-ui_react-select.js?v=e34aa917:966 Uncaught Error: A <Select.Item /> must have a value prop that is not an empty string. This is because the Select value can be set to an empty string to clear the selection and show the placeholder.
+    at @radix-ui_react-sele…s?v=e34aa917:966:13
+    at renderWithHooks (chunk-RPCDYKBN.js?v=e34aa917:11548:26)
+    at updateForwardRef (chunk-RPCDYKBN.js?v=e34aa917:14325:28)
+    at beginWork (chunk-RPCDYKBN.js?v=e34aa917:15946:22)
+    at beginWork$1 (chunk-RPCDYKBN.js?v=e34aa917:19753:22)
+    at performUnitOfWork (chunk-RPCDYKBN.js?v=e34aa917:19198:20)
+    at workLoopSync (chunk-RPCDYKBN.js?v=e34aa917:19137:13)
+    at renderRootSync (chunk-RPCDYKBN.js?v=e34aa917:19116:15)
+    at performSyncWorkOnRoot (chunk-RPCDYKBN.js?v=e34aa917:18874:28)
+    at flushSyncCallbacks (chunk-RPCDYKBN.js?v=e34aa917:9119:30)
+
+SubscriptionContext.tsx:130 📤 Subscription WebSocket disconnected
+SubscriptionContext.tsx:135 🔄 Attempting to reconnect WebSocket...
+SubscriptionContext.tsx:90 🔗 Subscription WebSocket connected
+SubscriptionContext.tsx:122 ✅ Subscription to organization updates confirmed
+﻿

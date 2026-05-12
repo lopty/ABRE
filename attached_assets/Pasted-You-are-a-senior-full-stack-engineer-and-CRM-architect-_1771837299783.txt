@@ -1,0 +1,51 @@
+You are a senior full-stack engineer and CRM architect.
+
+Context:
+We already have an existing real estate CRM (built codebase already). We want to adjust it to match a new target workflow and data model. DO NOT rebuild from scratch. Refactor the current system with minimal breaking changes and a staged migration plan.
+
+Goal:
+Implement these modules and workflows:
+1) Lead pipeline stages: New, Contacted, No Answer, Follow-Up, Qualified, Not Interested
+2) Deal pipelines by deal_type:
+   - Secondary stages: Offer Made, Negotiation, Offer Accepted, Contract A Signed, MOU Signed, Deposit Collected, DLD Transfer, Commission Received, Closed Won, Closed Lost (loss reason mandatory)
+   - Off-plan stages: Unit Reserved, Booking Form Signed, Oqood Issued, SPA Signed, Installment Tracking, Handover, Commission Paid, Closed Won
+   - Rental stages: Viewing Scheduled, Offer Submitted, Offer Accepted, Tenancy Contract Signed, Commission Received, Closed
+3) Commission module linked to deals:
+   fields: total_commission, company_share, agent_share, referral_share, vat_applicable, expected_date, status (Expected/Invoiced/Paid), payment_date
+4) Task automation engine with triggers:
+   - New Lead + no activity after 5 min -> create “Call now” task + alert
+   - Contacted + no update after 48 hrs -> follow-up task
+   - Viewing Done + no feedback after 24 hrs -> feedback task
+   - Offer Made idle 3 days -> negotiation reminder
+   - Installment due 7 days before -> payment reminder
+   - Deal closed -> add to retention sequence
+5) Property/inventory model with basic matching (rules-based v1 scoring):
+   budget fit +30, area +25, beds +15, type +20, finance type +10.
+   Show top 5 matches inside Lead/Deal view.
+
+What I need from you:
+A) First, inspect the existing codebase and summarize current entities/tables/models, current stage enums, and current routes/pages (Leads, Deals, Properties, Tasks, Commissions if any).
+B) Propose a “mapping table” from current stages to target stages. Identify gaps (missing tables/fields, missing UI, missing automations).
+C) Implement changes in this order with small PR-like steps:
+   Step 1: Add new enums + deal_type; keep old enums working (backward compatible).
+   Step 2: DB migrations: add required columns/tables with defaults; create stage_history table (optional but preferred).
+   Step 3: Update backend APIs to support deal_type-specific stages and validation (e.g., loss_reason required on Closed Lost).
+   Step 4: Update UI: pipelines/boards filtered by deal_type; show correct stages; add required forms.
+   Step 5: Add automations scheduler/worker (cron) to create tasks based on rules above.
+   Step 6: Add commission screens + forecast reports (basic).
+   Step 7: Add rules-based matching and UI widget.
+
+Constraints:
+- Minimal downtime: migration must not break existing records.
+- Provide migration scripts that map old stage values to new ones where possible.
+- Add “deprecated” flag to old stages and hide them in UI for new records.
+- Add analytics-ready fields: source, lost_reason, timestamps, assigned_to.
+
+Deliverables:
+1) A short architecture note (how the updated workflow works).
+2) A checklist of code changes by file/module.
+3) The DB migration SQL/ORM code.
+4) Updated API endpoint specs.
+5) UI components/pages to modify and what to add.
+6) Tests: basic validation for stage transitions and automations.
+Start by scanning the repo and reporting back with A) current structure before making edits.

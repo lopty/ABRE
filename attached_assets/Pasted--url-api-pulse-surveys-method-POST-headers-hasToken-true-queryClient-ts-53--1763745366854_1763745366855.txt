@@ -1,0 +1,66 @@
+{url: '/api/pulse-surveys', method: 'POST', headers: {…}, hasToken: true}
+queryClient.ts:53 
+            
+            
+           POST https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/api/pulse-surveys 500 (Internal Server Error)
+apiRequest @ queryClient.ts:53
+mutationFn @ PulseTracker.tsx:55
+fn @ @tanstack_react-query.js?v=46c78b57:1189
+run @ @tanstack_react-query.js?v=46c78b57:494
+start @ @tanstack_react-query.js?v=46c78b57:536
+execute @ @tanstack_react-query.js?v=46c78b57:1225
+await in execute
+mutate @ @tanstack_react-query.js?v=46c78b57:2630
+(anonymous) @ @tanstack_react-query.js?v=46c78b57:3295
+handleCreateSurvey @ PulseTracker.tsx:154
+callCallback2 @ chunk-276SZO74.js?v=46c78b57:3674
+invokeGuardedCallbackDev @ chunk-276SZO74.js?v=46c78b57:3699
+invokeGuardedCallback @ chunk-276SZO74.js?v=46c78b57:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-276SZO74.js?v=46c78b57:3736
+executeDispatch @ chunk-276SZO74.js?v=46c78b57:7014
+processDispatchQueueItemsInOrder @ chunk-276SZO74.js?v=46c78b57:7034
+processDispatchQueue @ chunk-276SZO74.js?v=46c78b57:7043
+dispatchEventsForPlugins @ chunk-276SZO74.js?v=46c78b57:7051
+(anonymous) @ chunk-276SZO74.js?v=46c78b57:7174
+batchedUpdates$1 @ chunk-276SZO74.js?v=46c78b57:18913
+batchedUpdates @ chunk-276SZO74.js?v=46c78b57:3579
+dispatchEventForPluginEventSystem @ chunk-276SZO74.js?v=46c78b57:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-276SZO74.js?v=46c78b57:5478
+dispatchEvent @ chunk-276SZO74.js?v=46c78b57:5472
+dispatchDiscreteEvent @ chunk-276SZO74.js?v=46c78b57:5449Understand this error
+queryClient.ts:55 API response: {status: 500, statusText: 'Internal Server Error'}
+queryClient.ts:92 API error: {status: 500, message: 'Failed to create pulse survey'}
+apiRequest @ queryClient.ts:92
+await in apiRequest
+mutationFn @ PulseTracker.tsx:55
+fn @ @tanstack_react-query.js?v=46c78b57:1189
+run @ @tanstack_react-query.js?v=46c78b57:494
+start @ @tanstack_react-query.js?v=46c78b57:536
+execute @ @tanstack_react-query.js?v=46c78b57:1225
+await in execute
+mutate @ @tanstack_react-query.js?v=46c78b57:2630
+(anonymous) @ @tanstack_react-query.js?v=46c78b57:3295
+handleCreateSurvey @ PulseTracker.tsx:154
+callCallback2 @ chunk-276SZO74.js?v=46c78b57:3674
+invokeGuardedCallbackDev @ chunk-276SZO74.js?v=46c78b57:3699
+invokeGuardedCallback @ chunk-276SZO74.js?v=46c78b57:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-276SZO74.js?v=46c78b57:3736
+executeDispatch @ chunk-276SZO74.js?v=46c78b57:7014
+processDispatchQueueItemsInOrder @ chunk-276SZO74.js?v=46c78b57:7034
+processDispatchQueue @ chunk-276SZO74.js?v=46c78b57:7043
+dispatchEventsForPlugins @ chunk-276SZO74.js?v=46c78b57:7051
+(anonymous) @ chunk-276SZO74.js?v=46c78b57:7174
+batchedUpdates$1 @ chunk-276SZO74.js?v=46c78b57:18913
+batchedUpdates @ chunk-276SZO74.js?v=46c78b57:3579
+dispatchEventForPluginEventSystem @ chunk-276SZO74.js?v=46c78b57:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-276SZO74.js?v=46c78b57:5478
+dispatchEvent @ chunk-276SZO74.js?v=46c78b57:5472
+dispatchDiscreteEvent @ chunk-276SZO74.js?v=46c78b57:5449Understand this error
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: admin@testcompany.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: admin@testcompany.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: admin@testcompany.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: admin@testcompany.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: admin@testcompany.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: admin@testcompany.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: admin@testcompany.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: admin@testcompany.com Verified: true

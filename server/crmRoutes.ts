@@ -1,0 +1,919 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { storage } from './storage';
+import { db } from './db';
+import { eq, and, or, ne } from 'drizzle-orm';
+import { 
+  insertClientSchema, 
+  insertClientInteractionSchema,
+  insertReachOutAttemptSchema,
+  clients,
+  type Client,
+  type ClientInteraction,
+  type ReachOutAttempt,
+} from '@shared/schema';
+import jwt from 'jsonwebtoken';
+import multer from 'multer';
+import csv from 'csv-parser';
+import fs from 'fs';
+import { CRMEmailService } from './crmEmailService';
+import { notificationEvents, NOTIFICATION_EVENTS } from './notificationEvents';
+
+// CRM routes will use parent app authentication
+
+const router = Router();
+const upload = multer({ dest: 'uploads/' });
+
+// Middleware to check CRM access
+const requireCRMAccess = (req: any, res: any, next: any) => {
+  const user = req.user;
+  const adminRoles = ['Admin', 'Branch Manager']; // Only Admins and Branch Managers for deletion
+  
+  // Allow all authenticated users to create leads (POST/import operations)
+  if (req.method === 'POST' && (req.path === '/clients' || req.path === '/clients/import')) {
+    return next(); // All authenticated users can add leads
+  }
+  
+  // Allow all authenticated users to update leads (PUT operations)
+  if (req.method === 'PUT' && req.path.includes('/clients/')) {
+    return next(); // All authenticated users can update leads
+  }
+  
+  // Only Admins can delete leads
+  if (req.method === 'DELETE' && req.path.includes('/clients/')) {
+    if (user.role !== 'Admin') {
+      return res.status(403).json({ 
+        message: 'Only Admins can delete leads' 
+      });
+    }
+    return next();
+  }
+  
+  // For other operations, allow GET (read) for all users
+  if (req.method === 'GET') {
+    return next();
+  }
+  
+  // All other operations (like assign) require admin privileges
+  if (!adminRoles.includes(user.role)) {
+    return res.status(403).json({ 
+      message: 'Admin or Branch Manager privileges required' 
+    });
+  }
+  
+  next();
+};
+
+// Get CRM statistics
+router.get('/stats', async (req: any, res) => {
+  try {
+    const user = req.user;
+    let clients: Client[];
+    
+    // Role-based client filtering
+    if (['Admin', 'Manager'].includes(user.role)) {
+      clients = await storage.getAllClients(user.organizationId);
+    } else if (user.role === 'Branch Manager') {
+      clients = await storage.getClientsByBranch(user.branchId);
+    } else if (user.role === 'Coordinator') {
+      clients = await storage.getClientsByDepartment(user.departmentId);
+    } else {
+      clients = await storage.getClientsByUser(user.id);
+    }
+    
+    const stats = {
+      totalClients: clients.length,
+      activeClients: clients.filter(c => c.status === 'active').length,
+      totalValue: clients.reduce((sum, c) => sum + parseFloat(c.value || '0'), 0),
+      monthlyRevenue: clients
+        .filter(c => {
+          const createdDate = new Date(c.createdAt || '');
+          const now = new Date();
+          return createdDate.getMonth() === now.getMonth() && 
+                 createdDate.getFullYear() === now.getFullYear();
+        })
+        .reduce((sum, c) => sum + parseFloat(c.value || '0'), 0)
+    };
+    
+    res.json(stats);
+  } catch (error) {
+    console.error('Error fetching CRM stats:', error);
+    res.status(500).json({ message: 'Failed to fetch CRM statistics' });
+  }
+});
+
+// Check for duplicate clients based on email or phone
+router.post('/clients/check-duplicates', requireCRMAccess, async (req: any, res) => {
+  try {
+    const user = req.user;
+    const { email, phone } = req.body;
+    
+    if (!email && !phone) {
+      return res.status(400).json({ message: 'Email or phone number required for duplicate check' });
+    }
+    
+    let duplicates: Client[] = [];
+    
+    // Get all clients for the organization
+    const allClients = await storage.getAllClients(user.organizationId);
+    
+    // Check for duplicates (case-insensitive email, exact phone match)
+    if (email) {
+      const emailDuplicates = allClients.filter(client => 
+        client.email && client.email.toLowerCase() === email.toLowerCase()
+      );
+      duplicates = [...duplicates, ...emailDuplicates];
+    }
+    
+    if (phone) {
+      const phoneDuplicates = allClients.filter(client => 
+        client.phone && client.phone === phone
+      );
+      duplicates = [...duplicates, ...phoneDuplicates];
+    }
+    
+    // Remove duplicates from the results array
+    const uniqueDuplicates = duplicates.filter((client, index, self) => 
+      index === self.findIndex(c => c.id === client.id)
+    );
+    
+    res.json({
+      duplicates: uniqueDuplicates,
+      hasDuplicates: uniqueDuplicates.length > 0
+    });
+  } catch (error) {
+    console.error('Error checking for duplicates:', error);
+    res.status(500).json({ message: 'Failed to check for duplicates' });
+  }
+});
+
+// Get all duplicates for management (Admin only)
+router.get('/clients/duplicates', requireCRMAccess, async (req: any, res) => {
+  try {
+    const user = req.user;
+    
+    // Only allow Admin users to view duplicates
+    if (user.role !== 'Admin') {
+      return res.status(403).json({ message: 'Only Admins can view duplicates' });
+    }
+    
+    const allClients = await storage.getAllClients(user.organizationId);
+    
+    const duplicateGroups: { [key: string]: Client[] } = {};
+    
+    // Group by email (case-insensitive)
+    allClients.forEach(client => {
+      if (client.email) {
+        const emailKey = client.email.toLowerCase();
+        if (!duplicateGroups[emailKey]) {
+          duplicateGroups[emailKey] = [];
+        }
+        duplicateGroups[emailKey].push(client);
+      }
+    });
+    
+    // Group by phone  
+    allClients.forEach(client => {
+      if (client.phone) {
+        const phoneKey = `phone_${client.phone}`;
+        if (!duplicateGroups[phoneKey]) {
+          duplicateGroups[phoneKey] = [];
+        }
+        duplicateGroups[phoneKey].push(client);
+      }
+    });
+    
+    // Filter groups that have more than 1 client (actual duplicates)
+    const actualDuplicates = Object.values(duplicateGroups)
+      .filter(group => group.length > 1)
+      .flat()
+      .filter((client, index, self) => 
+        index === self.findIndex(c => c.id === client.id)
+      );
+    
+    res.json({
+      duplicates: actualDuplicates,
+      totalDuplicates: actualDuplicates.length
+    });
+  } catch (error) {
+    console.error('Error getting duplicates:', error);
+    res.status(500).json({ message: 'Failed to get duplicates' });
+  }
+});
+
+// Bulk delete clients (Admin only)
+router.delete('/clients/bulk', requireCRMAccess, async (req: any, res) => {
+  try {
+    const user = req.user;
+    const { clientIds } = req.body;
+    
+    if (user.role !== 'Admin') {
+      return res.status(403).json({ message: 'Only Admins can delete clients' });
+    }
+    
+    if (!clientIds || !Array.isArray(clientIds) || clientIds.length === 0) {
+      return res.status(400).json({ message: 'Client IDs array is required' });
+    }
+    
+    // Delete clients one by one to ensure proper validation
+    const deletedClients = [];
+    const errors = [];
+    
+    for (const clientId of clientIds) {
+      try {
+        await storage.deleteClient(clientId, user.organizationId);
+        deletedClients.push(clientId);
+      } catch (error) {
+        console.error(`Error deleting client ${clientId}:`, error);
+        errors.push({ clientId, error: error instanceof Error ? error.message : 'Unknown error' });
+      }
+    }
+    
+    res.json({
+      success: true,
+      deletedCount: deletedClients.length,
+      deletedClients,
+      errors: errors.length > 0 ? errors : undefined
+    });
+  } catch (error) {
+    console.error('Error bulk deleting clients:', error);
+    res.status(500).json({ message: 'Failed to bulk delete clients' });
+  }
+});
+
+// Get clients
+router.get('/clients', async (req: any, res) => {
+  try {
+    const user = req.user;
+    let clients: Client[];
+    
+    // Role-based client filtering
+    if (['Admin', 'Manager'].includes(user.role)) {
+      clients = await storage.getAllClients(user.organizationId);
+    } else if (user.role === 'Branch Manager') {
+      clients = await storage.getClientsByBranch(user.branchId);
+    } else if (user.role === 'Coordinator') {
+      clients = await storage.getClientsByDepartment(user.departmentId);
+    } else {
+      clients = await storage.getClientsByUser(user.id);
+    }
+    
+    res.json(clients);
+  } catch (error) {
+    console.error('Error fetching clients:', error);
+    res.status(500).json({ message: 'Failed to fetch clients' });
+  }
+});
+
+// Create client
+router.post('/clients', requireCRMAccess, async (req: any, res) => {
+  try {
+    const user = req.user;
+    
+    console.log('Raw request body:', req.body);
+    console.log('User info:', { id: user.id, organizationId: user.organizationId });
+    
+    // Validate required fields upfront
+    if (!req.body.name || !req.body.company) {
+      return res.status(400).json({ 
+        message: 'Name and company are required fields' 
+      });
+    }
+    
+    if (!user.organizationId || !user.id) {
+      return res.status(400).json({ 
+        message: 'User session invalid - missing organization or user ID' 
+      });
+    }
+    
+    const clientDataToValidate = {
+      name: req.body.name.trim(),
+      company: req.body.company.trim(),
+      email: req.body.email?.trim() || null,
+      phone: req.body.phone?.trim() || null,
+      address: req.body.address?.trim() || null,
+      country: req.body.country?.trim() || null,
+      industry: req.body.industry?.trim() || null,
+      value: req.body.value?.toString() || '0',
+      status: req.body.status || 'lead',
+      dealDescription: req.body.dealDescription?.trim() || null,
+      source: req.body.source || 'user_created',
+      assignedUserId: user.id, // Auto-assign to self when creating
+      assignedByUserId: user.id, // Self-assigned
+      organizationId: user.organizationId,
+      createdByUserId: user.id,
+      leadTemperature: req.body.leadTemperature || 'cold',
+      tags: req.body.tags || []
+    };
+    
+    console.log('Data to validate:', clientDataToValidate);
+    
+    const clientData = insertClientSchema.parse(clientDataToValidate);
+    
+    if (clientData.phone) {
+      const existing = await db.select({ id: clients.id }).from(clients).where(
+        and(
+          eq(clients.organizationId, user.organizationId),
+          eq(clients.phone, clientData.phone)
+        )
+      );
+      if (existing.length > 0) {
+        return res.status(409).json({ message: 'Phone already exists in this organization' });
+      }
+    }
+    
+    console.log('Validation passed, creating client...');
+    let client;
+    try {
+      client = await storage.createClient(clientData);
+    } catch (dbError: any) {
+      if (dbError?.code === '23505' && dbError?.constraint?.includes('unique_org_phone')) {
+        return res.status(409).json({ message: 'Phone already exists in this organization' });
+      }
+      throw dbError;
+    }
+    
+    console.log('Client created successfully:', client.id);
+    
+    notificationEvents.emit(NOTIFICATION_EVENTS.LEAD_CREATED, {
+      organizationId: user.organizationId,
+      leadId: client.id,
+      companyName: client.company || 'Unknown Company',
+      contactName: client.name,
+      assignedToId: client.assignedUserId,
+      createdByName: user.name || user.email || 'Team Member',
+      value: parseFloat(client.value || '0')
+    });
+    
+    res.status(201).json(client);
+  } catch (error: any) {
+    console.error('Error creating client:', error);
+    if (error?.code === '23505' && error?.constraint?.includes('unique_org_phone')) {
+      return res.status(409).json({ message: 'Phone already exists in this organization' });
+    }
+    if (error instanceof z.ZodError) {
+      console.error('Validation errors:', error.errors);
+      return res.status(400).json({ 
+        message: 'Validation failed', 
+        errors: error.errors.map(e => `${e.path.join('.')}: ${e.message}`)
+      });
+    }
+    res.status(500).json({ message: 'Failed to create client', error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
+// Import clients from CSV - Pro plan required
+router.post('/clients/import', requireCRMAccess, upload.single('csv'), async (req: any, res) => {
+  try {
+    const user = req.user;
+    
+    // Check if user has Pro plan or higher for CSV import
+    const organization = await storage.getOrganization(user.organizationId);
+    if (!organization || organization.plan === 'free') {
+      return res.status(403).json({
+        message: 'CSV import requires Pro plan. Please upgrade to import clients from CSV files.',
+        code: 'PRO_FEATURE_REQUIRED',
+        requiresUpgrade: true,
+        feature: 'csv_import'
+      });
+    }
+    
+    if (!req.file) {
+      return res.status(400).json({ message: 'No CSV file provided' });
+    }
+    
+    const results: any[] = [];
+    const errors: string[] = [];
+    
+    fs.createReadStream(req.file.path)
+      .pipe(csv())
+      .on('data', (data) => results.push(data))
+      .on('end', async () => {
+        const clients: any[] = [];
+        
+        // Helper to detect country from phone number country code
+        const detectCountryFromPhone = (phone: string): string => {
+          if (!phone || !phone.startsWith('+')) return '';
+          const countryMap: Record<string, string> = {
+            '+1': 'United States', '+44': 'United Kingdom', '+971': 'United Arab Emirates',
+            '+91': 'India', '+86': 'China', '+49': 'Germany', '+33': 'France',
+            '+39': 'Italy', '+34': 'Spain', '+81': 'Japan', '+82': 'South Korea',
+            '+61': 'Australia', '+55': 'Brazil', '+52': 'Mexico', '+27': 'South Africa',
+            '+234': 'Nigeria', '+254': 'Kenya', '+233': 'Ghana', '+966': 'Saudi Arabia',
+            '+65': 'Singapore', '+60': 'Malaysia', '+63': 'Philippines', '+62': 'Indonesia',
+            '+7': 'Russia', '+380': 'Ukraine', '+48': 'Poland', '+31': 'Netherlands',
+            '+32': 'Belgium', '+41': 'Switzerland', '+43': 'Austria', '+46': 'Sweden',
+            '+47': 'Norway', '+45': 'Denmark', '+358': 'Finland', '+353': 'Ireland',
+            '+351': 'Portugal', '+30': 'Greece', '+90': 'Turkey', '+20': 'Egypt',
+            '+212': 'Morocco', '+213': 'Algeria', '+216': 'Tunisia',
+          };
+          const cleanPhone = phone.replace(/[^+\d]/g, '');
+          return countryMap[cleanPhone.substring(0, 4)] || 
+                 countryMap[cleanPhone.substring(0, 3)] || 
+                 countryMap[cleanPhone.substring(0, 2)] || '';
+        };
+
+        for (const row of results) {
+          try {
+            const phone = row.Phone || row.phone || '';
+            let country = row.Country || row.country || '';
+            
+            // Auto-detect country from phone number if not provided
+            if (!country && phone) {
+              country = detectCountryFromPhone(phone);
+            }
+            
+            const clientData = {
+              name: row.Name || row.name,
+              company: row.Company || row.company,
+              email: row.Email || row.email,
+              phone: phone,
+              country: country,
+              dealDescription: row.DealDescription || row.dealDescription || row['Deal Description'] || '',
+              value: (row.Value || row.value || '0').toString(),
+              status: row.Status || row.status || 'lead',
+              source: 'user_created',
+              organizationId: user.organizationId,
+              createdByUserId: user.id
+            };
+            
+            const client = await storage.createClient(clientData);
+            clients.push(client);
+          } catch (error) {
+            errors.push(`Failed to import ${row.Name || 'unknown'}: ${error}`);
+          }
+        }
+        
+        // Clean up uploaded file
+        fs.unlinkSync(req.file.path);
+        
+        res.json({
+          imported: clients.length,
+          errorCount: errors.length,
+          clients,
+          errors
+        });
+      });
+  } catch (error) {
+    console.error('Error importing clients:', error);
+    res.status(500).json({ message: 'Failed to import clients' });
+  }
+});
+
+// Update client (for status updates and notes) - Restricted updates for employees
+router.put('/clients/:clientId', requireCRMAccess, async (req: any, res) => {
+  try {
+    const { clientId } = req.params;
+    const user = req.user;
+    const updates = req.body;
+    
+    console.log('Updating client:', { clientId, updates, userRole: user.role });
+    
+    if (!clientId) {
+      return res.status(400).json({ message: 'Client ID is required' });
+    }
+    
+    // Define fields that only Admins and Branch Managers can modify
+    const adminOnlyFields = ['name', 'email', 'phone', 'company', 'address', 'country', 'industry', 'value'];
+    const adminRoles = ['Admin', 'Branch Manager'];
+    
+    // Check if employee is trying to modify restricted fields
+    if (!adminRoles.includes(user.role)) {
+      const restrictedUpdates = Object.keys(updates).filter(field => adminOnlyFields.includes(field));
+      if (restrictedUpdates.length > 0) {
+        return res.status(403).json({ 
+          message: `Only Admins and Branch Managers can modify: ${restrictedUpdates.join(', ')}. Employees can only update status, notes, and meeting schedules.` 
+        });
+      }
+    }
+    
+    // Process and convert dates properly
+    const processedUpdates = { ...updates };
+    
+    // Handle lastReachedOut conversion
+    if (updates.lastReachedOut !== undefined) {
+      if (updates.lastReachedOut === null || updates.lastReachedOut === '') {
+        processedUpdates.lastReachedOut = null;
+      } else if (typeof updates.lastReachedOut === 'string') {
+        try {
+          processedUpdates.lastReachedOut = new Date(updates.lastReachedOut);
+        } catch (dateError) {
+          console.error('Invalid date format:', updates.lastReachedOut);
+          return res.status(400).json({ message: 'Invalid date format for lastReachedOut' });
+        }
+      }
+    }
+    
+    // Get existing client for status change detection
+    const existingClient = await storage.getClientById(clientId);
+    const oldStatus = existingClient?.status;
+    
+    const phoneToCheck = processedUpdates.phone?.trim() || null;
+    if (phoneToCheck && existingClient && phoneToCheck !== existingClient.phone) {
+      const existing = await db.select({ id: clients.id }).from(clients).where(
+        and(
+          eq(clients.organizationId, existingClient.organizationId),
+          eq(clients.phone, phoneToCheck),
+          ne(clients.id, clientId)
+        )
+      );
+      if (existing.length > 0) {
+        return res.status(409).json({ message: 'Phone already exists in this organization' });
+      }
+    }
+    
+    let client;
+    try {
+      client = await storage.updateClient(clientId, processedUpdates);
+    } catch (dbError: any) {
+      if (dbError?.code === '23505' && dbError?.constraint?.includes('unique_org_phone')) {
+        return res.status(409).json({ message: 'Phone already exists in this organization' });
+      }
+      throw dbError;
+    }
+    if (!client) {
+      return res.status(404).json({ message: 'Client not found' });
+    }
+    
+    // Send status change notification if status was updated and client is assigned
+    if (updates.status && updates.status !== oldStatus && client.assignedUserId) {
+      try {
+        const assignee = await storage.getUserById(client.assignedUserId);
+        if (assignee && assignee.email) {
+          console.log(`📧 Sending status change email to ${assignee.email}`);
+          await CRMEmailService.sendStatusChangeNotification(
+            assignee.email,
+            assignee.name,
+            client,
+            oldStatus || 'unknown',
+            updates.status
+          );
+          console.log(`✅ Status change email sent successfully to ${assignee.email}`);
+        }
+      } catch (emailError) {
+        console.error('❌ Failed to send status change email:', emailError);
+        // Don't fail the update if email fails
+      }
+    }
+    
+    res.json(client);
+  } catch (error: any) {
+    console.error('Error updating client:', error);
+    res.status(500).json({ 
+      message: 'Failed to update client',
+      error: error.message
+    });
+  }
+});
+
+// Assign client to user
+router.put('/clients/:clientId/assign', requireCRMAccess, async (req: any, res) => {
+  try {
+    const { clientId } = req.params;
+    const { userId, dealDescription } = req.body;
+    const currentUser = req.user;
+    const managementRoles = ['Admin', 'Manager', 'Branch Manager', 'Coordinator'];
+    
+    console.log('Assignment request:', { clientId, userId, dealDescription, assigner: currentUser?.name });
+    
+    if (!clientId) {
+      return res.status(400).json({ message: 'Client ID is required' });
+    }
+    
+    // Get current client data before assignment
+    const existingClient = await storage.getClientById(clientId);
+    if (!existingClient) {
+      return res.status(404).json({ message: 'Client not found' });
+    }
+    
+    // Permission check: Coordinators can reassign leads in their department, Admins/Branch Managers can reassign any leads
+    const canReassign = currentUser.role === 'Admin' || 
+                       currentUser.role === 'Branch Manager' || 
+                       currentUser.role === 'Coordinator';
+    
+    if (userId !== currentUser.id && !canReassign) {
+      return res.status(403).json({ 
+        message: 'Only Coordinators, Branch Managers, and Admins can reassign leads to other users.' 
+      });
+    }
+    
+    // Update client with assignment and deal description
+    const updateData: any = { 
+      assignedUserId: userId || null,
+      assignedByUserId: currentUser.id, // Track who made the assignment
+      source: userId ? 'assigned' : 'user_created'
+    };
+    if (dealDescription) {
+      updateData.dealDescription = dealDescription;
+    }
+    
+    const client = await storage.updateClient(clientId, updateData);
+    
+    // Send email notification to assignee
+    if (userId && userId !== existingClient.assignedUserId) {
+      try {
+        const assignee = await storage.getUserById(userId);
+        if (assignee && assignee.email) {
+          console.log(`📧 Sending assignment email to ${assignee.email}`);
+          await CRMEmailService.sendLeadAssignmentEmail(
+            assignee.email,
+            assignee.name,
+            client,
+            currentUser.name
+          );
+          console.log(`✅ Assignment email sent successfully to ${assignee.email}`);
+        }
+      } catch (emailError) {
+        console.error('❌ Failed to send assignment email:', emailError);
+        // Don't fail the assignment if email fails
+      }
+    }
+    
+    res.json(client);
+  } catch (error: any) {
+    console.error('Error assigning client:', error);
+    res.status(500).json({ 
+      message: 'Failed to assign client',
+      error: error.message
+    });
+  }
+});
+
+// Get client interactions
+router.get('/clients/:clientId/interactions', async (req: any, res) => {
+  try {
+    const { clientId } = req.params;
+    const interactions = await storage.getClientInteractions(clientId);
+    res.json(interactions);
+  } catch (error) {
+    console.error('Error fetching client interactions:', error);
+    res.status(500).json({ message: 'Failed to fetch client interactions' });
+  }
+});
+
+// Create client interaction
+router.post('/clients/:clientId/interactions', async (req: any, res) => {
+  try {
+    const { clientId } = req.params;
+    const user = req.user;
+    
+    const interactionData = insertClientInteractionSchema.parse({
+      ...req.body,
+      clientId,
+      userId: user.id
+    });
+    
+    const interaction = await storage.createClientInteraction(interactionData);
+    res.status(201).json(interaction);
+  } catch (error) {
+    console.error('Error creating client interaction:', error);
+    res.status(500).json({ message: 'Failed to create client interaction' });
+  }
+});
+
+// Record reach out attempt
+router.post('/reach-out-attempts', async (req: any, res) => {
+  try {
+    const user = req.user;
+    const { clientId, success, channel, notes } = req.body;
+    
+    console.log('Reach out attempt request:', { user: user?.id, clientId, success, channel, notes });
+    
+    if (!clientId) {
+      return res.status(400).json({ message: 'Client ID is required' });
+    }
+    
+    if (!user) {
+      return res.status(401).json({ message: 'User not authenticated' });
+    }
+    
+    // Direct database update to avoid storage method issues
+    const client = await db.select().from(clients).where(eq(clients.id, clientId)).limit(1);
+    if (!client || client.length === 0) {
+      return res.status(404).json({ message: 'Client not found' });
+    }
+    
+    const currentClient = client[0];
+    
+    // Build updates
+    const updates: any = {
+      lastReachedOut: new Date(),
+      totalReachOutAttempts: (currentClient.totalReachOutAttempts || 0) + 1,
+      updatedAt: new Date()
+    };
+    
+    if (success) {
+      updates.successfulReachOuts = (currentClient.successfulReachOuts || 0) + 1;
+    } else {
+      updates.unsuccessfulReachOuts = (currentClient.unsuccessfulReachOuts || 0) + 1;
+    }
+    
+    // Add channel to reach out channels if not already present
+    if (channel && (!currentClient.reachOutChannels || !currentClient.reachOutChannels.includes(channel))) {
+      updates.reachOutChannels = [...(currentClient.reachOutChannels || []), channel];
+    }
+    
+    // Update notes if provided - keep original user text without timestamps
+    if (notes) {
+      updates.notes = notes.trim();
+    }
+    
+    // Direct database update
+    await db.update(clients).set(updates).where(eq(clients.id, clientId));
+    
+    res.status(201).json({
+      message: 'Reach out attempt recorded successfully',
+      clientId: clientId
+    });
+  } catch (error) {
+    console.error('Error recording reach out attempt:', error);
+    res.status(500).json({ message: 'Failed to record reach out attempt' });
+  }
+});
+
+// Delete client
+router.delete('/clients/:clientId', requireCRMAccess, async (req: any, res) => {
+  try {
+    const { clientId } = req.params;
+    const user = req.user;
+    const managementRoles = ['Admin', 'Manager', 'Branch Manager', 'Coordinator'];
+    
+    console.log('Deleting client:', { clientId, user: user?.id });
+    
+    if (!clientId) {
+      return res.status(400).json({ message: 'Client ID is required' });
+    }
+    
+    // Check if client exists and user has permission to delete it
+    const existingClient = await storage.getClientById(clientId);
+    if (!existingClient) {
+      return res.status(404).json({ message: 'Client not found' });
+    }
+    
+    // Permission check: Only Admins can delete leads
+    if (user.role !== 'Admin') {
+      return res.status(403).json({ 
+        message: 'Only Admins can delete leads' 
+      });
+    }
+    
+    // Delete the client
+    const deleted = await storage.deleteClient(clientId);
+    if (!deleted) {
+      return res.status(404).json({ message: 'Client not found' });
+    }
+    
+    console.log('✅ Client deleted successfully:', clientId);
+    res.json({ 
+      message: 'Client deleted successfully',
+      clientId: clientId
+    });
+  } catch (error: any) {
+    console.error('Error deleting client:', error);
+    res.status(500).json({ 
+      message: 'Failed to delete client',
+      error: error.message
+    });
+  }
+});
+
+// Send bulk message to multiple CRM leads - accessible to all authenticated users in the organization
+// For multiple clients: crafts personalized emails for each using their CRM data and email history
+router.post('/send-bulk-message', async (req: any, res) => {
+  try {
+    const { emails, subject, body, personalizeForEach } = req.body;
+    const user = req.user;
+    
+    if (!emails || !Array.isArray(emails) || emails.length === 0) {
+      return res.status(400).json({ message: 'No email recipients provided' });
+    }
+    
+    if (!subject || !body) {
+      return res.status(400).json({ message: 'Subject and body are required' });
+    }
+
+    // Security: Validate that all emails belong to leads ASSIGNED TO THIS USER
+    // Users can only send emails to their own leads (assignedUserId) or leads they created (createdByUserId)
+    const userLeads = await db.select()
+      .from(clients)
+      .where(and(
+        eq(clients.organizationId, user.organizationId),
+        or(
+          eq(clients.assignedUserId, user.id),
+          eq(clients.createdByUserId, user.id)
+        )
+      ));
+    
+    const userLeadEmails = userLeads.map((c: any) => c.email?.toLowerCase()).filter(Boolean);
+    
+    // Check which emails are not in the user's assigned leads
+    const notAssignedEmails = emails.filter((email: string) => !userLeadEmails.includes(email.toLowerCase()));
+    
+    if (notAssignedEmails.length > 0) {
+      return res.status(403).json({ 
+        message: `You can only send emails to leads assigned to you. The following are not your leads: ${notAssignedEmails.slice(0, 3).join(', ')}${notAssignedEmails.length > 3 ? '...' : ''}`
+      });
+    }
+
+    // Use the sender's (current user's) email configuration
+    const { createBusinessEmailService, getEmailConversationHistory } = await import('./businessEmailService');
+    const emailService = await createBusinessEmailService(user.organizationId, user.id);
+    
+    // Block sending if user hasn't configured their email
+    if (!emailService) {
+      return res.status(400).json({ 
+        message: 'You must configure your email (SMTP) in Settings > Connected Apps before sending emails to clients.'
+      });
+    }
+    
+    let sentCount = 0;
+    let failedCount = 0;
+    const errors: string[] = [];
+
+    // Fetch sender info for personalization
+    const senderUser = await storage.getUser(user.id);
+    const senderName = senderUser?.name || 'Team Member';
+    const senderRole = senderUser?.jobTitle || senderUser?.role || 'Team Member';
+    const org = await storage.getOrganization(user.organizationId);
+    const companyName = org?.name || 'Our Company';
+
+    // Send emails via the user's configured SMTP - personalize for each client
+    for (const email of emails) {
+      try {
+        // Find the client data for this email
+        const client = userLeads.find((c: any) => c.email?.toLowerCase() === email.toLowerCase());
+        let personalizedSubject = subject;
+        let personalizedBody = body;
+
+        // If we have multiple recipients and personalizeForEach is enabled, personalize each email
+        if (emails.length > 1 && personalizeForEach && client) {
+          // Get email conversation history for this client
+          const conversationHistory = await getEmailConversationHistory(user.organizationId, email, 5);
+          
+          // Build context-aware personalized email using the client data
+          const firstName = client.name?.split(' ')[0] || client.name || 'there';
+          
+          // Replace placeholder names with actual first name
+          personalizedBody = body
+            .replace(/Dear \[FirstName\],?/gi, `Dear ${firstName},`)
+            .replace(/Dear \w+,/i, `Dear ${firstName},`)
+            .replace(/Hi \[FirstName\],?/gi, `Hi ${firstName},`)
+            .replace(/Hello \[FirstName\],?/gi, `Hello ${firstName},`);
+          
+          // Add conversation context reference if there's history
+          if (conversationHistory.length > 0) {
+            const lastEmail = conversationHistory[0];
+            const daysSinceLastContact = Math.floor((Date.now() - new Date(lastEmail.sentAt || lastEmail.receivedAt || 0).getTime()) / (1000 * 60 * 60 * 24));
+            
+            // Add subtle context reference if appropriate (not already mentioned)
+            if (daysSinceLastContact > 0 && !personalizedBody.toLowerCase().includes('last conversation')) {
+              // Don't modify if message is already well-crafted
+            }
+          }
+          
+          console.log(`[BulkEmail] Personalized email for ${firstName} (${email}), history: ${conversationHistory.length} emails`);
+        } else if (client) {
+          // At minimum, replace name placeholders with actual name
+          const firstName = client.name?.split(' ')[0] || client.name || 'there';
+          personalizedBody = body
+            .replace(/Dear \[FirstName\],?/gi, `Dear ${firstName},`)
+            .replace(/Hi \[FirstName\],?/gi, `Hi ${firstName},`)
+            .replace(/Hello \[FirstName\],?/gi, `Hello ${firstName},`);
+        }
+
+        const result = await emailService.sendEmail({
+          to: email,
+          subject: personalizedSubject,
+          html: personalizedBody.replace(/\n/g, '<br>'),
+          text: personalizedBody,
+        });
+        if (result.success) {
+          sentCount++;
+        } else {
+          failedCount++;
+          errors.push(`${email}: ${result.error}`);
+        }
+      } catch (err: any) {
+        failedCount++;
+        errors.push(`${email}: ${err.message}`);
+      }
+    }
+
+    res.json({ 
+      success: true, 
+      sentCount, 
+      failedCount,
+      message: failedCount > 0 
+        ? `Sent ${sentCount} emails, ${failedCount} failed` 
+        : `Successfully sent ${sentCount} emails`
+    });
+  } catch (error: any) {
+    console.error('Error sending bulk message:', error);
+    res.status(500).json({ 
+      message: 'Failed to send messages',
+      error: error.message
+    });
+  }
+});
+
+export { router as crmRoutes };

@@ -1,0 +1,34 @@
+hi check my gmail. do i have any important messages that came in today?
+1. Replit receipt [#1767-8411] - from Replit
+   Urgency: High
+   Reason: This email confirms a payment related to a service that may require immediate attention if there are any discrepancies or issues with the transaction.
+
+2. Transaction Confirmation on Mashreq Card - from MashreqAlerts@mashreq.com
+   Urgency: High
+   Reason: This email confirms a transaction that matches the payment in the previous email, indicating a potential need to monitor account activity for unauthorized charges.
+
+3. A new card ending in 8770 was added to your Replit Account - from Replit
+   Urgency: Medium
+   Reason: This email indicates a change to your account that may require verification to ensure it was authorized, especially given the recent transaction.
+
+4. AfriSight Survey Invitation - from AfriSight Team
+   Urgency: Low
+   Reason: This is an invitation for a survey with no immediate deadlines or critical actions required.
+
+5. These blogs? You'll like 5 of them. - from Tumblr
+   Urgency: Low
+   Reason: This is a promotional email with no urgent action items or deadlines.
+Emails Analyzed
+5
+ok what of my google calendar, any upcominig meeting?
+I couldn't fetch your calendar events right now. Please make sure your calendar is connected and try again.
+what of outlook calendar
+I wasn't able to access your Outlook calendar events at the moment. Please ensure your calendar is connected and try again.
+my outlook inbox any email came in today?
+You have 2 recent emails in Outlook. 
+
+Here's what they say:
+
+Unknown (May 27): "哇......真不错，这是你的第一次尝试吧......？" - 哇......真不错，这是你的第一次尝试吧......？ WOW… it’s really nice ?? this is your first attempt right … 你有很好的初学者运气，谢谢你，你获得了超级订单，是的!这是我的账户，我会来处理支付账户所有的资金上的情况，让我向你详细解释...
+
+Unknown (May 13): "It's very simple, normally we need to purchase a certain product for boosting and give a five-star r" - It's very simple, normally we need to purchase a certain product for boosting and give a five-star review, this process is very cumbersome and ineffic...

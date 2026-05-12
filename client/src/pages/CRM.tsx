@@ -1,0 +1,3531 @@
+import React, { useState, useEffect } from 'react';
+import ReactDOM from 'react-dom';
+import { useNavigate } from 'react-router-dom';
+import { useApiOptimized as useApi, apiCallOptimized as apiCall } from '../hooks/useApiOptimized';
+import { useAuth } from '../contexts/AuthContext';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import { useCurrency, SUPPORTED_CURRENCIES } from '../contexts/CurrencyContext';
+import CurrencySelector from '../components/CurrencySelector';
+import toast from 'react-hot-toast';
+import { 
+  Building, 
+  Plus, 
+  Search, 
+  ChevronDown, 
+  Edit, 
+  Trash2, 
+  X, 
+  Check,
+  MoreHorizontal,
+  Eye,
+  Download,
+  Upload,
+  UserPlus,
+  Phone,
+  Mail,
+  MapPin,
+  DollarSign,
+  MessageSquare,
+  Clock,
+  Calendar,
+  Lightbulb,
+  AlertTriangle,
+  Bell,
+  Zap,
+  Users
+} from 'lucide-react';
+import PremiumIcon from '../components/PremiumIcon';
+import { CRMSmartSuggestionEngine, type CRMSuggestion } from '../utils/crmSmartSuggestions';
+import { SmartCRMAssignmentEngine, type AssignmentSuggestion } from '../utils/crmAssignmentSuggestions';
+
+const CRM: React.FC = () => {
+  const navigate = useNavigate();
+  const { user, token } = useAuth();
+  const { isSubscribed } = useSubscription();
+  const { formatCurrency, currentCurrency, exchangeRates } = useCurrency();
+  
+  // Get subscription data
+  const { data: subscriptionData } = useApi('/api/subscription');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [showReachOutModal, setShowReachOutModal] = useState(false);
+  const [showReachOutTrackingModal, setShowReachOutTrackingModal] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [selectedClient, setSelectedClient] = useState<any>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [showContactModal, setShowContactModal] = useState(false);
+  const [contactModalClient, setContactModalClient] = useState<any>(null);
+  const [showMessageModal, setShowMessageModal] = useState(false);
+  const [selectedClientsForMessage, setSelectedClientsForMessage] = useState<string[]>([]);
+  const [messageData, setMessageData] = useState({ subject: '', body: '' });
+  const [recipientSearchQuery, setRecipientSearchQuery] = useState('');
+  const [recipientStatusFilter, setRecipientStatusFilter] = useState('all');
+  const [recipientCompanyFilter, setRecipientCompanyFilter] = useState('all');
+  const [recipientSourceFilter, setRecipientSourceFilter] = useState('all');
+  const [recipientCountryFilter, setRecipientCountryFilter] = useState('all');
+  const [recipientTagFilter, setRecipientTagFilter] = useState('all');
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const [isCraftingEmail, setIsCraftingEmail] = useState(false);
+  const [emailContext, setEmailContext] = useState('');
+  
+  // Tag colors for visual distinction
+  const tagColors = [
+    { bg: 'bg-purple-500/20', text: 'text-purple-400', border: 'border-purple-500/30' },
+    { bg: 'bg-blue-500/20', text: 'text-blue-400', border: 'border-blue-500/30' },
+    { bg: 'bg-green-500/20', text: 'text-green-400', border: 'border-green-500/30' },
+    { bg: 'bg-yellow-500/20', text: 'text-yellow-400', border: 'border-yellow-500/30' },
+    { bg: 'bg-pink-500/20', text: 'text-pink-400', border: 'border-pink-500/30' },
+    { bg: 'bg-cyan-500/20', text: 'text-cyan-400', border: 'border-cyan-500/30' },
+    { bg: 'bg-orange-500/20', text: 'text-orange-400', border: 'border-orange-500/30' },
+    { bg: 'bg-red-500/20', text: 'text-red-400', border: 'border-red-500/30' },
+  ];
+  
+  const getTagColor = (tag: string, index: number) => {
+    const colorIndex = index % tagColors.length;
+    return tagColors[colorIndex];
+  };
+  
+  // Smart suggestions state
+  const [crmSuggestions, setCrmSuggestions] = useState<CRMSuggestion[]>([]);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(true);
+  
+  // Assignment suggestions state
+  const [assignmentSuggestions, setAssignmentSuggestions] = useState<AssignmentSuggestion[]>([]);
+  const [showAssignmentHelp, setShowAssignmentHelp] = useState(true);
+  
+  // Filters and search
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [countryFilter, setCountryFilter] = useState('all');
+  const [sourceFilter, setSourceFilter] = useState('all'); // all, my_customers, assigned_customers, duplicates
+  const [timeFilter, setTimeFilter] = useState('all'); // all, this_week, this_month, this_year
+  const [temperatureFilter, setTemperatureFilter] = useState('all'); // all, hot, cold
+  const [tagFilter, setTagFilter] = useState('all'); // all or specific tag
+  const [newTag, setNewTag] = useState('');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest'); // newest first by default
+  const [currentPage, setCurrentPage] = useState(1);
+  
+  // Duplicate management
+  const [selectedDuplicates, setSelectedDuplicates] = useState<string[]>([]);
+  const [duplicateClients, setDuplicateClients] = useState<any[]>([]);
+  const [loadingDuplicates, setLoadingDuplicates] = useState(false);
+  const [clientsPerPage] = useState(12);
+  
+  // Form state - use current user's currency as default
+  const [formData, setFormData] = useState({
+    name: '',
+    company: '',
+    email: '',
+    phone: '',
+    country: '',
+    address: '',
+    industry: '',
+    value: '0',
+    currency: currentCurrency,
+    status: 'lead' as 'lead' | 'prospect' | 'active' | 'inactive' | 'not_qualified',
+    dealDescription: '',
+    source: 'user_created' as 'user_created' | 'assigned',
+    lastReachedOut: '',
+    reachOutChannels: [] as string[],
+    notes: '',
+    leadTemperature: 'cold' as 'hot' | 'cold',
+    tags: [] as string[]
+  });
+  
+  // Assignment form
+  const [assignmentData, setAssignmentData] = useState({
+    assignedUserId: '',
+    dealDescription: ''
+  });
+  
+  // CSV import
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+
+  // Communication channels
+  const communicationChannels = [
+    { id: 'email', label: 'Email', icon: Mail },
+    { id: 'call', label: 'Call', icon: Phone },
+    { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare },
+    { id: 'sms', label: 'SMS', icon: MessageSquare },
+    { id: 'physical_meet', label: 'Physical Meet', icon: MapPin }
+  ];
+
+  // Reach out form data
+  const [reachOutData, setReachOutData] = useState({
+    lastReachedOut: '',
+    channels: [] as string[],
+    notes: '',
+    success: false
+  });
+
+  // Reach out tracking form data
+  const [reachOutTrackingData, setReachOutTrackingData] = useState({
+    scheduledDate: '',
+    channel: 'email',
+    notes: ''
+  });
+  
+  // Data fetching
+  const { data: clients, loading, error, refetch } = useApi('/api/crm/clients');
+  const { data: users } = useApi('/api/users/team-members');
+  const { data: stats } = useApi('/api/crm/stats');
+  const { data: departments } = useApi('/api/departments');
+  
+  // Fetch duplicates when filter is set to duplicates (Admin only)
+  const fetchDuplicates = async () => {
+    if (sourceFilter !== 'duplicates' || user?.role !== 'Admin') return;
+    
+    setLoadingDuplicates(true);
+    try {
+      const response = await fetch('/api/crm/clients/duplicates', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await response.json();
+      setDuplicateClients(data.duplicates || []);
+    } catch (error) {
+      console.error('Error fetching duplicates:', error);
+      toast.error('Failed to fetch duplicates');
+    } finally {
+      setLoadingDuplicates(false);
+    }
+  };
+  
+  // Fetch duplicates when sourceFilter changes to duplicates
+  useEffect(() => {
+    if (sourceFilter === 'duplicates') {
+      // Check if user is admin, if not reset filter
+      if (user?.role !== 'Admin') {
+        setSourceFilter('all');
+        return;
+      }
+      fetchDuplicates();
+    }
+  }, [sourceFilter, token, user?.role]);
+  
+  // Reset form when modal closes
+  useEffect(() => {
+    if (!showCreateModal && !showEditModal) {
+      setFormData({
+        name: '',
+        company: '',
+        email: '',
+        phone: '',
+        country: '',
+        address: '',
+        industry: '',
+        value: '0',
+        currency: 'USD',
+        status: 'lead',
+        dealDescription: '',
+        source: 'user_created',
+        lastReachedOut: '',
+        reachOutChannels: [],
+        notes: '',
+        leadTemperature: 'cold',
+        tags: []
+      });
+    }
+  }, [showCreateModal, showEditModal]);
+
+  // Generate smart suggestions
+  useEffect(() => {
+    if (clients && users && user) {
+      const engine = new CRMSmartSuggestionEngine(clients, users, user);
+      const newSuggestions = engine.generateSuggestions();
+      
+      // Filter out dismissed suggestions
+      const activeSuggestions = newSuggestions.filter(s => !dismissedSuggestions.includes(s.id));
+      
+      setCrmSuggestions(activeSuggestions);
+    }
+  }, [clients, users, user, dismissedSuggestions]);
+
+  // Helper functions for smart suggestions
+  const dismissSuggestion = (suggestionId: string) => {
+    setDismissedSuggestions(prev => [...prev, suggestionId]);
+  };
+
+  const getSuggestionIcon = (type: string) => {
+    switch (type) {
+      case 'follow_up': return <Clock className="w-4 h-4" />;
+      case 'priority': return <AlertTriangle className="w-4 h-4" />;
+      case 'conversion': return <Zap className="w-4 h-4" />;
+      case 'assignment': return <UserPlus className="w-4 h-4" />;
+      case 'temperature': return <Lightbulb className="w-4 h-4" />;
+      case 'channel': return <MessageSquare className="w-4 h-4" />;
+      case 'timing': return <Calendar className="w-4 h-4" />;
+      case 'workload': return <Users className="w-4 h-4" />;
+      default: return <Lightbulb className="w-4 h-4" />;
+    }
+  };
+
+  const getSuggestionColor = (priority: string) => {
+    switch (priority) {
+      case 'high': return 'border-red-800 bg-red-900/30';
+      case 'medium': return 'border-yellow-800 bg-yellow-900/30';
+      case 'low': return 'border-blue-800 bg-blue-900/30';
+      default: return 'border-gray-800 bg-gray-900/30';
+    }
+  };
+  
+  // Check for duplicates before creating
+  const checkForDuplicatesBeforeSubmit = async (email: string, phone: string) => {
+    if (!email && !phone) return false;
+    
+    try {
+      const response = await fetch('/api/crm/clients/check-duplicates', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ email, phone })
+      });
+      
+      const data = await response.json();
+      return data.hasDuplicates ? data.duplicates : false;
+    } catch (error) {
+      console.error('Error checking duplicates:', error);
+      return false;
+    }
+  };
+
+  const handleCreateClient = async (e: React.FormEvent, ignoreDuplicates = false) => {
+    e.preventDefault();
+    
+    console.log('Form submission started with data:', formData);
+    
+    if (!formData.name || !formData.company || !formData.email) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+    
+    // Check for duplicates first (unless explicitly ignoring)
+    if (!ignoreDuplicates && (formData.email || formData.phone)) {
+      const duplicates = await checkForDuplicatesBeforeSubmit(formData.email, formData.phone);
+      if (duplicates && duplicates.length > 0) {
+        const duplicateInfo = duplicates.map((d: any) => `${d.name} (${d.company})`).join(', ');
+        const shouldProceed = window.confirm(
+          `⚠️ Potential Duplicate Found!\n\n` +
+          `A client with this ${formData.email && duplicates.some((d: any) => d.email?.toLowerCase() === formData.email.toLowerCase()) ? 'email' : 'phone number'} already exists:\n` +
+          `${duplicateInfo}\n\n` +
+          `Do you want to proceed and create this client anyway?`
+        );
+        
+        if (!shouldProceed) {
+          setIsSubmitting(false);
+          return;
+        }
+      }
+    }
+    
+    setIsSubmitting(true);
+    
+    try {
+      const dataToSubmit = {
+        ...formData,
+        value: parseFloat(formData.value || '0').toString(),
+        currency: currentCurrency
+      };
+      
+      console.log('Sending client data:', dataToSubmit);
+      
+      await apiCall('/api/crm/clients', {
+        method: 'POST',
+        body: dataToSubmit,
+        token: token!
+      });
+      
+      toast.success('Client created successfully!');
+      setShowCreateModal(false);
+      // Reset form for next use
+      setFormData({
+        name: '',
+        company: '',
+        email: '',
+        phone: '',
+        country: '',
+        address: '',
+        industry: '',
+        value: '0',
+        currency: currentCurrency,
+        status: 'lead' as 'lead' | 'prospect' | 'active' | 'inactive' | 'not_qualified',
+        dealDescription: '',
+        source: 'user_created' as 'user_created' | 'assigned',
+        lastReachedOut: '',
+        reachOutChannels: [] as string[],
+        notes: '',
+        leadTemperature: 'cold' as 'hot' | 'cold',
+        tags: [] as string[]
+      });
+      refetch();
+    } catch (error: any) {
+      console.error('Client creation error:', error);
+      toast.error(error.message || 'Failed to create client');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  
+  const handleEditClient = async (e: React.FormEvent, ignoreDuplicates = false) => {
+    e.preventDefault();
+    
+    if (!selectedClient) return;
+    
+    if (!formData.name || !formData.company || !formData.email) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+    
+    // Check for duplicates first (unless explicitly ignoring) and only if email/phone changed
+    if (!ignoreDuplicates && (formData.email || formData.phone)) {
+      const emailChanged = formData.email !== selectedClient.email;
+      const phoneChanged = formData.phone !== selectedClient.phone;
+      
+      if (emailChanged || phoneChanged) {
+        const duplicates = await checkForDuplicatesBeforeSubmit(formData.email, formData.phone);
+        if (duplicates && duplicates.length > 0) {
+          // Filter out the current client from duplicates
+          const otherDuplicates = duplicates.filter((d: any) => d.id !== selectedClient.id);
+          
+          if (otherDuplicates.length > 0) {
+            const duplicateInfo = otherDuplicates.map((d: any) => `${d.name} (${d.company})`).join(', ');
+            const shouldProceed = window.confirm(
+              `⚠️ Potential Duplicate Found!\n\n` +
+              `Another client with this ${emailChanged ? 'email' : 'phone number'} already exists:\n` +
+              `${duplicateInfo}\n\n` +
+              `Do you want to proceed and update this client anyway?`
+            );
+            
+            if (!shouldProceed) {
+              setIsSubmitting(false);
+              return;
+            }
+          }
+        }
+      }
+    }
+    
+    setIsSubmitting(true);
+    
+    try {
+      const dataToSubmit = {
+        ...formData,
+        value: parseFloat(formData.value || '0').toString(),
+        currency: currentCurrency
+      };
+      
+      console.log('Sending edit data:', dataToSubmit);
+      
+      await apiCall(`/api/crm/clients/${selectedClient.id}`, {
+        method: 'PUT',
+        body: dataToSubmit,
+        token: token!
+      });
+      
+      toast.success('Client updated successfully!');
+      setShowEditModal(false);
+      refetch();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update client');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  
+  const handleDeleteClient = async (clientId: string) => {
+    if (window.confirm('Are you sure you want to delete this client?')) {
+      try {
+        await apiCall(`/api/crm/clients/${clientId}`, {
+          method: 'DELETE',
+          token: token!
+        });
+        
+        toast.success('Client deleted successfully!');
+        refetch();
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to delete client');
+      }
+    }
+  };
+  
+  const handleAssignClient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!selectedClient || !assignmentData.assignedUserId) return;
+    
+    setIsSubmitting(true);
+    
+    try {
+      await apiCall(`/api/crm/clients/${selectedClient.id}/assign`, {
+        method: 'PUT',
+        body: {
+          userId: assignmentData.assignedUserId,
+          dealDescription: assignmentData.dealDescription
+        },
+        token: token!
+      });
+      
+      toast.success('Client assigned successfully!');
+      setShowAssignModal(false);
+      refetch();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to assign client');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  
+  const handleCSVImport = async () => {
+    if (!csvFile) {
+      toast.error('Please select a CSV file');
+      return;
+    }
+    
+    setIsSubmitting(true);
+    const formData = new FormData();
+    formData.append('csv', csvFile);
+    
+    try {
+      const response = await fetch('/api/crm/clients/import', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        },
+        body: formData
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        if (errorData.code === 'PRO_FEATURE_REQUIRED') {
+          toast.error('CSV import requires Pro plan. Please upgrade to import clients from CSV files.');
+        } else {
+          throw new Error(errorData.message || 'Import failed');
+        }
+        return;
+      }
+      
+      const result = await response.json();
+      toast.success(`Successfully imported ${result.imported} clients`);
+      setShowImportModal(false);
+      setCsvFile(null);
+      refetch();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to import clients');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  
+  // Reset form and open create modal
+  const openCreateModal = () => {
+    setFormData({
+      name: '',
+      company: '',
+      email: '',
+      phone: '',
+      country: '',
+      address: '',
+      industry: '',
+      value: '0',
+      currency: currentCurrency, // Use user's current currency
+      status: 'lead' as 'lead' | 'prospect' | 'active' | 'inactive' | 'not_qualified',
+      dealDescription: '',
+      source: 'user_created' as 'user_created' | 'assigned',
+      lastReachedOut: '',
+      reachOutChannels: [] as string[],
+      notes: '',
+      leadTemperature: 'cold' as 'hot' | 'cold',
+      tags: [] as string[]
+    });
+    setShowCreateModal(true);
+  };
+
+  const openEditModal = (client: any) => {
+    setSelectedClient(client);
+    
+    setFormData({
+      name: client.name,
+      company: client.company,
+      email: client.email,
+      phone: client.phone || '',
+      country: client.country || '',
+      address: client.address || '',
+      industry: client.industry || '',
+      value: parseFloat(client.value || '0').toFixed(2),
+      currency: currentCurrency,
+      status: client.status,
+      dealDescription: client.dealDescription || '',
+      source: client.source || 'user_created',
+      lastReachedOut: client.lastReachedOut || '',
+      reachOutChannels: client.reachOutChannels || [],
+      notes: client.notes || '',
+      leadTemperature: client.leadTemperature || 'cold',
+      tags: client.tags || []
+    });
+    setShowEditModal(true);
+  };
+
+  // Quick status update function
+  const handleQuickStatusUpdate = async (clientId: string, newStatus: string) => {
+    try {
+      await apiCall(`/api/crm/clients/${clientId}`, {
+        method: 'PUT',
+        body: { status: newStatus },
+        token: token!
+      });
+
+      toast.success(`Status updated to ${newStatus}`);
+      refetch();
+    } catch (error: any) {
+      toast.error('Failed to update status');
+    }
+  };
+
+  // Open reach out modal
+  const openReachOutModal = (client: any) => {
+    setSelectedClient(client);
+    setReachOutData({
+      lastReachedOut: client.lastReachedOut ? new Date(client.lastReachedOut).toISOString().slice(0, 16) : '',
+      channels: client.reachOutChannels || [],
+      notes: client.notes || '',
+      success: false
+    });
+    setShowReachOutModal(true);
+  };
+
+  // Open reach out tracking modal
+  const openReachOutTrackingModal = (client: any) => {
+    setSelectedClient(client);
+    setReachOutTrackingData({
+      scheduledDate: '',
+      channel: 'email',
+      notes: ''
+    });
+    setShowReachOutTrackingModal(true);
+  };
+
+  // Handle scheduling reach out
+  const handleScheduleReachOut = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+
+    try {
+      // Validate future date
+      const scheduledDate = new Date(reachOutTrackingData.scheduledDate);
+      const now = new Date();
+      
+      if (scheduledDate <= now) {
+        toast.error('Scheduled date must be in the future');
+        setIsSubmitting(false);
+        return;
+      }
+
+      // For now, we'll just show the success message and store in localStorage
+      // In a real implementation, you'd save this to a separate scheduled appointments table
+      const scheduledData = {
+        clientId: selectedClient.id,
+        scheduledDate: reachOutTrackingData.scheduledDate,
+        channel: reachOutTrackingData.channel,
+        notes: reachOutTrackingData.notes
+      };
+      
+      // Store in localStorage for now (replace with proper API later)
+      const existingScheduled = JSON.parse(localStorage.getItem('scheduledReachOuts') || '[]');
+      const updatedScheduled = existingScheduled.filter((item: any) => item.clientId !== selectedClient.id);
+      updatedScheduled.push(scheduledData);
+      localStorage.setItem('scheduledReachOuts', JSON.stringify(updatedScheduled));
+
+      toast.success(`Reach out scheduled for ${scheduledDate.toLocaleString()}`);
+      setShowReachOutTrackingModal(false);
+      refetch();
+    } catch (error: any) {
+      console.error('Scheduling error:', error);
+      toast.error('Failed to schedule reach out');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+
+
+  // Handle reach out update
+  const handleReachOutUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+
+    try {
+      // Validate and convert datetime string to proper Date object or null
+      let lastReachedOutDate = null;
+      if (reachOutData.lastReachedOut && reachOutData.lastReachedOut.trim()) {
+        const selectedDate = new Date(reachOutData.lastReachedOut);
+        const now = new Date();
+        
+        // Check if the selected date is in the future
+        if (selectedDate > now) {
+          toast.error('Last reached out date cannot be in the future');
+          setIsSubmitting(false);
+          return;
+        }
+        
+        lastReachedOutDate = selectedDate.toISOString();
+      }
+
+      // First update the client's reach out information
+      await apiCall(`/api/crm/clients/${selectedClient.id}`, {
+        method: 'PUT',
+        body: {
+          lastReachedOut: reachOutData.lastReachedOut || null,
+          reachOutChannels: reachOutData.channels,
+          notes: reachOutData.notes
+        },
+        token: token!
+      });
+
+      // If a date was provided, record the reach out attempt
+      if (reachOutData.lastReachedOut) {
+        await apiCall('/api/crm/reach-out-attempts', {
+          method: 'POST',
+          body: {
+            clientId: selectedClient.id,
+            success: reachOutData.success,
+            channel: reachOutData.channels[0] || 'email',
+            notes: reachOutData.notes
+          },
+          token: token!
+        });
+      }
+
+      toast.success('Reach out information updated!');
+      setShowReachOutModal(false);
+      refetch();
+    } catch (error: any) {
+      console.error('Reach out update error:', error);
+      toast.error('Failed to update reach out information');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  
+  const openAssignModal = (client: any) => {
+    setSelectedClient(client);
+    setAssignmentData({
+      assignedUserId: client.assignedUserId || '',
+      dealDescription: client.dealDescription || ''
+    });
+    
+    // Generate smart assignment suggestions
+    if (users && clients && departments) {
+      const assignmentEngine = new SmartCRMAssignmentEngine();
+      const suggestions = assignmentEngine.generateAssignmentSuggestions(
+        client,
+        users,
+        clients,
+        departments
+      );
+      setAssignmentSuggestions(suggestions);
+    }
+    
+    setShowAssignModal(true);
+  };
+  
+  // Check user permissions based on your requirements
+  const canCreateClient = true; // All users can create clients
+  
+  const canEditCoreDetails = (client: any) => {
+    // Only Admins and Branch Managers can edit contact details (name, phone, email, etc.)
+    return ['Admin', 'Branch Manager'].includes(user?.role || '');
+  };
+  
+  const canUpdateStatus = (client: any) => {
+    // All employees can update status, notes, meetings, but not contact details
+    return true;
+  };
+  
+  const canManageReachOut = (client: any) => {
+    // All employees can manage reach out activities (schedule calls, update notes)
+    return true;
+  };
+  
+  const canReassignClient = (client: any) => {
+    // Coordinators, Branch Managers, and Admins can reassign leads
+    return ['Admin', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
+  };
+
+  const canAnalyzeClient = (client: any) => {
+    // Lead analyzer is a Pro feature - only for paid plans (not trial, not free)
+    if (!isSubscribed) return false;
+    // If lead is not assigned, only the owner can analyze
+    if (!client.assignedUserId) {
+      return client.createdByUserId === user?.id;
+    }
+    // If lead is assigned, only the assignee can analyze
+    return client.assignedUserId === user?.id;
+  };
+  
+  const canDeleteClient = (client: any) => {
+    // Only Admins can delete leads
+    return user?.role === 'Admin';
+  };
+  
+  const canViewProgress = (client: any) => {
+    // All users can view lead progress
+    return true;
+  };
+  
+  const canAssignClient = ['Admin', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
+  
+  // Bulk delete duplicates functionality
+  const handleBulkDeleteDuplicates = async () => {
+    if (selectedDuplicates.length === 0) {
+      toast.error('Please select duplicates to delete');
+      return;
+    }
+    
+    if (!window.confirm(`Are you sure you want to delete ${selectedDuplicates.length} duplicate clients?`)) {
+      return;
+    }
+    
+    try {
+      const response = await fetch('/api/crm/clients/bulk', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ clientIds: selectedDuplicates })
+      });
+      
+      const result = await response.json();
+      
+      if (response.ok) {
+        toast.success(`Successfully deleted ${result.deletedCount} clients`);
+        setSelectedDuplicates([]);
+        fetchDuplicates(); // Refresh duplicates list
+        refetch(); // Refresh main clients list
+      } else {
+        toast.error(result.message || 'Failed to delete clients');
+      }
+    } catch (error) {
+      console.error('Error deleting duplicates:', error);
+      toast.error('Failed to delete clients');
+    }
+  };
+  
+  // Handle duplicate selection
+  const handleDuplicateSelection = (clientId: string, checked: boolean) => {
+    if (checked) {
+      setSelectedDuplicates(prev => [...prev, clientId]);
+    } else {
+      setSelectedDuplicates(prev => prev.filter(id => id !== clientId));
+    }
+  };
+  
+  // Handle select all duplicates
+  const handleSelectAllDuplicates = (checked: boolean) => {
+    if (checked) {
+      setSelectedDuplicates(duplicateClients.map(client => client.id));
+    } else {
+      setSelectedDuplicates([]);
+    }
+  };
+
+  // Filter clients based on current filters
+  const filteredClients = sourceFilter === 'duplicates' ? duplicateClients : (clients ? clients.filter((client: any) => {
+    const matchesSearch = 
+      client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      client.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (client.email && client.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (client.dealDescription && client.dealDescription.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesStatus = statusFilter === 'all' || client.status === statusFilter;
+    const matchesCountry = countryFilter === 'all' || client.country === countryFilter;
+    const matchesTemperature = temperatureFilter === 'all' || client.leadTemperature === temperatureFilter;
+    const matchesTag = tagFilter === 'all' || (client.tags && client.tags.includes(tagFilter));
+    
+    // Source filtering (my customers vs assigned customers vs assignment tracking)
+    let matchesSource = true;
+    if (sourceFilter === 'my_customers') {
+      matchesSource = client.createdByUserId === user?.id;
+    } else if (sourceFilter === 'assigned_customers') {
+      matchesSource = client.assignedUserId === user?.id;
+    } else if (sourceFilter === 'assigned_by_me') {
+      matchesSource = client.assignedByUserId === user?.id;
+    } else if (sourceFilter === 'assigned_by_others') {
+      matchesSource = client.assignedByUserId && client.assignedByUserId !== user?.id;
+    } else if (sourceFilter === 'duplicates') {
+      // This will be handled separately in filteredClients logic
+      matchesSource = true;
+    }
+    
+    // Time filtering
+    let matchesTime = true;
+    if (timeFilter !== 'all') {
+      const clientDate = new Date(client.assignedAt || client.createdAt);
+      const now = new Date();
+      
+      if (timeFilter === 'this_week') {
+        const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        matchesTime = clientDate >= weekAgo;
+      } else if (timeFilter === 'this_month') {
+        matchesTime = clientDate.getMonth() === now.getMonth() && 
+                     clientDate.getFullYear() === now.getFullYear();
+      } else if (timeFilter === 'this_year') {
+        matchesTime = clientDate.getFullYear() === now.getFullYear();
+      }
+    }
+    
+    return matchesSearch && matchesStatus && matchesCountry && matchesTemperature && matchesTag && matchesSource && matchesTime;
+  }) : []);
+
+  // Sort clients by creation date (newest first by default)
+  const sortedClients = filteredClients.sort((a: any, b: any) => {
+    const dateA = new Date(a.createdAt || a.assignedAt || 0).getTime();
+    const dateB = new Date(b.createdAt || b.assignedAt || 0).getTime();
+    
+    if (sortOrder === 'newest') {
+      return dateB - dateA; // Newest first
+    } else {
+      return dateA - dateB; // Oldest first
+    }
+  });
+  
+  // Get unique countries for filter
+  const countries = clients ? Array.from(new Set(clients.map((c: any) => c.country).filter(Boolean))) as string[] : [];
+  
+  // Get unique tags for filter
+  const allTags = clients ? Array.from(new Set(clients.flatMap((c: any) => c.tags || []).filter(Boolean))) as string[] : [];
+  
+  // Pagination
+  const totalPages = Math.ceil(sortedClients.length / clientsPerPage);
+  const startIndex = (currentPage - 1) * clientsPerPage;
+  const paginatedClients = sortedClients.slice(startIndex, startIndex + clientsPerPage);
+  
+  const getUserName = (userId: string, client?: any) => {
+    // Use the assignedUserName field if available (from database join)
+    if (client && client.assignedUserName) {
+      return client.assignedUserName;
+    }
+    
+    // Fallback to finding user in the users array
+    const user = users?.find((u: any) => u.id === userId);
+    return user ? user.name : 'Unknown User';
+  };
+
+  // Extract clean user message from notes (remove automatic timestamps)
+  const getCleanNotes = (notes: string) => {
+    if (!notes) return '';
+    
+    // Check if notes start with timestamp pattern (e.g., "8/17/2025, 8:31:46 AM - Successful call contact: ")
+    const timestampPattern = /^\d{1,2}\/\d{1,2}\/\d{4},\s\d{1,2}:\d{2}:\d{2}\s(AM|PM)\s-\s(Successful|No response)\s\w+\scontact:\s/;
+    
+    if (timestampPattern.test(notes)) {
+      // Extract just the user's message after the automatic prefix
+      return notes.replace(timestampPattern, '').trim();
+    }
+    
+    return notes.trim();
+  };
+  
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'lead': return 'bg-blue-900/30 text-blue-300 dark:bg-blue-900 dark:text-blue-200';
+      case 'prospect': return 'bg-yellow-900/30 text-yellow-300 dark:bg-yellow-900 dark:text-yellow-200';
+      case 'active': return 'bg-green-900/30 text-green-300 dark:bg-green-900 dark:text-green-200';
+      case 'inactive': return 'bg-gray-800 text-gray-300 dark:bg-gray-700 dark:text-gray-300';
+      case 'not_qualified': return 'bg-red-900/30 text-red-300 dark:bg-red-900 dark:text-red-200';
+      default: return 'bg-gray-800 text-gray-300 dark:bg-gray-700 dark:text-gray-300';
+    }
+  };
+
+  return (
+    <>
+      <div style={{ minHeight: '100vh', backgroundColor: 'var(--theme-bg-primary)' }}>
+        {/* Header */}
+        <header style={{ padding: '24px 32px 16px', borderBottom: '1px solid var(--theme-border-subtle)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div>
+                <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', margin: 0 }}>Clients</h1>
+                <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)', margin: '4px 0 0 0' }}>Client directory. Use Leads for qualification, Deals for transactions.</p>
+              </div>
+              <div style={{ 
+                display: 'flex', alignItems: 'center', gap: '4px', 
+                padding: '2px 6px', borderRadius: '4px', 
+                backgroundColor: 'rgba(129,140,248,0.1)', 
+                border: '1px solid rgba(129,140,248,0.2)' 
+              }}>
+                <span style={{ fontSize: '7px', fontWeight: 700, color: '#818cf8', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                  {clients?.length || 0} CLIENTS
+                </span>
+              </div>
+              <p style={{ fontSize: '10px', color: 'var(--theme-text-dim)', fontWeight: 500, marginLeft: '8px' }}>
+                Client relationship protocol.
+              </p>
+            </div>
+            
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                onClick={() => setShowMessageModal(true)}
+                style={{
+                  padding: '6px 12px', backgroundColor: 'var(--theme-bg-primary)',
+                  border: '1px solid rgba(129,140,248,0.3)', borderRadius: '8px',
+                  fontSize: '8px', fontWeight: 700, color: '#818cf8',
+                  textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                }}
+              >
+                <Mail className="w-3 h-3 inline-block mr-1.5" /> Message
+              </button>
+              <button
+                onClick={() => setShowImportModal(true)}
+                style={{
+                  padding: '6px 12px', backgroundColor: 'var(--theme-bg-primary)',
+                  border: '1px solid var(--theme-border)', borderRadius: '8px',
+                  fontSize: '8px', fontWeight: 700, color: 'var(--theme-text-dim)',
+                  textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                }}
+              >
+                <Upload className="w-3 h-3 inline-block mr-1.5" /> Import
+              </button>
+              {canCreateClient && (
+                <button
+                  onClick={openCreateModal}
+                  style={{
+                    padding: '8px 16px', backgroundColor: '#ffffff', color: '#000000',
+                    border: 'none', borderRadius: '8px',
+                    fontSize: '8px', fontWeight: 700,
+                    textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                  }}
+                >
+                  <Plus className="w-3 h-3 inline-block mr-1.5" /> New Client
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Control Row */}
+        <div style={{ 
+          padding: '6px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          borderBottom: '1px solid var(--theme-border-subtle)', backgroundColor: 'var(--theme-border-subtle)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flex: 1 }}>
+            <div style={{ position: 'relative', flex: 1, maxWidth: '200px' }}>
+              <Search style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', width: '12px', height: '12px', color: 'var(--theme-text-dim)' }} />
+              <input
+                type="text"
+                placeholder="Search..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                style={{
+                  width: '100%', backgroundColor: 'transparent', border: 'none',
+                  padding: '4px 16px 4px 32px', fontSize: '11px', color: 'var(--theme-text-muted)', outline: 'none'
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <select
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value)}
+                style={{
+                  backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)',
+                  borderRadius: '6px', padding: '4px 8px', fontSize: '8px', fontWeight: 700,
+                  color: 'var(--theme-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                }}
+              >
+                <option value="all">Source</option>
+                <option value="my_customers">My Customers</option>
+                <option value="assigned_customers">Assigned to Me</option>
+                <option value="assigned_by_me">Assigned by Me</option>
+                <option value="assigned_by_others">Assigned by Others</option>
+                {user?.role === 'Admin' && <option value="duplicates">Duplicates</option>}
+              </select>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                style={{
+                  backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)',
+                  borderRadius: '6px', padding: '4px 8px', fontSize: '8px', fontWeight: 700,
+                  color: 'var(--theme-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                }}
+              >
+                <option value="all">Status</option>
+                <option value="lead">Lead</option>
+                <option value="prospect">Prospect</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="not_qualified">Not Qualified</option>
+              </select>
+              <select
+                value={timeFilter}
+                onChange={(e) => setTimeFilter(e.target.value)}
+                style={{
+                  backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)',
+                  borderRadius: '6px', padding: '4px 8px', fontSize: '8px', fontWeight: 700,
+                  color: 'var(--theme-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                }}
+              >
+                <option value="all">Time</option>
+                <option value="this_week">This Week</option>
+                <option value="this_month">This Month</option>
+                <option value="this_year">This Year</option>
+              </select>
+              {countries.length > 0 && (
+                <select
+                  value={countryFilter}
+                  onChange={(e) => setCountryFilter(e.target.value)}
+                  style={{
+                    backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)',
+                    borderRadius: '6px', padding: '4px 8px', fontSize: '8px', fontWeight: 700,
+                    color: 'var(--theme-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                  }}
+                >
+                  <option value="all">Country</option>
+                  {countries.map((country) => (
+                    <option key={country} value={country}>{country}</option>
+                  ))}
+                </select>
+              )}
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest')}
+                style={{
+                  backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)',
+                  borderRadius: '6px', padding: '4px 8px', fontSize: '8px', fontWeight: 700,
+                  color: 'var(--theme-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                }}
+              >
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+              </select>
+              <select
+                value={tagFilter}
+                onChange={(e) => setTagFilter(e.target.value)}
+                style={{
+                  backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)',
+                  borderRadius: '6px', padding: '4px 8px', fontSize: '8px', fontWeight: 700,
+                  color: 'var(--theme-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                }}
+                data-testid="select-tag-filter"
+              >
+                <option value="all">Tag</option>
+                {allTags.map((tag) => (
+                  <option key={tag} value={tag}>{tag}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+        
+        <div style={{ padding: '0 32px' }}>
+
+        {/* Stats Overview - Tasks Style */}
+        {stats && (
+          <div className="meta-card" style={{ marginTop: '24px' }}>
+            <div style={{ borderBottom: '1px solid var(--border-color)', padding: '16px 20px' }}>
+              <h2 className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                CLIENT OVERVIEW
+              </h2>
+            </div>
+            <div style={{ padding: '20px' }}>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div>
+                  <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Total Clients</div>
+                  <div className="flex items-center mt-2">
+                    <div style={{ width: '4px', height: '16px', backgroundColor: '#6f42c1', marginRight: '8px', borderRadius: '2px' }}></div>
+                    <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
+                      {stats.totalClients || 0}
+                    </span>
+                  </div>
+                </div>
+                
+                <div>
+                  <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Active Clients</div>
+                  <div className="flex items-center mt-2">
+                    <div style={{ width: '4px', height: '16px', backgroundColor: '#42d787', marginRight: '8px', borderRadius: '2px' }}></div>
+                    <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
+                      {stats.activeClients || 0}
+                    </span>
+                  </div>
+                </div>
+                
+                <div>
+                  <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Total Value</div>
+                  <div className="flex items-center mt-2">
+                    <div style={{ width: '4px', height: '16px', backgroundColor: '#fd7e14', marginRight: '8px', borderRadius: '2px' }}></div>
+                    <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
+                      {formatCurrency(parseFloat(stats.totalValue || '0'))}
+                    </span>
+                  </div>
+                </div>
+                
+                <div>
+                  <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Conversion Rate</div>
+                  <div className="flex items-center mt-2">
+                    <div style={{ width: '4px', height: '16px', backgroundColor: '#1877f2', marginRight: '8px', borderRadius: '2px' }}></div>
+                    <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
+                      {stats.totalClients > 0 ? Math.round((stats.activeClients / stats.totalClients) * 100) : 0}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+          
+          {/* Smart Suggestions and Reminder Notices */}
+          {crmSuggestions.length > 0 && showSuggestions && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-white flex items-center">
+                  <Lightbulb className="w-5 h-5 mr-2 text-yellow-500" />
+                  Smart CRM Insights
+                </h2>
+                <button
+                  onClick={() => setShowSuggestions(false)}
+                  className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {crmSuggestions.slice(0, 6).map((suggestion) => (
+                  <div
+                    key={suggestion.id}
+                    className={`rounded-lg border-2 p-4 ${getSuggestionColor(suggestion.priority)}`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-start space-x-3">
+                        <div className={`p-2 rounded-lg ${
+                          suggestion.priority === 'high' ? 'bg-red-900 text-red-400' :
+                          suggestion.priority === 'medium' ? 'bg-yellow-900 text-yellow-400' :
+                          'bg-blue-900 text-blue-400'
+                        }`}>
+                          {suggestion.isReminder ? <Bell className="w-4 h-4" /> : getSuggestionIcon(suggestion.type)}
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-2 mb-1">
+                            <h3 className="font-semibold text-white text-sm">
+                              {suggestion.title}
+                            </h3>
+                            {suggestion.isReminder && (
+                              <span className="bg-orange-900/30 text-orange-300 dark:bg-orange-900 dark:text-orange-200 text-xs px-2 py-1 rounded-full font-medium">
+                                Reminder
+                              </span>
+                            )}
+                            <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                              suggestion.priority === 'high' ? 'bg-red-900/30 text-red-300 dark:bg-red-900 dark:text-red-200' :
+                              suggestion.priority === 'medium' ? 'bg-yellow-900/30 text-yellow-300 dark:bg-yellow-900 dark:text-yellow-200' :
+                              'bg-blue-900/30 text-blue-300 dark:bg-blue-900 dark:text-blue-200'
+                            }`}>
+                              {suggestion.priority}
+                            </span>
+                          </div>
+                          <p className="text-gray-300 text-sm mb-2">
+                            {suggestion.description}
+                          </p>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-gray-300 bg-gray-700 px-2 py-1 rounded">
+                              For: {suggestion.targetRole === 'both' ? 'Assigners & Assignees' : 
+                                    suggestion.targetRole === 'assigner' ? 'Lead Assigners' : 'Lead Assignees'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => dismissSuggestion(suggestion.id)}
+                        className="ml-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 flex-shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
+              {crmSuggestions.length > 6 && (
+                <div className="text-center">
+                  <button className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-sm font-medium">
+                    View {crmSuggestions.length - 6} More Suggestions
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Duplicate Management Actions - Admin Only */}
+        {sourceFilter === 'duplicates' && user?.role === 'Admin' && (
+          <div className="bg-red-900/20 border border-red-800 rounded-lg p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    checked={selectedDuplicates.length === duplicateClients.length && duplicateClients.length > 0}
+                    onChange={(e) => handleSelectAllDuplicates(e.target.checked)}
+                    className="rounded border-gray-300 text-red-600 focus:ring-red-500"
+                  />
+                  <span className="text-sm font-medium text-red-200">
+                    Select All ({duplicateClients.length} duplicates found)
+                  </span>
+                </div>
+                {selectedDuplicates.length > 0 && (
+                  <span className="text-sm text-red-600 dark:text-red-400">
+                    {selectedDuplicates.length} selected
+                  </span>
+                )}
+              </div>
+              
+              {selectedDuplicates.length > 0 && (
+                <button
+                  onClick={handleBulkDeleteDuplicates}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors text-sm flex items-center space-x-2"
+                >
+                  <X className="h-4 w-4" />
+                  <span>Delete Selected ({selectedDuplicates.length})</span>
+                </button>
+              )}
+            </div>
+            
+            {duplicateClients.length === 0 && !loadingDuplicates && (
+              <div className="mt-3 text-center text-green-600 dark:text-green-400">
+                🎉 No duplicates found! Your client data is clean.
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Client Table - Tasks Style */}
+        <div className="meta-card">
+          {/* Table Header */}
+          <div style={{ borderBottom: '1px solid var(--border-color)', padding: '16px 20px' }}>
+            <div className="hidden lg:grid lg:grid-cols-12 gap-3">
+              {sourceFilter === 'duplicates' && (
+                <div className="col-span-1 flex items-center text-xs font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                  SELECT
+                </div>
+              )}
+              <div className={`${sourceFilter === 'duplicates' ? 'col-span-2' : 'col-span-3'} flex items-center text-xs font-medium`} style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                CLIENT
+              </div>
+              <div className="col-span-2 flex items-center text-xs font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                CONTACT
+              </div>
+              <div className="col-span-1 flex items-center text-xs font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                STATUS
+              </div>
+              <div className="col-span-1 flex items-center text-xs font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                VALUE
+              </div>
+              <div className="col-span-2 flex items-center text-xs font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                LAST CONTACT
+              </div>
+              <div className="col-span-1 flex items-center text-xs font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                ASSIGNED
+              </div>
+              <div className="col-span-1 flex items-center justify-center text-xs font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+                ACTIONS
+              </div>
+            </div>
+          </div>
+          
+          {/* Table Body */}
+          <div style={{ borderTop: '1px solid var(--border-color)' }}>
+          
+          {/* Mobile Header */}
+          <div className="lg:hidden px-4 py-3">
+            <div className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+              CLIENTS
+            </div>
+          </div>
+        </div>
+
+        {/* Table Body */}
+        <div className="divide-y divide-gray-200 dark:divide-gray-700">
+          {loading ? (
+            <div className="px-6 py-8 text-center">
+              <div className="text-gray-400">Loading clients...</div>
+            </div>
+          ) : paginatedClients.length === 0 ? (
+            <div className="px-6 py-8 text-center">
+              <Building className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-white mb-2">No clients found</h3>
+              <p className="text-gray-400 mb-4">
+                {filteredClients.length === 0 && clients?.length > 0 
+                  ? "No clients match your current filters"
+                  : "Start by adding your first client or importing from CSV"
+                }
+              </p>
+              {filteredClients.length === 0 && clients?.length > 0 ? (
+                <button
+                  onClick={() => {
+                    setSearchTerm('');
+                    setStatusFilter('all');
+                    setCountryFilter('all');
+                    setSourceFilter('all');
+                    setTimeFilter('all');
+                    setTemperatureFilter('all');
+                  }}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors text-sm"
+                >
+                  Clear Filters
+                </button>
+              ) : (
+                <button
+                  onClick={openCreateModal}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors text-sm"
+                >
+                  <Plus className="h-4 w-4 mr-2 inline" />
+                  Add First Client
+                </button>
+              )}
+            </div>
+          ) : (
+            paginatedClients.map((client: any) => (
+              <div key={client.id} className="hover:bg-gray-700/30 transition-colors">
+                {/* Desktop Layout */}
+                <div className="hidden lg:grid lg:grid-cols-12 gap-3 px-6 py-4">
+                  {sourceFilter === 'duplicates' && (
+                    <div className="col-span-1 flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={selectedDuplicates.includes(client.id)}
+                        onChange={(e) => handleDuplicateSelection(client.id, e.target.checked)}
+                        className="rounded border-gray-300 text-red-600 focus:ring-red-500"
+                      />
+                    </div>
+                  )}
+                  <div className={sourceFilter === 'duplicates' ? "col-span-2" : "col-span-2"}>
+                    <div className="flex items-start space-x-3">
+                      <div className="w-10 h-10 bg-blue-900 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <Building className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-xs font-medium truncate" style={{ color: 'var(--primary-text-color)' }}>{client.name}</h3>
+                        <p className="text-xs truncate" style={{ color: 'var(--secondary-text-color)' }}>{client.company}</p>
+                        {client.dealDescription && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400 italic truncate">{client.dealDescription}</p>
+                        )}
+                        {/* Tags display with colors */}
+                        {client.tags && client.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {client.tags.slice(0, 3).map((tag: string, idx: number) => {
+                              const colors = getTagColor(tag, idx);
+                              return (
+                                <span 
+                                  key={idx} 
+                                  className={`px-1.5 py-0.5 text-[10px] font-medium rounded border ${colors.bg} ${colors.text} ${colors.border}`}
+                                >
+                                  {tag}
+                                </span>
+                              );
+                            })}
+                            {client.tags.length > 3 && (
+                              <span className="px-1.5 py-0.5 text-[10px] text-gray-400">
+                                +{client.tags.length - 3}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="col-span-2 text-xs" style={{ color: 'var(--secondary-text-color)' }}>
+                    <button
+                      onClick={() => {
+                        setContactModalClient(client);
+                        setShowContactModal(true);
+                      }}
+                      className="flex items-center space-x-1 mb-1 hover:text-purple-400 transition-colors cursor-pointer"
+                      title="Click to view full contact details"
+                    >
+                      <Mail className="w-3 h-3 flex-shrink-0" />
+                      <span className="truncate text-xs max-w-[120px]">{client.email || 'N/A'}</span>
+                    </button>
+                    {client.phone && (
+                      <button
+                        onClick={() => {
+                          setContactModalClient(client);
+                          setShowContactModal(true);
+                        }}
+                        className="flex items-center space-x-1 mb-1 hover:text-purple-400 transition-colors cursor-pointer"
+                        title="Click to view full contact details"
+                      >
+                        <Phone className="w-3 h-3 flex-shrink-0" />
+                        <span className="truncate text-xs max-w-[100px]">{client.phone}</span>
+                      </button>
+                    )}
+                    {client.country && (
+                      <div className="flex items-center space-x-1">
+                        <MapPin className="w-3 h-3 flex-shrink-0" />
+                        <span className="truncate">{client.country}</span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="col-span-1">
+                    {canUpdateStatus(client) ? (
+                      <select
+                        value={client.status}
+                        onChange={(e) => handleQuickStatusUpdate(client.id, e.target.value)}
+                        className={`w-full text-xs font-medium rounded-full px-2 py-1 border-0 ${getStatusColor(client.status)} focus:ring-2 focus:ring-blue-500 cursor-pointer`}
+                      >
+                        <option value="lead">Lead</option>
+                        <option value="prospect">Prospect</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="not_qualified">Not Qualified</option>
+                      </select>
+                    ) : (
+                      <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(client.status)}`} title={client.assignedUserId ? "Only assignee can update status" : "Assign lead first"}>
+                        {client.status}
+                      </span>
+                    )}
+                  </div>
+                  
+                  <div className="col-span-1 text-sm font-medium text-white">
+                    {formatCurrency(parseFloat(client.value || '0'))}
+                  </div>
+                  
+                  <div className="col-span-2 text-xs text-gray-400">
+                    {client.lastReachedOut ? (
+                      <div>
+                        <div className="flex items-center space-x-1 mb-1">
+                          <Clock className="w-3 h-3 flex-shrink-0" />
+                          <span className="truncate">{new Date(client.lastReachedOut).toLocaleString()}</span>
+                        </div>
+                        
+                        {/* Show the notes/comments from the assignee instead of "Managed by assignee" */}
+                        {client.notes && client.notes.trim() ? (
+                          <div className="text-xs text-gray-300 italic mb-1 line-clamp-2" title={getCleanNotes(client.notes)}>
+                            "{getCleanNotes(client.notes)}"
+                          </div>
+                        ) : !canManageReachOut(client) && canViewProgress(client) ? (
+                          <div className="text-xs text-gray-500 dark:text-gray-400 italic mb-1">
+                            No notes provided
+                          </div>
+                        ) : null}
+                        
+                        {canManageReachOut(client) && (
+                          <button
+                            onClick={() => openReachOutModal(client)}
+                            className="inline-flex items-center space-x-1 text-blue-600 dark:text-blue-400 hover:underline text-xs"
+                          >
+                            <Edit className="w-3 h-3" />
+                            <span>Update reach out</span>
+                          </button>
+                        )}
+                        
+                        {/* Reach Out Statistics and Lead Temperature */}
+                        <div className="mt-2 flex items-center space-x-2 flex-wrap">
+                          {/* Success Count */}
+                          {(client.successfulReachOuts || 0) > 0 && (
+                            <span className="inline-flex items-center text-xs font-medium px-2 py-1 rounded-full bg-green-900/30 text-green-300 dark:bg-green-900 dark:text-green-200">
+                              +{client.successfulReachOuts}
+                            </span>
+                          )}
+                          
+                          {/* Failure Count */}
+                          {(client.unsuccessfulReachOuts || 0) > 0 && (
+                            <span className="inline-flex items-center text-xs font-medium px-2 py-1 rounded-full bg-red-900/30 text-red-300 dark:bg-red-900 dark:text-red-200">
+                              +{client.unsuccessfulReachOuts}
+                            </span>
+                          )}
+                          
+                          {/* Lead Temperature */}
+                          <span className={`text-xs font-medium px-2 py-1 rounded ${client.leadTemperature === 'hot' ? 'bg-red-900/30 text-red-300 dark:bg-red-900 dark:text-red-200' : 'bg-blue-900/30 text-blue-300 dark:bg-blue-900 dark:text-blue-200'}`}>
+                            {client.leadTemperature === 'hot' ? 'Hot' : 'Cold'} Lead
+                          </span>
+                          
+                          {/* Reach Out Method Icons */}
+                          {client.reachOutChannels && client.reachOutChannels.length > 0 && (
+                            <div className="flex items-center space-x-1">
+                              {client.reachOutChannels.includes('email') && (
+                                <div title="Email contact">
+                                  <Mail className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                                </div>
+                              )}
+                              {client.reachOutChannels.includes('call') && (
+                                <div title="Phone contact">
+                                  <Phone className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                                </div>
+                              )}
+                              {client.reachOutChannels.includes('meeting') && (
+                                <div title="Meeting contact">
+                                  <Calendar className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                                </div>
+                              )}
+                              {client.reachOutChannels.includes('other') && (
+                                <div title="Other contact">
+                                  <MessageSquare className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        {canManageReachOut(client) ? (
+                          <button
+                            onClick={() => openReachOutModal(client)}
+                            className="inline-flex items-center space-x-1 text-blue-600 dark:text-blue-400 hover:underline text-xs"
+                          >
+                            <Edit className="w-3 h-3" />
+                            <span>Update reach out</span>
+                          </button>
+                        ) : client.assignedUserId ? (
+                          <span className="text-xs text-gray-500 dark:text-gray-400 italic">
+                            Waiting for assignee to reach out
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-500 dark:text-gray-400 italic">
+                            Assign lead first
+                          </span>
+                        )}
+                        
+                        {/* Reach Out Statistics and Lead Temperature */}
+                        <div className="mt-2 flex items-center space-x-2 flex-wrap">
+                          {/* Success Count */}
+                          {(client.successfulReachOuts || 0) > 0 && (
+                            <span className="inline-flex items-center text-xs font-medium px-2 py-1 rounded-full bg-green-900/30 text-green-300 dark:bg-green-900 dark:text-green-200">
+                              +{client.successfulReachOuts}
+                            </span>
+                          )}
+                          
+                          {/* Failure Count */}
+                          {(client.unsuccessfulReachOuts || 0) > 0 && (
+                            <span className="inline-flex items-center text-xs font-medium px-2 py-1 rounded-full bg-red-900/30 text-red-300 dark:bg-red-900 dark:text-red-200">
+                              +{client.unsuccessfulReachOuts}
+                            </span>
+                          )}
+                          
+                          {/* Lead Temperature */}
+                          <span className={`text-xs font-medium px-2 py-1 rounded ${client.leadTemperature === 'hot' ? 'bg-red-900/30 text-red-300 dark:bg-red-900 dark:text-red-200' : 'bg-blue-900/30 text-blue-300 dark:bg-blue-900 dark:text-blue-200'}`}>
+                            {client.leadTemperature === 'hot' ? 'Hot' : 'Cold'} Lead
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="col-span-1 text-sm text-gray-300 truncate">
+                    <div className="flex items-center space-x-2">
+                      <span>{client.assignedUserId ? getUserName(client.assignedUserId, client) : 'Unassigned'}</span>
+                      {client.assignedUserId && ((client.successfulAttempts || 0) + (client.failedAttempts || 0) > 0) && (
+                        <div className="flex items-center space-x-1">
+                          {(client.successfulAttempts || 0) > 0 && (
+                            <span className="text-xs bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300 px-1.5 py-0.5 rounded font-medium">
+                              +{client.successfulAttempts}
+                            </span>
+                          )}
+                          {(client.failedAttempts || 0) > 0 && (
+                            <span className="text-xs bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300 px-1.5 py-0.5 rounded font-medium">
+                              -{client.failedAttempts}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="col-span-1 text-sm text-gray-300 truncate">
+                    <span>{client.assignedByUserName || 'Self-created'}</span>
+                  </div>
+                  
+                  <div className="col-span-2">
+                    <div className="flex items-center space-x-1">
+                      {canAnalyzeClient(client) && (
+                        <button
+                          onClick={() => navigate(`/workboard/${client.id}`)}
+                          className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+                          title="Analyze with Aria"
+                        >
+                          <Lightbulb className="w-4 h-4" />
+                        </button>
+                      )}
+                      {canManageReachOut(client) && (
+                        <div className="flex items-center space-x-1">
+                          <button
+                            onClick={() => openReachOutTrackingModal(client)}
+                            className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                            title="Schedule reach out"
+                          >
+                            <Calendar className="w-4 h-4" />
+                          </button>
+                          {(() => {
+                            const scheduled = JSON.parse(localStorage.getItem('scheduledReachOuts') || '[]').find((item: any) => item.clientId === client.id);
+                            return scheduled ? (
+                              <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">
+                                {new Date(scheduled.scheduledDate).toLocaleDateString()} {new Date(scheduled.scheduledDate).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                              </span>
+                            ) : null;
+                          })()}
+                        </div>
+                      )}
+                      {canReassignClient(client) && (
+                        <button
+                          onClick={() => openAssignModal(client)}
+                          className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-green-600 dark:hover:text-green-400 transition-colors"
+                          title="Reassign client"
+                        >
+                          <UserPlus className="w-4 h-4" />
+                        </button>
+                      )}
+                      {/* 3-dot dropdown for Edit/Delete */}
+                      {(canEditCoreDetails(client) || canDeleteClient(client)) && (
+                        <div className="relative">
+                          <button
+                            onClick={() => setOpenDropdownId(openDropdownId === client.id ? null : client.id)}
+                            className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+                            title="More actions"
+                          >
+                            <MoreHorizontal className="w-4 h-4" />
+                          </button>
+                          {openDropdownId === client.id && (
+                            <>
+                              <div 
+                                className="fixed inset-0 z-40" 
+                                onClick={() => setOpenDropdownId(null)}
+                              />
+                              <div className="absolute right-0 top-full mt-1 w-36 bg-[var(--theme-bg-primary)] border border-white/10 rounded-lg shadow-lg z-50 py-1">
+                                {canEditCoreDetails(client) && (
+                                  <button
+                                    onClick={() => {
+                                      openEditModal(client);
+                                      setOpenDropdownId(null);
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-white/5 flex items-center gap-2"
+                                  >
+                                    <Edit className="w-3.5 h-3.5" />
+                                    Edit
+                                  </button>
+                                )}
+                                {canDeleteClient(client) && (
+                                  <button
+                                    onClick={() => {
+                                      handleDeleteClient(client.id);
+                                      setOpenDropdownId(null);
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-sm text-red-400 hover:bg-white/5 flex items-center gap-2"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Delete
+                                  </button>
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mobile Layout */}
+                <div className="lg:hidden px-4 py-4 border-b border-gray-700">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-start space-x-3 flex-1 min-w-0">
+                      <div className="w-10 h-10 bg-blue-900 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <Building className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-xs font-medium" style={{ color: 'var(--primary-text-color)' }}>{client.name}</h3>
+                        <p className="text-xs" style={{ color: 'var(--secondary-text-color)' }}>{client.company}</p>
+                        <p className="text-xs" style={{ color: 'var(--secondary-text-color)' }}>{formatCurrency(parseFloat(client.value || '0'))}</p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center space-x-2 flex-shrink-0">
+                      {canUpdateStatus(client) ? (
+                        <select
+                          value={client.status}
+                          onChange={(e) => handleQuickStatusUpdate(client.id, e.target.value)}
+                          className={`text-xs font-medium rounded-full px-2 py-1 border-0 ${getStatusColor(client.status)} focus:ring-2 focus:ring-blue-500`}
+                        >
+                          <option value="lead">Lead</option>
+                          <option value="prospect">Prospect</option>
+                          <option value="active">Active</option>
+                          <option value="inactive">Inactive</option>
+                          <option value="not_qualified">Not Qualified</option>
+                        </select>
+                      ) : (
+                        <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(client.status)}`} title={client.assignedUserId ? "Only assignee can update" : "Assign lead first"}>
+                          {client.status}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center justify-between text-xs mb-3" style={{ color: 'var(--secondary-text-color)' }}>
+                    <div className="flex items-center space-x-4">
+                      {client.email && (
+                        <div className="flex items-center space-x-1">
+                          <Mail className="w-3 h-3" />
+                          <span className="truncate max-w-[120px] text-xs">{client.email}</span>
+                        </div>
+                      )}
+                      {client.phone && (
+                        <div className="flex items-center space-x-1">
+                          <Phone className="w-3 h-3" />
+                          <span>{client.phone}</span>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="flex items-center space-x-2">
+                      {client.assignedUserId && (
+                        <div className="text-xs text-gray-400">
+                          Assigned to {getUserName(client.assignedUserId, client)}
+                        </div>
+                      )}
+                      
+                      {/* Lead Temperature */}
+                      <span className={`text-xs font-medium px-2 py-1 rounded ${client.leadTemperature === 'hot' ? 'bg-red-900/30 text-red-300 dark:bg-red-900 dark:text-red-200' : 'bg-blue-900/30 text-blue-300 dark:bg-blue-900 dark:text-blue-200'}`}>
+                        {client.leadTemperature === 'hot' ? 'Hot' : 'Cold'}
+                      </span>
+                      
+                      {/* Reach out stats */}
+                      {client.assignedUserId && ((client.successfulReachOuts || 0) + (client.unsuccessfulReachOuts || 0) > 0) && (
+                        <div className="flex items-center space-x-1">
+                          {(client.successfulReachOuts || 0) > 0 && (
+                            <span className="text-xs bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300 px-2 py-1 rounded-full font-medium">
+                              +{client.successfulReachOuts}
+                            </span>
+                          )}
+                          {(client.unsuccessfulReachOuts || 0) > 0 && (
+                            <span className="text-xs bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300 px-2 py-1 rounded-full font-medium">
+                              +{client.unsuccessfulReachOuts}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      
+                      {/* Mobile: Reach Out Method Icons */}
+                      {client.reachOutChannels && client.reachOutChannels.length > 0 && (
+                        <div className="flex items-center space-x-1">
+                          {client.reachOutChannels.includes('email') && (
+                            <div title="Email contact">
+                              <Mail className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                            </div>
+                          )}
+                          {client.reachOutChannels.includes('call') && (
+                            <div title="Phone contact">
+                              <Phone className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                            </div>
+                          )}
+                          {client.reachOutChannels.includes('meeting') && (
+                            <div title="Meeting contact">
+                              <Calendar className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                            </div>
+                          )}
+                          {client.reachOutChannels.includes('other') && (
+                            <div title="Other contact">
+                              <MessageSquare className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {client.lastReachedOut && (
+                    <div className="mb-3">
+                      <div className="flex items-center space-x-1 text-xs text-gray-400 mb-1">
+                        <Clock className="w-3 h-3" />
+                        <span>Last: {new Date(client.lastReachedOut).toLocaleString()}</span>
+                      </div>
+                      
+                      {/* Show the notes/comments from the assignee in mobile view */}
+                      {client.notes && client.notes.trim() ? (
+                        <div className="text-xs text-gray-300 italic mb-2" title={getCleanNotes(client.notes)}>
+                          "{getCleanNotes(client.notes)}"
+                        </div>
+                      ) : (
+                        <div className="text-xs text-gray-500 dark:text-gray-400 italic mb-2">
+                          No notes provided
+                        </div>
+                      )}
+                      
+                      <div className="flex items-center space-x-1">
+                        {client.reachOutChannels && client.reachOutChannels.length > 0 && (
+                          client.reachOutChannels.slice(0, 4).map((channel: string) => {
+                            const channelConfig = communicationChannels.find(c => c.id === channel);
+                            return channelConfig ? (
+                              <div
+                                key={channel}
+                                className="w-4 h-4 bg-blue-900 rounded-full flex items-center justify-center"
+                                title={channelConfig.label}
+                              >
+                                <channelConfig.icon className="w-2.5 h-2.5 text-blue-600 dark:text-blue-400" />
+                              </div>
+                            ) : null;
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      {canEditCoreDetails(client) && (
+                        <button
+                          onClick={() => openEditModal(client)}
+                          className="text-blue-600 dark:text-blue-400 hover:underline text-xs"
+                        >
+                          Edit Details
+                        </button>
+                      )}
+                      {canManageReachOut(client) ? (
+                        <>
+                          <button
+                            onClick={() => openReachOutModal(client)}
+                            className="inline-flex items-center space-x-1 text-blue-600 dark:text-blue-400 hover:underline text-xs"
+                          >
+                            <Edit className="w-3 h-3" />
+                            <span>Update reach out</span>
+                          </button>
+                          <div className="flex items-center space-x-2">
+                            <button
+                              onClick={() => openReachOutTrackingModal(client)}
+                              className="inline-flex items-center space-x-1 text-green-600 dark:text-green-400 hover:underline text-xs"
+                            >
+                              <Calendar className="w-3 h-3" />
+                              <span>Schedule</span>
+                            </button>
+                            {(() => {
+                              const scheduled = JSON.parse(localStorage.getItem('scheduledReachOuts') || '[]').find((item: any) => item.clientId === client.id);
+                              return scheduled ? (
+                                <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">
+                                  {new Date(scheduled.scheduledDate).toLocaleDateString()} {new Date(scheduled.scheduledDate).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                </span>
+                              ) : null;
+                            })()}
+                          </div>
+
+                        </>
+                      ) : canViewProgress(client) && client.assignedUserId && (
+                        <span className="text-xs text-gray-500 dark:text-gray-400 italic">
+                          Activities managed by assignee
+                        </span>
+                      )}
+                    </div>
+                    
+                    <div className="flex items-center space-x-2">
+                      {canReassignClient(client) && (
+                        <button
+                          onClick={() => openAssignModal(client)}
+                          className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-green-600 dark:hover:text-green-400 transition-colors"
+                          title="Reassign"
+                        >
+                          <UserPlus className="w-4 h-4" />
+                        </button>
+                      )}
+                      {canDeleteClient(client) && (
+                        <button
+                          onClick={() => handleDeleteClient(client.id)}
+                          className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+        <div className="px-6 py-3 border border-gray-700 rounded-lg">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-400">
+              Showing {startIndex + 1}-{Math.min(startIndex + clientsPerPage, filteredClients.length)} of {filteredClients.length} clients
+            </div>
+            <div className="flex space-x-2">
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                    currentPage === page
+                      ? 'bg-blue-600 text-white'
+                      : 'text-gray-300 hover:bg-gray-700'
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        )}
+        </div>
+      </div>
+
+      {/* Create Client Modal - Using Portal */}
+      {showCreateModal && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center py-8 px-4 overflow-y-auto z-[100000]">
+          <div className="rounded-lg w-full max-w-md h-fit shadow-xl border border-gray-700 flex flex-col">
+            <div className="flex justify-between items-center p-6 border-b border-gray-700">
+              <h2 className="text-lg font-semibold text-white">Add New Client</h2>
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto p-6">
+              <form id="createClientForm" onSubmit={handleCreateClient} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter client name"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">Company *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.company}
+                  onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter company name"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">Email *</label>
+                <input
+                  type="email"
+                  required
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter email address"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="phone" className="block text-sm font-medium text-gray-300 mb-1">
+                    Phone (with country code)
+                  </label>
+                  <input
+                    type="tel"
+                    id="phone"
+                    placeholder="+1 555 123 4567"
+                    value={formData.phone}
+                    onChange={(e) => {
+                      const phone = e.target.value;
+                      setFormData({ ...formData, phone });
+                      // Auto-detect country from phone number country code
+                      if (phone.startsWith('+') && !formData.country) {
+                        const countryCode = phone.substring(0, 4).replace(/[^+\d]/g, '');
+                        const countryMap: Record<string, string> = {
+                          '+1': 'United States',
+                          '+44': 'United Kingdom',
+                          '+971': 'United Arab Emirates',
+                          '+91': 'India',
+                          '+86': 'China',
+                          '+49': 'Germany',
+                          '+33': 'France',
+                          '+39': 'Italy',
+                          '+34': 'Spain',
+                          '+81': 'Japan',
+                          '+82': 'South Korea',
+                          '+61': 'Australia',
+                          '+55': 'Brazil',
+                          '+52': 'Mexico',
+                          '+27': 'South Africa',
+                          '+234': 'Nigeria',
+                          '+254': 'Kenya',
+                          '+233': 'Ghana',
+                          '+966': 'Saudi Arabia',
+                          '+65': 'Singapore',
+                          '+60': 'Malaysia',
+                          '+63': 'Philippines',
+                          '+62': 'Indonesia',
+                          '+7': 'Russia',
+                          '+380': 'Ukraine',
+                          '+48': 'Poland',
+                          '+31': 'Netherlands',
+                          '+32': 'Belgium',
+                          '+41': 'Switzerland',
+                          '+43': 'Austria',
+                          '+46': 'Sweden',
+                          '+47': 'Norway',
+                          '+45': 'Denmark',
+                          '+358': 'Finland',
+                          '+353': 'Ireland',
+                          '+351': 'Portugal',
+                          '+30': 'Greece',
+                          '+90': 'Turkey',
+                          '+20': 'Egypt',
+                          '+212': 'Morocco',
+                          '+213': 'Algeria',
+                          '+216': 'Tunisia',
+                        };
+                        // Check for 3-digit codes first, then 2-digit, then 1-digit
+                        const detected = countryMap[countryCode.substring(0, 4)] || 
+                                         countryMap[countryCode.substring(0, 3)] || 
+                                         countryMap[countryCode.substring(0, 2)];
+                        if (detected) {
+                          setFormData(prev => ({ ...prev, country: detected }));
+                        }
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Include + and country code for auto-detection</p>
+                </div>
+                
+                <div>
+                  <label htmlFor="country" className="block text-sm font-medium text-gray-300 mb-1">
+                    Country
+                  </label>
+                  <input
+                    type="text"
+                    id="country"
+                    value={formData.country}
+                    onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <label htmlFor="dealDescription" className="block text-sm font-medium text-gray-300 mb-1">
+                  Deal Description
+                </label>
+                <input
+                  type="text"
+                  id="dealDescription"
+                  placeholder="e.g., real estate buyer, software needs"
+                  value={formData.dealDescription}
+                  onChange={(e) => setFormData({ ...formData, dealDescription: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="status" className="block text-sm font-medium text-gray-300 mb-1">
+                    Status
+                  </label>
+                  <select
+                    id="status"
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                    className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="lead">Lead</option>
+                    <option value="prospect">Prospect</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+                
+                <div>
+                  <label htmlFor="leadTemperature" className="block text-sm font-medium text-gray-300 mb-1">
+                    Lead Temperature
+                    <span className="ml-1 text-xs text-gray-500 dark:text-gray-400 cursor-help" title="Hot leads are highly interested and urgent. Cold leads are early stage or less engaged.">ℹ️</span>
+                  </label>
+                  <select
+                    id="leadTemperature"
+                    value={formData.leadTemperature}
+                    onChange={(e) => setFormData({ ...formData, leadTemperature: e.target.value as 'hot' | 'cold' })}
+                    className="w-full px-3 py-2 border border-gray-600 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    style={{ backgroundColor: 'var(--card-bg-color)' }}
+                  >
+                    <option value="cold">Cold - Early stage/Less engaged</option>
+                    <option value="hot">Hot - Highly interested/Urgent</option>
+                  </select>
+                </div>
+              </div>
+              
+              {/* Tags Input */}
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">
+                  Tags
+                  <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">Press Enter to add</span>
+                </label>
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {formData.tags.map((tag, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs rounded-full"
+                    >
+                      {tag}
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, tags: formData.tags.filter((_, i) => i !== idx) })}
+                        className="hover:text-purple-900 dark:hover:text-purple-100"
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  placeholder="Type a tag and press Enter"
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = (e.target as HTMLInputElement).value.trim();
+                      if (value && !formData.tags.includes(value)) {
+                        setFormData({ ...formData, tags: [...formData.tags, value] });
+                        (e.target as HTMLInputElement).value = '';
+                      }
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = e.target.value.trim();
+                    if (value && !formData.tags.includes(value)) {
+                      setFormData({ ...formData, tags: [...formData.tags, value] });
+                      e.target.value = '';
+                    }
+                  }}
+                  data-testid="input-tags"
+                />
+              </div>
+              
+              <div className="space-y-3">
+                <label htmlFor="value" className="block text-sm font-medium text-gray-300">
+                  Expected Deal Value
+                </label>
+                
+                {/* Currency Selector */}
+                <div className="mb-2">
+                  <select
+                    value={formData.currency}
+                    onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+                    className="px-3 py-2 border border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm max-w-xs"
+                    style={{ backgroundColor: 'var(--card-bg-color)' }}
+                  >
+                    {SUPPORTED_CURRENCIES.map(currency => (
+                      <option key={currency.code} value={currency.code}>
+                        {currency.symbol} {currency.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                
+                <input
+                  type="number"
+                  id="value"
+                  min="0"
+                  step="0.01"
+                  value={formData.value}
+                  onChange={(e) => setFormData({ ...formData, value: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter deal value in selected currency"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Enter the value in your preferred currency. The system will handle conversions automatically.
+                </p>
+              </div>
+              
+              </form>
+            </div>
+            
+            <div className="flex-shrink-0 flex justify-end space-x-3 p-6 border-t border-gray-700 bg-gray-900 rounded-b-lg">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded-lg transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="createClientForm"
+                disabled={isSubmitting}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50"
+              >
+                {isSubmitting ? 'Creating...' : 'Add Client'}
+              </button>
+            </div>
+          </div>
+        </div>
+      , document.body)}
+
+      {/* Edit Client Modal - Redesigned with explicit dark mode */}
+      {showEditModal && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center py-8 px-4 overflow-y-auto z-[100000]">
+          <div className="bg-[var(--theme-bg-primary)] rounded-xl border border-[var(--theme-bg-tertiary)] p-6 w-full max-w-lg h-fit shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-lg font-semibold text-white">Edit Client</h2>
+              <button
+                onClick={() => setShowEditModal(false)}
+                className="p-2 rounded-lg hover:bg-gray-800 text-gray-500 dark:text-gray-400"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <form onSubmit={handleEditClient} className="space-y-4">
+              <div>
+                <label htmlFor="edit-name" className="block text-sm font-medium text-gray-300 mb-2">
+                  Name *
+                </label>
+                <input
+                  type="text"
+                  id="edit-name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  required
+                />
+              </div>
+              
+              <div>
+                <label htmlFor="edit-company" className="block text-sm font-medium text-gray-300 mb-2">
+                  Company *
+                </label>
+                <input
+                  type="text"
+                  id="edit-company"
+                  value={formData.company}
+                  onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  required
+                />
+              </div>
+              
+              <div>
+                <label htmlFor="edit-email" className="block text-sm font-medium text-gray-300 mb-2">
+                  Email *
+                </label>
+                <input
+                  type="email"
+                  id="edit-email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  required
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="edit-phone" className="block text-sm font-medium text-gray-300 mb-2">
+                    Phone (with country code)
+                  </label>
+                  <input
+                    type="tel"
+                    id="edit-phone"
+                    placeholder="+1 555 123 4567"
+                    value={formData.phone}
+                    onChange={(e) => {
+                      const phone = e.target.value;
+                      setFormData({ ...formData, phone });
+                      if (phone.startsWith('+') && !formData.country) {
+                        const countryCode = phone.substring(0, 4).replace(/[^+\d]/g, '');
+                        const countryMap: Record<string, string> = {
+                          '+1': 'United States', '+44': 'United Kingdom', '+971': 'United Arab Emirates',
+                          '+91': 'India', '+86': 'China', '+49': 'Germany', '+33': 'France',
+                          '+39': 'Italy', '+34': 'Spain', '+81': 'Japan', '+82': 'South Korea',
+                          '+61': 'Australia', '+55': 'Brazil', '+52': 'Mexico', '+27': 'South Africa',
+                          '+234': 'Nigeria', '+254': 'Kenya', '+233': 'Ghana', '+966': 'Saudi Arabia',
+                          '+65': 'Singapore', '+60': 'Malaysia', '+63': 'Philippines', '+62': 'Indonesia',
+                          '+7': 'Russia', '+380': 'Ukraine', '+48': 'Poland', '+31': 'Netherlands',
+                          '+32': 'Belgium', '+41': 'Switzerland', '+43': 'Austria', '+46': 'Sweden',
+                          '+47': 'Norway', '+45': 'Denmark', '+358': 'Finland', '+353': 'Ireland',
+                          '+351': 'Portugal', '+30': 'Greece', '+90': 'Turkey', '+20': 'Egypt',
+                          '+212': 'Morocco', '+213': 'Algeria', '+216': 'Tunisia',
+                        };
+                        const detected = countryMap[countryCode.substring(0, 4)] || 
+                                         countryMap[countryCode.substring(0, 3)] || 
+                                         countryMap[countryCode.substring(0, 2)];
+                        if (detected) setFormData(prev => ({ ...prev, country: detected }));
+                      }
+                    }}
+                    className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+                
+                <div>
+                  <label htmlFor="edit-country" className="block text-sm font-medium text-gray-300 mb-2">
+                    Country
+                  </label>
+                  <input
+                    type="text"
+                    id="edit-country"
+                    value={formData.country}
+                    onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <label htmlFor="edit-dealDescription" className="block text-sm font-medium text-gray-300 mb-2">
+                  Deal Description
+                </label>
+                <input
+                  type="text"
+                  id="edit-dealDescription"
+                  placeholder="e.g., real estate buyer, software needs"
+                  value={formData.dealDescription}
+                  onChange={(e) => setFormData({ ...formData, dealDescription: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="edit-status" className="block text-sm font-medium text-gray-300 mb-2">
+                    Status
+                  </label>
+                  <select
+                    id="edit-status"
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                    className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  >
+                    <option value="lead">Lead</option>
+                    <option value="prospect">Prospect</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+                
+                <div>
+                  <label htmlFor="edit-leadTemperature" className="block text-sm font-medium text-gray-300 mb-2">
+                    Lead Temperature
+                    <span className="ml-1 text-xs text-gray-500 dark:text-gray-400 cursor-help" title="Hot leads are highly interested and urgent. Cold leads are early stage or less engaged.">ℹ️</span>
+                  </label>
+                  <select
+                    id="edit-leadTemperature"
+                    value={formData.leadTemperature}
+                    onChange={(e) => setFormData({ ...formData, leadTemperature: e.target.value as 'hot' | 'cold' })}
+                    className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  >
+                    <option value="cold">🧊 Cold - Early stage/Less engaged</option>
+                    <option value="hot">🔥 Hot - Highly interested/Urgent</option>
+                  </select>
+                </div>
+              </div>
+              
+              {/* Tags Input */}
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">
+                  Tags
+                  <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">Press Enter to add</span>
+                </label>
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {formData.tags.map((tag, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs rounded-full"
+                    >
+                      {tag}
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, tags: formData.tags.filter((_, i) => i !== idx) })}
+                        className="hover:text-purple-900 dark:hover:text-purple-100"
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  placeholder="Type a tag and press Enter"
+                  className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = (e.target as HTMLInputElement).value.trim();
+                      if (value && !formData.tags.includes(value)) {
+                        setFormData({ ...formData, tags: [...formData.tags, value] });
+                        (e.target as HTMLInputElement).value = '';
+                      }
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = e.target.value.trim();
+                    if (value && !formData.tags.includes(value)) {
+                      setFormData({ ...formData, tags: [...formData.tags, value] });
+                      e.target.value = '';
+                    }
+                  }}
+                  data-testid="input-edit-tags"
+                />
+              </div>
+              
+              <div className="space-y-3">
+                <label htmlFor="edit-value" className="block text-sm font-medium text-gray-300">
+                  Expected Deal Value
+                </label>
+                
+                {/* Currency Selector */}
+                <div className="mb-2">
+                  <select
+                    value={formData.currency}
+                    onChange={(e) => {
+                      const newCurrency = e.target.value;
+                      const oldCurrency = formData.currency;
+                      const currentValue = parseFloat(formData.value || '0');
+                      
+                      const oldRate = exchangeRates[oldCurrency] || 1;
+                      const newRate = exchangeRates[newCurrency] || 1;
+                      
+                      const valueInUSD = currentValue / oldRate;
+                      const convertedValue = valueInUSD * newRate;
+                      
+                      setFormData({ 
+                        ...formData, 
+                        currency: newCurrency,
+                        value: convertedValue.toFixed(2)
+                      });
+                    }}
+                    className="px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 text-sm max-w-xs"
+                  >
+                    {SUPPORTED_CURRENCIES.map(currency => (
+                      <option key={currency.code} value={currency.code}>
+                        {currency.symbol} {currency.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                
+                <input
+                  type="number"
+                  id="edit-value"
+                  min="0"
+                  step="0.01"
+                  value={formData.value}
+                  onChange={(e) => setFormData({ ...formData, value: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="Enter deal value in selected currency"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Enter the value in your preferred currency. The system will handle conversions automatically.
+                </p>
+              </div>
+              
+              <div className="flex gap-3 pt-4 border-t border-[var(--theme-bg-tertiary)]">
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  className="flex-1 px-4 py-2 rounded-lg border border-[var(--theme-bg-tertiary)] bg-[var(--theme-bg-secondary)] text-gray-300 hover:bg-gray-800 font-medium text-sm transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex-1 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-medium text-sm transition-colors disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Updating...' : 'Update Client'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      , document.body)}
+
+      {/* Enhanced Assign Client Modal with Smart Suggestions */}
+      {showAssignModal && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center py-8 px-4 overflow-y-auto z-[100000]">
+          <div className="rounded-lg p-6 w-full max-w-4xl h-fit shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <div>
+                <h2 className="text-xl font-semibold text-white">Smart Assignment</h2>
+                <p className="text-sm text-gray-400 mt-1">
+                  AI-powered recommendations based on department, workload, and expertise
+                </p>
+              </div>
+              <button
+                onClick={() => setShowAssignModal(false)}
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Client Info Summary */}
+            {selectedClient && (
+              <div className="bg-gray-700 rounded-lg p-4 mb-6">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="font-medium text-white">{selectedClient.name}</h3>
+                    <p className="text-sm text-gray-400">{selectedClient.company}</p>
+                    <p className="text-sm text-gray-400">
+                      Deal Value: {formatCurrency(parseFloat(selectedClient.value || '0'))}
+                    </p>
+                  </div>
+                  <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(selectedClient.status)}`}>
+                    {selectedClient.status}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleAssignClient} className="space-y-6">
+              {/* Smart Suggestions Section */}
+              {assignmentSuggestions.length > 0 && showAssignmentHelp && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-medium text-white flex items-center">
+                      <Lightbulb className="w-5 h-5 mr-2 text-yellow-500" />
+                      Smart Recommendations
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowAssignmentHelp(false)}
+                      className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+                    >
+                      Hide suggestions
+                    </button>
+                  </div>
+                  
+                  <div className="grid gap-3 max-h-80 overflow-y-auto">
+                    {assignmentSuggestions.map((suggestion) => (
+                      <div
+                        key={suggestion.userId}
+                        className={`p-4 rounded-lg border cursor-pointer transition-all ${
+                          assignmentData.assignedUserId === suggestion.userId
+                            ? 'border-blue-500 bg-blue-900/20'
+                            : suggestion.isRecommended
+                            ? 'border-green-200 bg-green-50 dark:border-green-700 dark:bg-green-900/20 hover:border-green-300'
+                            : 'border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
+                        }`}
+                        onClick={() => setAssignmentData({ ...assignmentData, assignedUserId: suggestion.userId })}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center space-x-2 mb-2">
+                              <h4 className="font-medium text-white">
+                                {suggestion.userName}
+                              </h4>
+                              <span className="text-xs text-gray-300 bg-gray-600 px-2 py-0.5 rounded">
+                                {suggestion.userRole}
+                              </span>
+                              <span className="text-xs text-gray-400">
+                                {suggestion.department}
+                              </span>
+                              {suggestion.isRecommended && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-900/30 text-green-300 dark:bg-green-900 dark:text-green-200">
+                                  ⭐ Recommended
+                                </span>
+                              )}
+                            </div>
+                            
+                            <div className="flex items-center space-x-4 mb-2 text-xs">
+                              <div className="flex items-center space-x-1">
+                                <div className={`w-2 h-2 rounded-full ${
+                                  suggestion.workloadLevel === 'light' ? 'bg-green-400' :
+                                  suggestion.workloadLevel === 'moderate' ? 'bg-yellow-400' : 'bg-red-400'
+                                }`}></div>
+                                <span className="text-gray-400">
+                                  {suggestion.currentClients} clients ({suggestion.workloadLevel})
+                                </span>
+                              </div>
+                              <span className="text-gray-400">
+                                Avg Deal: ${suggestion.avgDealValue.toLocaleString()}
+                              </span>
+                              <span className="text-gray-400">
+                                Success: {suggestion.successRate.toFixed(0)}%
+                              </span>
+                            </div>
+                            
+                            {suggestion.specialization.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mb-2">
+                                {suggestion.specialization.map((spec, idx) => (
+                                  <span key={idx} className="text-xs bg-blue-900/30 text-blue-300 dark:bg-blue-900 dark:text-blue-200 px-2 py-0.5 rounded">
+                                    {spec}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            
+                            <div className="space-y-1">
+                              {suggestion.reasons.map((reason, idx) => (
+                                <p key={idx} className="text-xs text-gray-400">
+                                  {reason}
+                                </p>
+                              ))}
+                            </div>
+                          </div>
+                          
+                          <div className="text-right">
+                            <div className={`text-lg font-bold ${
+                              suggestion.score >= 80 ? 'text-green-600' :
+                              suggestion.score >= 60 ? 'text-yellow-600' : 'text-gray-500 dark:text-gray-400'
+                            }`}>
+                              {suggestion.score.toFixed(0)}
+                            </div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400">Match Score</div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Manual Selection Fallback */}
+              <div>
+                <label htmlFor="assignee" className="block text-sm font-medium text-gray-300 mb-2">
+                  {assignmentSuggestions.length > 0 ? 'Or manually select:' : 'Assign to Team Member'}
+                </label>
+                <select
+                  id="assignee"
+                  value={assignmentData.assignedUserId}
+                  onChange={(e) => setAssignmentData({ ...assignmentData, assignedUserId: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                >
+                  <option value="">Select team member</option>
+                  {users?.map((user: any) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name} ({user.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              
+              <div>
+                <label htmlFor="assign-dealDescription" className="block text-sm font-medium text-gray-300 mb-2">
+                  Deal Description
+                </label>
+                <input
+                  type="text"
+                  id="assign-dealDescription"
+                  placeholder="e.g., real estate buyer, software needs"
+                  value={assignmentData.dealDescription}
+                  onChange={(e) => setAssignmentData({ ...assignmentData, dealDescription: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              
+              <div className="flex justify-end space-x-3 pt-4 border-t border-gray-600">
+                <button
+                  type="button"
+                  onClick={() => setShowAssignModal(false)}
+                  className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !assignmentData.assignedUserId}
+                  className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Assigning...' : 'Assign Client'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      , document.body)}
+
+      {/* CSV Import Modal */}
+      {showImportModal && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center py-8 px-4 overflow-y-auto" style={{ zIndex: 100000 }}>
+          <div className="rounded-lg p-6 w-full max-w-md h-fit">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-semibold text-white">Import Clients from CSV</h2>
+              <button
+                onClick={() => setShowImportModal(false)}
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              {subscriptionData?.plan === 'free' && (
+                <div className="bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg p-4 mb-4">
+                  <div className="flex items-center gap-2">
+                    <PremiumIcon icon={Upload} className="h-4 w-4 text-purple-400" />
+                    <span className="text-sm font-medium text-purple-800 dark:text-purple-200">
+                      CSV Import - Pro Feature
+                    </span>
+                  </div>
+                  <p className="text-xs text-purple-700 dark:text-purple-300 mt-1">
+                    Upgrade to Pro plan to import multiple clients from CSV files. Free plan includes manual CRM entry.
+                  </p>
+                </div>
+              )}
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  CSV File Format
+                </label>
+                <div className="text-xs text-gray-400 bg-gray-700 p-3 rounded-lg">
+                  <p className="font-medium mb-2">Required columns:</p>
+                  <p>Name, Company, Email</p>
+                  <p className="font-medium mb-2 mt-3">Optional columns:</p>
+                  <p>Phone, Country, Industry, Value, Status, DealDescription</p>
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Select CSV File
+                </label>
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              
+              <div className="flex justify-end space-x-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(false)}
+                  className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    // Check subscription status before allowing CSV import
+                    if (subscriptionData?.plan === 'free') {
+                      toast.error('CSV import requires Pro plan. Please upgrade to import clients from CSV files.');
+                      return;
+                    }
+                    handleCSVImport();
+                  }}
+                  disabled={!csvFile || isSubmitting}
+                  className={`px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50 ${
+                    subscriptionData?.plan === 'free' 
+                      ? 'bg-purple-600 hover:bg-purple-700 text-white' 
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  }`}
+                >
+                  {isSubmitting ? 'Importing...' : 
+                   subscriptionData?.plan === 'free' ? 'Import CSV (Pro Required)' : 'Import CSV'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      , document.body)}
+
+      {/* Reach Out Modal */}
+      {showReachOutModal && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center py-8 px-4 overflow-y-auto" style={{ zIndex: 100000 }}>
+          <div className="rounded-lg w-full max-w-md h-fit shadow-xl border border-gray-700">
+            <div className="flex justify-between items-center p-6 border-b border-gray-700">
+              <h2 className="text-lg font-semibold text-white">Update Reach Out</h2>
+              <button
+                onClick={() => setShowReachOutModal(false)}
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <form onSubmit={handleReachOutUpdate} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Last Reached Out
+                </label>
+                <input
+                  type="datetime-local"
+                  value={reachOutData.lastReachedOut}
+                  onChange={(e) => setReachOutData({ ...reachOutData, lastReachedOut: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Communication Channels
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {communicationChannels.map((channel) => (
+                    <label key={channel.id} className="flex items-center space-x-2 p-2 border border-gray-600 rounded-lg hover:bg-gray-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={reachOutData.channels.includes(channel.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setReachOutData({
+                              ...reachOutData,
+                              channels: [...reachOutData.channels, channel.id]
+                            });
+                          } else {
+                            setReachOutData({
+                              ...reachOutData,
+                              channels: reachOutData.channels.filter(c => c !== channel.id)
+                            });
+                          }
+                        }}
+                        className="text-blue-600 rounded focus:ring-blue-500"
+                      />
+                      <channel.icon className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                      <span className="text-sm text-gray-300">{channel.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Was this reach out successful?
+                </label>
+                <div className="flex items-center space-x-4">
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="reachOutSuccess"
+                      value="true"
+                      checked={reachOutData.success === true}
+                      onChange={() => setReachOutData({ ...reachOutData, success: true })}
+                      className="text-green-600 focus:ring-green-500"
+                    />
+                    <span className="text-sm text-green-600 dark:text-green-400 font-medium">✓ Successful</span>
+                  </label>
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="reachOutSuccess"
+                      value="false"
+                      checked={reachOutData.success === false}
+                      onChange={() => setReachOutData({ ...reachOutData, success: false })}
+                      className="text-red-600 focus:ring-red-500"
+                    />
+                    <span className="text-sm text-red-600 dark:text-red-400 font-medium">✗ Failed</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Notes
+                </label>
+                <textarea
+                  rows={3}
+                  value={reachOutData.notes}
+                  onChange={(e) => setReachOutData({ ...reachOutData, notes: e.target.value })}
+                  placeholder="Add notes about this reach out..."
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                />
+              </div>
+              
+              <div className="flex justify-end space-x-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowReachOutModal(false)}
+                  className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Updating...' : 'Update Reach Out'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      , document.body)}
+
+      {/* Schedule Reach Out Modal */}
+      {showReachOutTrackingModal && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center z-50 py-8 px-4 overflow-y-auto">
+          <div className="rounded-xl shadow-2xl w-full max-w-md h-fit">
+            <div className="flex items-center justify-between p-6 border-b border-gray-700">
+              <h2 className="text-xl font-semibold text-white">
+                Schedule Reach Out
+              </h2>
+              <button
+                onClick={() => setShowReachOutTrackingModal(false)}
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <form onSubmit={handleScheduleReachOut} className="p-6">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Scheduled Date & Time
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={reachOutTrackingData.scheduledDate || ''}
+                    onChange={(e) => setReachOutTrackingData({ ...reachOutTrackingData, scheduledDate: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Communication Channel
+                  </label>
+                  <select
+                    value={reachOutTrackingData.channel}
+                    onChange={(e) => setReachOutTrackingData({ ...reachOutTrackingData, channel: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="email">📧 Email</option>
+                    <option value="call">📞 Phone Call</option>
+                    <option value="whatsapp">💬 WhatsApp</option>
+                    <option value="sms">📱 SMS</option>
+                    <option value="physical_meet">🤝 In-Person Meeting</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Notes (Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={reachOutTrackingData.notes}
+                    onChange={(e) => setReachOutTrackingData({ ...reachOutTrackingData, notes: e.target.value })}
+                    placeholder="Add details about this scheduled reach out..."
+                    className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                  />
+                </div>
+              </div>
+              
+              <div className="flex justify-end space-x-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowReachOutTrackingModal(false)}
+                  className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Scheduling...' : 'Schedule Reach Out'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      , document.body)}
+
+      {/* Contact Details Modal */}
+      {showContactModal && contactModalClient && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-[var(--theme-bg-primary)] rounded-xl shadow-2xl w-full max-w-md border border-white/10">
+            <div className="flex items-center justify-between p-6 border-b border-white/10">
+              <h2 className="text-lg font-semibold text-white">
+                Contact Details
+              </h2>
+              <button
+                onClick={() => {
+                  setShowContactModal(false);
+                  setContactModalClient(null);
+                }}
+                className="text-gray-400 hover:text-gray-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-purple-500/20 rounded-lg flex items-center justify-center">
+                  <Building className="w-6 h-6 text-purple-400" />
+                </div>
+                <div>
+                  <h3 className="text-white font-medium">{contactModalClient.name}</h3>
+                  <p className="text-gray-400 text-sm">{contactModalClient.company}</p>
+                </div>
+              </div>
+              
+              <div className="space-y-3 mt-4">
+                <div className="bg-white/5 rounded-lg p-4">
+                  <label className="text-xs text-gray-400 uppercase tracking-wide">Email</label>
+                  <p className="text-white mt-1 break-all">{contactModalClient.email || 'Not provided'}</p>
+                  {contactModalClient.email && (
+                    <a 
+                      href={`mailto:${contactModalClient.email}`}
+                      className="text-purple-400 text-sm hover:underline mt-2 inline-block"
+                    >
+                      Send email
+                    </a>
+                  )}
+                </div>
+                
+                <div className="bg-white/5 rounded-lg p-4">
+                  <label className="text-xs text-gray-400 uppercase tracking-wide">Phone</label>
+                  <p className="text-white mt-1">{contactModalClient.phone || 'Not provided'}</p>
+                  {contactModalClient.phone && (
+                    <a 
+                      href={`tel:${contactModalClient.phone}`}
+                      className="text-purple-400 text-sm hover:underline mt-2 inline-block"
+                    >
+                      Call now
+                    </a>
+                  )}
+                </div>
+                
+                {contactModalClient.address && (
+                  <div className="bg-white/5 rounded-lg p-4">
+                    <label className="text-xs text-gray-400 uppercase tracking-wide">Address</label>
+                    <p className="text-white mt-1">{contactModalClient.address}</p>
+                  </div>
+                )}
+                
+                {contactModalClient.country && (
+                  <div className="bg-white/5 rounded-lg p-4">
+                    <label className="text-xs text-gray-400 uppercase tracking-wide">Country</label>
+                    <p className="text-white mt-1">{contactModalClient.country}</p>
+                  </div>
+                )}
+                
+                {contactModalClient.tags && contactModalClient.tags.length > 0 && (
+                  <div className="bg-white/5 rounded-lg p-4">
+                    <label className="text-xs text-gray-400 uppercase tracking-wide mb-2 block">Tags</label>
+                    <div className="flex flex-wrap gap-2">
+                      {contactModalClient.tags.map((tag: string, idx: number) => {
+                        const colors = getTagColor(tag, idx);
+                        return (
+                          <span 
+                            key={idx} 
+                            className={`px-2 py-1 text-xs font-medium rounded border ${colors.bg} ${colors.text} ${colors.border}`}
+                          >
+                            {tag}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            <div className="p-6 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => {
+                  setShowContactModal(false);
+                  setContactModalClient(null);
+                }}
+                className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-lg transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      , document.body)}
+
+      {/* CRM Message Modal */}
+      {showMessageModal && ReactDOM.createPortal(
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100000] p-4">
+          <div className="bg-[var(--theme-bg-primary)] border border-white/10 rounded-lg w-full max-w-2xl max-h-[90vh] overflow-hidden">
+            <div className="p-6 border-b border-white/10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold text-white">Send Message to Clients</h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {selectedClientsForMessage.length > 0 
+                      ? `${selectedClientsForMessage.length} client(s) selected`
+                      : 'Select clients to message'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setShowMessageModal(false);
+                    setSelectedClientsForMessage([]);
+                    setMessageData({ subject: '', body: '' });
+                    setRecipientSearchQuery('');
+                    setRecipientStatusFilter('all');
+                    setRecipientCompanyFilter('all');
+                    setRecipientSourceFilter('all');
+                    setRecipientCountryFilter('all');
+                    setRecipientTagFilter('all');
+                  }}
+                  className="text-gray-500 hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 max-h-[60vh] overflow-y-auto space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
+                  Select Recipients
+                </label>
+                <div className="relative mb-2">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
+                  <input
+                    type="text"
+                    value={recipientSearchQuery}
+                    onChange={(e) => setRecipientSearchQuery(e.target.value)}
+                    placeholder="Search by name, email, or company..."
+                    className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:border-purple-500/50"
+                  />
+                  {recipientSearchQuery && (
+                    <button
+                      onClick={() => setRecipientSearchQuery('')}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-white"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2 mb-2">
+                  <select
+                    value={recipientSourceFilter}
+                    onChange={(e) => setRecipientSourceFilter(e.target.value)}
+                    className="flex-1 min-w-[120px] px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-purple-500/50"
+                  >
+                    <option value="all">All Sources</option>
+                    <option value="my_customers">My Customers</option>
+                    <option value="assigned_customers">Assigned to Me</option>
+                    <option value="assigned_by_me">Assigned by Me</option>
+                  </select>
+                  <select
+                    value={recipientStatusFilter}
+                    onChange={(e) => setRecipientStatusFilter(e.target.value)}
+                    className="flex-1 min-w-[120px] px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-purple-500/50"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="lead">Lead</option>
+                    <option value="prospect">Prospect</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="not_qualified">Not Qualified</option>
+                  </select>
+                  <select
+                    value={recipientCountryFilter}
+                    onChange={(e) => setRecipientCountryFilter(e.target.value)}
+                    className="flex-1 min-w-[120px] px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-purple-500/50"
+                  >
+                    <option value="all">All Countries</option>
+                    {countries.map((country) => (
+                      <option key={country} value={country}>{country}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={recipientTagFilter}
+                    onChange={(e) => setRecipientTagFilter(e.target.value)}
+                    className="flex-1 min-w-[120px] px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-purple-500/50"
+                  >
+                    <option value="all">All Tags</option>
+                    {allTags.map((tag) => (
+                      <option key={tag} value={tag}>{tag}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="bg-white/5 rounded-lg border border-white/10 max-h-40 overflow-y-auto p-2">
+                  {clients?.filter((c: any) => {
+                    if (!c.email) return false;
+                    const matchesSearch = !recipientSearchQuery || 
+                      c.name?.toLowerCase().includes(recipientSearchQuery.toLowerCase()) ||
+                      c.email?.toLowerCase().includes(recipientSearchQuery.toLowerCase()) ||
+                      c.company?.toLowerCase().includes(recipientSearchQuery.toLowerCase());
+                    const matchesStatus = recipientStatusFilter === 'all' || c.status === recipientStatusFilter;
+                    const matchesCountry = recipientCountryFilter === 'all' || c.country === recipientCountryFilter;
+                    const matchesTag = recipientTagFilter === 'all' || (c.tags && c.tags.includes(recipientTagFilter));
+                    let matchesSource = true;
+                    if (recipientSourceFilter === 'my_customers') {
+                      matchesSource = c.createdBy === user?.id;
+                    } else if (recipientSourceFilter === 'assigned_customers') {
+                      matchesSource = c.assignedTo === user?.id;
+                    } else if (recipientSourceFilter === 'assigned_by_me') {
+                      matchesSource = c.assignedBy === user?.id;
+                    }
+                    return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesSource;
+                  }).map((client: any) => (
+                    <label key={client.id} className="flex items-center gap-3 p-2 hover:bg-white/5 rounded cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedClientsForMessage.includes(client.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedClientsForMessage([...selectedClientsForMessage, client.id]);
+                          } else {
+                            setSelectedClientsForMessage(selectedClientsForMessage.filter(id => id !== client.id));
+                          }
+                        }}
+                        className="w-4 h-4 accent-purple-500"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-white truncate">{client.name}</p>
+                        <p className="text-xs text-gray-500 truncate">{client.email}</p>
+                      </div>
+                      <span className="text-xs text-gray-500">{client.company}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 mt-2">
+                  <button
+                    onClick={() => {
+                      const filteredClients = clients?.filter((c: any) => {
+                        if (!c.email) return false;
+                        const matchesSearch = !recipientSearchQuery || 
+                          c.name?.toLowerCase().includes(recipientSearchQuery.toLowerCase()) ||
+                          c.email?.toLowerCase().includes(recipientSearchQuery.toLowerCase()) ||
+                          c.company?.toLowerCase().includes(recipientSearchQuery.toLowerCase());
+                        const matchesStatus = recipientStatusFilter === 'all' || c.status === recipientStatusFilter;
+                        const matchesCountry = recipientCountryFilter === 'all' || c.country === recipientCountryFilter;
+                        const matchesTag = recipientTagFilter === 'all' || (c.tags && c.tags.includes(recipientTagFilter));
+                        let matchesSource = true;
+                        if (recipientSourceFilter === 'my_customers') {
+                          matchesSource = c.createdBy === user?.id;
+                        } else if (recipientSourceFilter === 'assigned_customers') {
+                          matchesSource = c.assignedTo === user?.id;
+                        } else if (recipientSourceFilter === 'assigned_by_me') {
+                          matchesSource = c.assignedBy === user?.id;
+                        }
+                        return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesSource;
+                      }).map((c: any) => c.id) || [];
+                      setSelectedClientsForMessage(Array.from(new Set([...selectedClientsForMessage, ...filteredClients])));
+                    }}
+                    className="text-xs text-purple-400 hover:text-purple-300"
+                  >
+                    {(recipientSearchQuery || recipientStatusFilter !== 'all' || recipientSourceFilter !== 'all' || recipientCountryFilter !== 'all' || recipientTagFilter !== 'all') ? 'Select Filtered' : 'Select All'}
+                  </button>
+                  <button
+                    onClick={() => setSelectedClientsForMessage([])}
+                    className="text-xs text-gray-500 hover:text-gray-400"
+                  >
+                    Clear Selection
+                  </button>
+                  {(recipientSearchQuery || recipientStatusFilter !== 'all' || recipientSourceFilter !== 'all' || recipientCountryFilter !== 'all' || recipientTagFilter !== 'all') && (
+                    <span className="text-xs text-gray-600 ml-auto">
+                      {clients?.filter((c: any) => {
+                        if (!c.email) return false;
+                        const matchesSearch = !recipientSearchQuery || 
+                          c.name?.toLowerCase().includes(recipientSearchQuery.toLowerCase()) ||
+                          c.email?.toLowerCase().includes(recipientSearchQuery.toLowerCase()) ||
+                          c.company?.toLowerCase().includes(recipientSearchQuery.toLowerCase());
+                        const matchesStatus = recipientStatusFilter === 'all' || c.status === recipientStatusFilter;
+                        const matchesCountry = recipientCountryFilter === 'all' || c.country === recipientCountryFilter;
+                        const matchesTag = recipientTagFilter === 'all' || (c.tags && c.tags.includes(recipientTagFilter));
+                        let matchesSource = true;
+                        if (recipientSourceFilter === 'my_customers') {
+                          matchesSource = c.createdBy === user?.id;
+                        } else if (recipientSourceFilter === 'assigned_customers') {
+                          matchesSource = c.assignedTo === user?.id;
+                        } else if (recipientSourceFilter === 'assigned_by_me') {
+                          matchesSource = c.assignedBy === user?.id;
+                        }
+                        return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesSource;
+                      }).length || 0} matches
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
+                  Subject
+                </label>
+                <input
+                  type="text"
+                  value={messageData.subject}
+                  onChange={(e) => setMessageData({ ...messageData, subject: e.target.value })}
+                  placeholder="Enter email subject..."
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50"
+                />
+              </div>
+
+              {/* ARIA Craft Email Section - PRO Only */}
+              {subscriptionData?.plan && ['pro', 'business', 'enterprise'].includes(subscriptionData.plan.toLowerCase()) && (
+                <div className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/20 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Zap className="w-4 h-4 text-purple-400" />
+                    <span className="text-sm font-medium text-purple-300">ARIA Email Assistant</span>
+                  </div>
+                  <div className="flex gap-3">
+                    <input
+                      type="text"
+                      value={emailContext}
+                      onChange={(e) => setEmailContext(e.target.value)}
+                      placeholder="Tell ARIA what you want to say (e.g., 'follow up on our meeting', 'introduce new pricing')..."
+                      className="flex-1 px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:border-purple-500/50"
+                    />
+                    <button
+                      onClick={async () => {
+                        if (selectedClientsForMessage.length === 0) {
+                          toast.error('Please select at least one client first');
+                          return;
+                        }
+                        
+                        setIsCraftingEmail(true);
+                        try {
+                          const response = await fetch('/api/aria360/craft-email', {
+                            method: 'POST',
+                            headers: {
+                              'Content-Type': 'application/json',
+                              'Authorization': `Bearer ${token}`
+                            },
+                            body: JSON.stringify({
+                              clientIds: selectedClientsForMessage,
+                              context: emailContext || undefined
+                            })
+                          });
+                          
+                          const result = await response.json();
+                          if (response.ok && result.success) {
+                            setMessageData({ 
+                              subject: result.subject || messageData.subject, 
+                              body: result.body || '' 
+                            });
+                            toast.success('ARIA crafted your email with subject and signature!');
+                          } else {
+                            toast.error(result.message || 'Could not craft email');
+                          }
+                        } catch (error) {
+                          console.error('Craft email error:', error);
+                          toast.error('Failed to craft email');
+                        } finally {
+                          setIsCraftingEmail(false);
+                        }
+                      }}
+                      disabled={isCraftingEmail || selectedClientsForMessage.length === 0}
+                      className="flex items-center gap-2 px-4 py-2 text-sm bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 disabled:opacity-50 text-white rounded-lg transition-all whitespace-nowrap"
+                    >
+                      {isCraftingEmail ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          Crafting...
+                        </>
+                      ) : (
+                        <>
+                          <Zap className="w-4 h-4" />
+                          Craft Email
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">ARIA will use all client data, workboard info, and your profile to write a personalized email with subject and signature.</p>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
+                  Message
+                </label>
+                <textarea
+                  value={messageData.body}
+                  onChange={(e) => setMessageData({ ...messageData, body: e.target.value })}
+                  placeholder="Write your message..."
+                  rows={6}
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-white/10 flex justify-end gap-3">
+              <button
+                onClick={() => {
+                  setShowMessageModal(false);
+                  setSelectedClientsForMessage([]);
+                  setMessageData({ subject: '', body: '' });
+                  setEmailContext('');
+                }}
+                className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-lg transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  if (selectedClientsForMessage.length === 0) {
+                    toast.error('Please select at least one client');
+                    return;
+                  }
+                  if (!messageData.subject || !messageData.body) {
+                    toast.error('Please fill in subject and message');
+                    return;
+                  }
+                  
+                  setIsSendingMessage(true);
+                  try {
+                    const selectedEmails = clients?.filter((c: any) => selectedClientsForMessage.includes(c.id)).map((c: any) => c.email) || [];
+                    
+                    const response = await fetch('/api/crm/send-bulk-message', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                      },
+                      body: JSON.stringify({
+                        emails: selectedEmails,
+                        subject: messageData.subject,
+                        body: messageData.body
+                      })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (response.ok) {
+                      toast.success(`Message sent to ${result.sentCount} client(s)!`);
+                      setShowMessageModal(false);
+                      setSelectedClientsForMessage([]);
+                      setMessageData({ subject: '', body: '' });
+                      setEmailContext('');
+                    } else {
+                      toast.error(result.message || 'Failed to send messages');
+                    }
+                  } catch (error) {
+                    console.error('Send message error:', error);
+                    toast.error('Failed to send messages');
+                  } finally {
+                    setIsSendingMessage(false);
+                  }
+                }}
+                disabled={isSendingMessage || selectedClientsForMessage.length === 0}
+                className="px-6 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-purple-600/50 text-white rounded-lg transition-colors flex items-center gap-2"
+              >
+                {isSendingMessage ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Mail className="w-4 h-4" />
+                    Send Message
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      , document.body)}
+    </>
+  );
+};
+
+export default CRM;

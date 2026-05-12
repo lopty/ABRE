@@ -1,0 +1,382 @@
+import Imap from 'imap';
+import { simpleParser } from 'mailparser';
+import nodemailer from 'nodemailer';
+import { db } from './db';
+import { businessEmailConfigs, emailMessages, clients } from '@shared/schema';
+import { eq, and, desc, ilike } from 'drizzle-orm';
+
+interface EmailConfig {
+  id: string;
+  emailAddress: string;
+  displayName?: string;
+  imapHost: string;
+  imapPort: number;
+  imapSecure: boolean;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  username: string;
+  password: string;
+  organizationId: string;
+}
+
+interface SendEmailParams {
+  to: string;
+  subject: string;
+  text?: string;
+  html?: string;
+  replyTo?: string;
+  inReplyTo?: string;
+  references?: string;
+}
+
+export class BusinessEmailService {
+  private config: EmailConfig;
+
+  constructor(config: EmailConfig) {
+    this.config = config;
+  }
+
+  async testConnection(): Promise<{ imap: boolean; smtp: boolean; error?: string }> {
+    const result = { imap: false, smtp: false, error: undefined as string | undefined };
+
+    try {
+      await this.testImapConnection();
+      result.imap = true;
+    } catch (error: any) {
+      result.error = `IMAP: ${error.message}`;
+    }
+
+    try {
+      await this.testSmtpConnection();
+      result.smtp = true;
+    } catch (error: any) {
+      result.error = result.error ? `${result.error}, SMTP: ${error.message}` : `SMTP: ${error.message}`;
+    }
+
+    return result;
+  }
+
+  private testImapConnection(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const imap = new Imap({
+        user: this.config.username,
+        password: this.config.password,
+        host: this.config.imapHost,
+        port: this.config.imapPort,
+        tls: this.config.imapSecure,
+        tlsOptions: { rejectUnauthorized: true },
+        connTimeout: 10000,
+        authTimeout: 10000,
+      });
+
+      imap.once('ready', () => {
+        imap.end();
+        resolve();
+      });
+
+      imap.once('error', (err: Error) => {
+        reject(err);
+      });
+
+      imap.connect();
+    });
+  }
+
+  private testSmtpConnection(): Promise<void> {
+    return new Promise(async (resolve, reject) => {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: this.config.smtpHost,
+          port: this.config.smtpPort,
+          secure: this.config.smtpSecure,
+          auth: {
+            user: this.config.username,
+            pass: this.config.password,
+          },
+          connectionTimeout: 10000,
+        });
+
+        await transporter.verify();
+        resolve();
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  async sendEmail(params: SendEmailParams): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    try {
+      console.log(`[BusinessEmail] Sending email to ${params.to} via ${this.config.smtpHost}:${this.config.smtpPort}`);
+      
+      const transporter = nodemailer.createTransport({
+        host: this.config.smtpHost,
+        port: this.config.smtpPort,
+        secure: this.config.smtpSecure,
+        auth: {
+          user: this.config.username,
+          pass: this.config.password,
+        },
+      });
+
+      const mailOptions: any = {
+        from: this.config.displayName 
+          ? `"${this.config.displayName}" <${this.config.emailAddress}>`
+          : this.config.emailAddress,
+        to: params.to,
+        subject: params.subject,
+        text: params.text,
+        html: params.html,
+        replyTo: params.replyTo,
+      };
+
+      if (params.inReplyTo) {
+        mailOptions.inReplyTo = params.inReplyTo;
+        mailOptions.references = params.references || params.inReplyTo;
+      }
+
+      console.log(`[BusinessEmail] Mail options: from=${mailOptions.from}, subject=${params.subject}${params.inReplyTo ? ', threading to: ' + params.inReplyTo : ''}`);
+      const info = await transporter.sendMail(mailOptions);
+      console.log(`[BusinessEmail] Email sent successfully! MessageId: ${info.messageId}, Response: ${info.response}`);
+
+      await db.insert(emailMessages).values({
+        configId: this.config.id,
+        organizationId: this.config.organizationId,
+        messageId: info.messageId || `sent-${Date.now()}`,
+        inReplyTo: params.inReplyTo || undefined,
+        references: params.references || params.inReplyTo || undefined,
+        fromEmail: this.config.emailAddress,
+        fromName: this.config.displayName || undefined,
+        toEmail: params.to,
+        subject: params.subject || undefined,
+        bodyText: params.text || undefined,
+        bodyHtml: params.html || undefined,
+        sentAt: new Date(),
+        isRead: true,
+        isInbound: false,
+      });
+
+      return { success: true, messageId: info.messageId };
+    } catch (error: any) {
+      console.error('Failed to send email:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  async syncInbox(maxMessages: number = 50): Promise<{ synced: number; error?: string }> {
+    let totalSynced = 0;
+    const foldersToSync = ['INBOX', 'Spam', 'Junk', '[Gmail]/Spam', 'INBOX.Spam', 'INBOX.Junk'];
+
+    for (const folder of foldersToSync) {
+      try {
+        const result = await this.syncFolder(folder, maxMessages);
+        totalSynced += result.synced;
+      } catch (err: any) {
+        if (folder === 'INBOX') {
+          return { synced: 0, error: err.message };
+        }
+      }
+    }
+
+    return { synced: totalSynced };
+  }
+
+  private syncFolder(folderName: string, maxMessages: number): Promise<{ synced: number; error?: string }> {
+    return new Promise((resolve) => {
+      const imap = new Imap({
+        user: this.config.username,
+        password: this.config.password,
+        host: this.config.imapHost,
+        port: this.config.imapPort,
+        tls: this.config.imapSecure,
+        tlsOptions: { rejectUnauthorized: true },
+      });
+
+      let synced = 0;
+
+      imap.once('ready', () => {
+        imap.openBox(folderName, true, (err, box) => {
+          if (err) {
+            imap.end();
+            if (folderName !== 'INBOX') {
+              return resolve({ synced: 0 });
+            }
+            return resolve({ synced: 0, error: err.message });
+          }
+
+          const totalMessages = box.messages.total;
+          if (totalMessages === 0) {
+            imap.end();
+            return resolve({ synced: 0 });
+          }
+
+          const start = Math.max(1, totalMessages - maxMessages + 1);
+          const fetchRange = `${start}:${totalMessages}`;
+
+          const fetch = imap.seq.fetch(fetchRange, {
+            bodies: '',
+            struct: true,
+          });
+
+          const normalizedFolder = folderName.toLowerCase().includes('spam') || folderName.toLowerCase().includes('junk') ? 'SPAM' : 'INBOX';
+
+          fetch.on('message', (msg: any) => {
+            msg.on('body', (stream: any) => {
+              simpleParser(stream, async (parseErr, parsed) => {
+                if (parseErr) {
+                  console.error('Email parse error:', parseErr);
+                  return;
+                }
+
+                try {
+                  const messageId = parsed.messageId || `${Date.now()}-${Math.random()}`;
+                  
+                  const existing = await db.select()
+                    .from(emailMessages)
+                    .where(and(
+                      eq(emailMessages.configId, this.config.id),
+                      eq(emailMessages.messageId, messageId)
+                    ))
+                    .limit(1);
+
+                  if (existing.length === 0) {
+                    const fromEmail = parsed.from?.value?.[0]?.address || 'unknown';
+                    const fromName = parsed.from?.value?.[0]?.name || undefined;
+
+                    const linkedClient = await this.findClientByEmail(fromEmail);
+
+                    const parsedInReplyTo = parsed.inReplyTo ? (typeof parsed.inReplyTo === 'string' ? parsed.inReplyTo : (parsed.inReplyTo as any)?.text || String(parsed.inReplyTo)) : undefined;
+                    const parsedReferences = parsed.references ? (Array.isArray(parsed.references) ? parsed.references.join(' ') : String(parsed.references)) : undefined;
+
+                    await db.insert(emailMessages).values({
+                      configId: this.config.id,
+                      organizationId: this.config.organizationId,
+                      messageId,
+                      inReplyTo: parsedInReplyTo,
+                      references: parsedReferences,
+                      fromEmail,
+                      fromName,
+                      toEmail: this.config.emailAddress,
+                      subject: parsed.subject || undefined,
+                      bodyText: parsed.text || undefined,
+                      bodyHtml: parsed.html || undefined,
+                      sentAt: parsed.date || new Date(),
+                      isRead: false,
+                      isInbound: true,
+                      folder: normalizedFolder,
+                      linkedClientId: linkedClient?.id || undefined,
+                    });
+
+                    synced++;
+                  }
+                } catch (dbErr) {
+                  console.error('Failed to save email:', dbErr);
+                }
+              });
+            });
+          });
+
+          fetch.once('error', (fetchErr: Error) => {
+            console.error('Fetch error:', fetchErr);
+          });
+
+          fetch.once('end', () => {
+            imap.end();
+            setTimeout(() => resolve({ synced }), 1000);
+          });
+        });
+      });
+
+      imap.once('error', (err: Error) => {
+        if (folderName !== 'INBOX') {
+          resolve({ synced: 0 });
+        } else {
+          resolve({ synced: 0, error: err.message });
+        }
+      });
+
+      imap.connect();
+    });
+  }
+
+  private async findClientByEmail(email: string) {
+    const results = await db.select()
+      .from(clients)
+      .where(and(
+        eq(clients.organizationId, this.config.organizationId),
+        ilike(clients.email, email)
+      ))
+      .limit(1);
+
+    return results[0] || null;
+  }
+}
+
+export async function getBusinessEmailConfig(organizationId: string, userId?: string) {
+  // userId is now required for per-user email configs
+  if (!userId) {
+    console.warn('getBusinessEmailConfig called without userId - returning null for security');
+    return null;
+  }
+  
+  const configs = await db.select()
+    .from(businessEmailConfigs)
+    .where(and(
+      eq(businessEmailConfigs.organizationId, organizationId),
+      eq(businessEmailConfigs.userId, userId),
+      eq(businessEmailConfigs.isActive, true)
+    ))
+    .limit(1);
+  return configs[0] || null;
+}
+
+export async function createBusinessEmailService(organizationId: string, userId?: string): Promise<BusinessEmailService | null> {
+  const config = await getBusinessEmailConfig(organizationId, userId);
+  if (!config) return null;
+
+  return new BusinessEmailService({
+    id: config.id,
+    emailAddress: config.emailAddress,
+    displayName: config.displayName || undefined,
+    imapHost: config.imapHost,
+    imapPort: config.imapPort,
+    imapSecure: config.imapSecure,
+    smtpHost: config.smtpHost,
+    smtpPort: config.smtpPort,
+    smtpSecure: config.smtpSecure,
+    username: config.username,
+    password: config.password,
+    organizationId: config.organizationId,
+  });
+}
+
+// Create email service for a specific user
+export async function createUserBusinessEmailService(organizationId: string, userId: string): Promise<BusinessEmailService | null> {
+  return createBusinessEmailService(organizationId, userId);
+}
+
+export async function getEmailConversationHistory(organizationId: string, clientEmail: string, limit: number = 20) {
+  const messages = await db.select()
+    .from(emailMessages)
+    .where(and(
+      eq(emailMessages.organizationId, organizationId),
+      ilike(emailMessages.fromEmail, clientEmail)
+    ))
+    .orderBy(desc(emailMessages.sentAt))
+    .limit(limit);
+
+  const sentMessages = await db.select()
+    .from(emailMessages)
+    .where(and(
+      eq(emailMessages.organizationId, organizationId),
+      ilike(emailMessages.toEmail, clientEmail)
+    ))
+    .orderBy(desc(emailMessages.sentAt))
+    .limit(limit);
+
+  const allMessages = [...messages, ...sentMessages]
+    .sort((a, b) => new Date(b.sentAt || 0).getTime() - new Date(a.sentAt || 0).getTime())
+    .slice(0, limit);
+
+  return allMessages;
+}

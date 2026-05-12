@@ -1,0 +1,36 @@
+you know this ai is a virtual manager not only an ai assistant. so it underand everything going on within the company. it does not only assign task to who has less workload but actually to who can do. so it knows every employee by their bio, past works, and more. also workload.. so if manager say assign this task to someone, it should assign to the person who is likely by all odds a good fit.
+
+same for all these leads stuffs
+
+Actions
+
+so i have work to do before the end of tomorrow as dateline. i need to design a brochure for the acres by meraas
+Done! I created "Design a brochure for The Acres by Meraas" and assigned it to Test Admin. It's due 12/11/2025.
+reassign this task to someone else please
+Who would you like to reassign the task to? You can say "you pick" if you want me to choose someone.
+you pick
+I'm here to help! How can I assist you today?
+change the meeting i have with potato on friday to tomorrow thursaday same time
+I couldn't find that meeting. Here are your recent meetings:
+
+"Team Meeting" on 12/17/2025
+"Team Meeting" on 12/17/2025
+"Meeting with Potato" on 12/12/2025
+"Meeting with Potato" on 12/12/2025
+"Meeting with El-Roi to Discuss Real Estate" on 12/11/2025
+Please tell me which one you'd like to update.
+reassign festus giggs to somoene else
+Who would you like to reassign Festus Giggs to? You can say "you pick" if you want me to choose someone.
+anyone
+I couldn't find a lead matching "Festus Giggs". Could you be more specific?
+sorry festus biggs
+I encountered an issue while trying to help. Could you try rephrasing your request?
+reassign festus biggs to someone else. you pick
+I encountered an issue while trying to help. Could you try rephrasing your request?
+
+let's investigate some of these lapses.
+creating these things like leads, meeting, task, is not a problem. it does them. but to update them or reassign them or edit them is a problem
+
+with task. if i ask it to create to me it create it but it shows assignee unkonwn user on task page
+
+when i try to reassign it to someone else. it ask me to say you pick if i don't have a person in mind.. please i d

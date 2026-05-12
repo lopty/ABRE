@@ -1,0 +1,29 @@
+🔒 SUBSCRIPTION STATE WITH TRIAL SUPPORT: {plan: 'enterprise', effectivePlan: 'enterprise', hasTrialAccess: false, isTrialExpired: false, trialDaysRemaining: 0}
+SubscriptionContext.tsx:252 🎯 FEATURE ACCESS DEBUG: {plan: 'enterprise', isPro: true, hasProAccess: true, isSubscribed: true, analyticsAccess: true, …}
+SubscriptionContext.tsx:181 🔒 SUBSCRIPTION STATE WITH TRIAL SUPPORT: {plan: 'enterprise', effectivePlan: 'enterprise', hasTrialAccess: false, isTrialExpired: false, trialDaysRemaining: 0}
+SubscriptionContext.tsx:252 🎯 FEATURE ACCESS DEBUG: {plan: 'enterprise', isPro: true, hasProAccess: true, isSubscribed: true, analyticsAccess: true, …}
+useApi.ts:288 
+            
+            
+           POST https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/api/meetings/46d5f59c-5400-4f9e-94af-1be1ed335370/attendees/external 500 (Internal Server Error)
+apiCall @ useApi.ts:288
+handleCreateMeeting @ Calendar.tsx:167
+await in handleCreateMeeting
+callCallback2 @ chunk-RPCDYKBN.js?v=2a4aab2b:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=2a4aab2b:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=2a4aab2b:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=2a4aab2b:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=2a4aab2b:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=2a4aab2b:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=2a4aab2b:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=2a4aab2b:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=2a4aab2b:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=2a4aab2b:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=2a4aab2b:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=2a4aab2b:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=2a4aab2b:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=2a4aab2b:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=2a4aab2b:5449Understand this error
+useApi.ts:388 API Call Error: Error: Failed to add external attendee
+    at apiCall (useApi.ts:300:13)
+    at async handleCreateMeeting (Calendar.tsx:167:11)

@@ -1,0 +1,25 @@
+/* Clean Static Backgrounds - No Animations */
+
+/* All animated classes now use static backgrounds */
+.animated-bg-ocean-waves,
+.animated-bg-abstract-particles,
+.animated-bg-gradient-flow,
+.animated-bg-digital-rain,
+.animated-bg-cosmic-energy,
+.animated-bg-light-streams {
+  background: hsl(var(--background));
+  position: static;
+}
+
+/* Remove all pseudo-elements that create motion effects */
+.animated-bg-ocean-waves::before,
+.animated-bg-abstract-particles::before,
+.animated-bg-gradient-flow::before,
+.animated-bg-digital-rain::before,
+.animated-bg-cosmic-energy::before,
+.animated-bg-light-streams::before,
+.animated-bg-digital-rain::after,
+.animated-bg-cosmic-energy::after,
+.animated-bg-light-streams::after {
+  display: none;
+}

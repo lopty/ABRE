@@ -1,0 +1,70 @@
+{url: '/api/pulse-surveys', method: 'POST', headers: {…}, hasToken: true}
+ 
+            
+            
+           POST https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/api/pulse-surveys 500 (Internal Server Error)
+apiRequest @ src/lib/queryClient.ts:40
+mutationFn @ src/components/team-…PulseTracker.tsx:56
+fn @ @fs/home/runner/work….js?v=46c78b57:1189
+run @ @fs/home/runner/work…y.js?v=46c78b57:494
+start @ @fs/home/runner/work…y.js?v=46c78b57:536
+execute @ @fs/home/runner/work….js?v=46c78b57:1225
+await in execute
+mutate @ @fs/home/runner/work….js?v=46c78b57:2630
+(anonymous) @ @fs/home/runner/work….js?v=46c78b57:3295
+handleCreateSurvey @ src/components/team-…ulseTracker.tsx:147
+callCallback2 @ @fs/home/runner/work….js?v=46c78b57:3674
+invokeGuardedCallbackDev @ @fs/home/runner/work….js?v=46c78b57:3699
+invokeGuardedCallback @ @fs/home/runner/work….js?v=46c78b57:3733
+invokeGuardedCallbackAndCatchFirstError @ @fs/home/runner/work….js?v=46c78b57:3736
+executeDispatch @ @fs/home/runner/work….js?v=46c78b57:7014
+processDispatchQueueItemsInOrder @ @fs/home/runner/work….js?v=46c78b57:7034
+processDispatchQueue @ @fs/home/runner/work….js?v=46c78b57:7043
+dispatchEventsForPlugins @ @fs/home/runner/work….js?v=46c78b57:7051
+(anonymous) @ @fs/home/runner/work….js?v=46c78b57:7174
+batchedUpdates$1 @ @fs/home/runner/work…js?v=46c78b57:18913
+batchedUpdates @ @fs/home/runner/work….js?v=46c78b57:3579
+dispatchEventForPluginEventSystem @ @fs/home/runner/work….js?v=46c78b57:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ @fs/home/runner/work….js?v=46c78b57:5478
+dispatchEvent @ @fs/home/runner/work….js?v=46c78b57:5472
+dispatchDiscreteEvent @ @fs/home/runner/work….js?v=46c78b57:5449Understand this error
+ API response: {status: 500, statusText: 'Internal Server Error'}
+ API error: {status: 500, message: 'Failed to create pulse survey'}
+apiRequest @ src/lib/queryClient.ts:74
+await in apiRequest
+mutationFn @ src/components/team-…PulseTracker.tsx:56
+fn @ @fs/home/runner/work….js?v=46c78b57:1189
+run @ @fs/home/runner/work…y.js?v=46c78b57:494
+start @ @fs/home/runner/work…y.js?v=46c78b57:536
+execute @ @fs/home/runner/work….js?v=46c78b57:1225
+await in execute
+mutate @ @fs/home/runner/work….js?v=46c78b57:2630
+(anonymous) @ @fs/home/runner/work….js?v=46c78b57:3295
+handleCreateSurvey @ src/components/team-…ulseTracker.tsx:147
+callCallback2 @ @fs/home/runner/work….js?v=46c78b57:3674
+invokeGuardedCallbackDev @ @fs/home/runner/work….js?v=46c78b57:3699
+invokeGuardedCallback @ @fs/home/runner/work….js?v=46c78b57:3733
+invokeGuardedCallbackAndCatchFirstError @ @fs/home/runner/work….js?v=46c78b57:3736
+executeDispatch @ @fs/home/runner/work….js?v=46c78b57:7014
+processDispatchQueueItemsInOrder @ @fs/home/runner/work….js?v=46c78b57:7034
+processDispatchQueue @ @fs/home/runner/work….js?v=46c78b57:7043
+dispatchEventsForPlugins @ @fs/home/runner/work….js?v=46c78b57:7051
+(anonymous) @ @fs/home/runner/work….js?v=46c78b57:7174
+batchedUpdates$1 @ @fs/home/runner/work…js?v=46c78b57:18913
+batchedUpdates @ @fs/home/runner/work….js?v=46c78b57:3579
+dispatchEventForPluginEventSystem @ @fs/home/runner/work….js?v=46c78b57:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ @fs/home/runner/work….js?v=46c78b57:5478
+dispatchEvent @ @fs/home/runner/work….js?v=46c78b57:5472
+dispatchDiscreteEvent @ @fs/home/runner/work….js?v=46c78b57:5449Understand this error
+ EmailVerificationBanner - User: admin@testcompany.com Verified: true
+ EmailVerificationBanner - User: admin@testcompany.com Verified: true
+ EmailVerificationBanner - User: admin@testcompany.com Verified: true
+ EmailVerificationBanner - User: admin@testcompany.com Verified: true
+ EmailVerificationBanner - User: admin@testcompany.com Verified: true
+ EmailVerificationBanner - User: admin@testcompany.com Verified: true
+ EmailVerificationBanner - User: admin@testcompany.com Verified: true
+ EmailVerificationBanner - User: admin@testcompany.com Verified: true
+ 🔒 SUBSCRIPTION STATE WITH TRIAL SUPPORT: {plan: 'enterprise', effectivePlan: 'enterprise', hasTrialAccess: false, isTrialExpired: false, trialDaysRemaining: 0}
+ 🎯 FEATURE ACCESS DEBUG: {plan: 'enterprise', isPro: true, hasProAccess: true, isSubscribed: true, analyticsAccess: true, …}
+ 🔒 SUBSCRIPTION STATE WITH TRIAL SUPPORT: {plan: 'enterprise', effectivePlan: 'enterprise', hasTrialAccess: false, isTrialExpired: false, trialDaysRemaining: 0}
+ 🎯 FEATURE ACCESS DEBUG: {plan: 'enterprise', isPro: true, hasProAccess: true, isSubscribed: true, analyticsAccess: true, …}

@@ -1,0 +1,187 @@
+Who writes code, or does other technical work on your product? Was any of it done by a non-founder? Please explain.
+I am the technical founder of TeamITsuite and write all of the core code myself. This includes system architecture, backend services, AI workflows, integrations with external tools, and deployment. No core technical work has been done by non-founders.
+
+My co-founder, Neha, focuses on sales and product. She works closely with customers on onboarding, feedback, and product direction, ensuring that what we build directly reflects real execution problems teams face.
+Are you looking for a cofounder?
+Not at the moment. The founding team is complete for the current stage. We may add a cofounder in the future if there is a strong strategic fit, but our focus right now is on product development and early traction.
+Founder Video
+Company
+Company name
+TeamITSuite
+Describe what your company does in 50 characters or less.
+Prevents work from failing quietly
+Company URL, if any
+https://teamitsuite.com/
+Demo Video
+Please provide a link to the product, if any.
+https://www.app.teamitsuite.com/dashboard
+Admin/ manager: email: admin@testcompany.com password: password123 / team member: loptymobile@gmail.com password: 12345678
+What is your company going to make? Please describe your product and what it does or will do.
+We are building TeamITsuite, an active work execution system for remote and hybrid teams.
+
+Most existing tools like Asana or Jira are systems of record. They store tasks but rely on humans to research context, decide next steps, and chase delays. When teams are not physically together, this manual coordination breaks down and work stalls silently.
+
+TeamITsuite actively manages execution. It can be used as a standalone system or layered on top of existing tools such as task systems, email, and calendars to keep work moving.
+
+When a new lead or task enters the system, TeamITsuite does not just notify the user. It:
+
+• Researches context by combining internal history with relevant public information to fully understand the work or lead
+• Plans the work by breaking goals into concrete steps, sequencing them, and assigning ownership based on role and availability
+• Prepares execution by drafting emails, scheduling meetings, and updating records so work can move immediately
+• Intervenes on stalls by detecting missing input or delays and prompting specific fixes, always surfaced with full context for human approval
+
+Instead of asking users to manually think through work, TeamITsuite delivers a ready-to-approve execution path. This turns systems of record into systems of action, especially for service and sales teams where speed directly affects revenue.
+Where do you live now, and where would the company be based after YC?
+We currently live in Dubai, UAE. After YC, we plan to be based in San Francisco.
+Explain your decision regarding location.
+Most of our target customers are high-growth remote and hybrid teams that are based in or sell into the US market. Operating from a twelve-hour time difference slows sales conversations, onboarding, and real-time customer support.
+
+Being in San Francisco allows us to work in the same time zone as our customers, shorten feedback loops, and iterate faster on product and sales. It also places us close to a dense network of B2B customers, partners, and investors relevant to our market.
+
+While engineering will remain remote-first to access global talent, we believe being US-based is critical for customer development and early go-to-market execution.
+Progress
+How far along are you?
+We launched TeamITsuite three months ago and have a live product in active use. Today, 48 organizations use the platform with 317 registered users, of which about 280 are monthly active, representing an activity rate of roughly 88%.
+
+Usage is concentrated in service and sales teams running day-to-day execution workflows, rather than individual consumers experimenting with the product.
+
+Growth to date has been entirely founder-led and organic. Our current focus is improving team-level onboarding to drive seat expansion within existing organizations.
+How long have each of you been working on this? How much of that has been full-time? Please explain.
+We started building TeamITsuite in June 2025 and have both been working on it full time since then.
+
+Before starting the company, we worked together at the same organization where we experienced the problem firsthand. As a technical team lead, I saw how execution gaps and stalled coordination caused teams to underperform even when work was clearly defined. From the commercial side, Neha saw how those same internal delays translated directly into missed follow ups, lost deals, and revenue leakage.
+
+Based on this experience, we split responsibilities clearly. I handle all technical development and system architecture, including building and maintaining the core product. Neha leads sales and onboarding, working directly with customers to turn real execution problems into product requirements and go to market strategy.
+What tech stack are you using, or planning to use, to build this product? Include AI models and AI coding tools you use.
+The core infrastructure is built on Node.js and PostgreSQL.
+
+We use PostgreSQL not only for transactional data, but also for vector storage using pgvector. This allows the system to retain long term memory of company context, historical work, and prior interactions, which feeds into planning and execution decisions.
+
+For AI functionality, we use OpenAI models for reasoning and planning, with lighter models for tasks such as summarization and classification. I built a custom orchestration layer in Node.js to manage the multi step Research to Plan to Execute loops reliably and deterministically.
+
+I write all core code myself. I use AI coding tools such as ChatGPT to speed up tasks like frontend scaffolding and unit test generation, allowing me to focus on system design and the execution logic.
+Are people using your product?
+Yes
+How many active users or customers do you have? How many are paying? Who is paying you the most, and how much do they pay you?
+We have 48 organizations on the platform with 317 total registered users and approximately 280 monthly active users. Out of these, 11 organizations are currently paying on monthly subscription plans.
+
+Our three highest paying customers are:
+
+AlBasRealEstate with 21 seats paying $105 per month
+
+Deluxe Homes Dubai with 14 seats paying $70 per month
+
+UrbanEdge India with 9 seats paying $45 per month
+
+Revenue is currently lower than usage because many of our early teams were onboarded under extended free or discounted periods while we validated onboarding, execution workflows, and value delivery. The first 20 teams received two to three months of free usage, and some additional teams are currently on one month free trials.
+
+For early paid teams, we offered an early adopter price of $5 per user per month, compared to our intended standard price of $15 per user per month. This allowed us to prioritize learning speed and product validation over short term revenue.
+
+For example, a team with 20 seats at standard pricing would generate $300 per month, or $3,600 in annual recurring revenue. Under early adopter pricing, the same team pays $100 per month, or $1,200 annually. As a result, current revenue understates the value represented by active usage across teams.
+
+As free and discounted periods expire, we are converting active teams to paid plans and focusing on seat expansion within existing organizations.
+Do you have revenue?
+yes
+How much revenue do you have?
+Dec 2025
+$715
+Nov 2025
+$435
+Oct 2025
+$105
+Sep 2025
+$
+Where does your revenue come from? If your revenue comes from multiple sources (e.g., multiple products, multiple companies or a mix of consulting and this product), please break down how much is coming from each source.
+100% of our revenue comes from B2B SaaS subscriptions.
+
+We charge organizations a monthly recurring fee per active seat. We do not offer consulting, custom development, or one-off services. All revenue is high-margin software subscription revenue.
+Anything else you would like us to know regarding your revenue or growth rate?
+We intentionally prioritized speed of learning over short term revenue early on.
+
+We onboarded our initial cohorts at a discounted price of $5 per seat per month, compared to our intended standard price of $15 per seat per month. This reduced friction for early adoption and allowed us to collect fast, high quality feedback on onboarding, execution workflows, and day to day usage.
+
+In addition, the first 20 teams received two to three months of free usage as early validators, and some later teams are currently on one month free trials. Because of this combination of discounts and free periods, current revenue understates the level of active usage on the platform.
+
+At standard pricing, the current active user base would represent approximately three times the reported revenue. As these free and discounted periods expire, we are beginning to transition active teams to standard pricing and expand seat usage within existing organizations, without relying on new customer acquisition.
+If you are applying with the same idea as a previous batch, did anything change? If you applied with a different idea, why did you pivot and what did you learn from the last idea?
+We previously applied with a broader idea focused on HR and team visibility.
+
+Through building the product and working with early teams, we learned that visibility was not the core problem. Managers could already see when work was stalled, but visibility alone did not help them move it forward. In remote and hybrid teams, the real failure point was execution. When people are not in the same room, manual coordination breaks down, context is lost, and work often stops unless someone actively intervenes.
+
+Based on this insight, we rebuilt TeamITsuite from a passive tracking dashboard into an active execution system. Instead of only logging tasks and updates, the product now researches context, prepares next steps, follows up on delays, and intervenes when work stalls, with actions surfaced for human approval.
+
+The main lesson was that broad management tools are difficult to adopt because they solve a vague problem. Narrowing our focus to execution failures made the value immediately clear to customers. This shift directly led to faster adoption, with 48 organizations actively using the product and early subscription revenue within three months of launch.
+If you have already participated or committed to participate in an incubator, "accelerator" or "pre-accelerator" program, please tell us about it.
+We have not participated in, nor committed to participate in, any incubator, accelerator, or pre-accelerator program.
+Idea
+Why did you pick this idea to work on? Do you have domain expertise in this area? How do you know people need what you're making?
+We picked this idea because we experienced the problem firsthand.
+
+In an office environment, many execution problems are solved informally. You can walk over to someone, notice confusion, or clarify a blocker immediately. When teams moved to remote and hybrid work, that layer disappeared. Work often stalled not because people were unwilling, but because context and active supervision were missing at the moment they were needed.
+
+We have direct domain experience from both sides of the problem. As a technical lead, I saw tasks remain in progress for days because junior collegues were blocked and unsure how to ask for help or what the next step should be. From the sales side, Neha saw how internal delays and unclear handoffs led to missed follow-ups and lost revenue, even when demand was present.
+
+We know people need this because teams are already using and paying for the product in real workflows. We did not start by building a generic management tool. We built a system to fix execution failures we faced ourselves. Today, service and sales teams use TeamITsuite to plan work, coordinate follow ups, and keep execution moving. Approximately 88 percent of registered users remain active monthly, which reflects ongoing reliance rather than experimentation.
+As a technical founder working remotely, I saw this repeatedly from both sides. As an employee, it was hard to get quick clarification or direction. As someone coordinating work, it was hard to know what was actually blocked, what needed follow-up, or what required better planning. Existing tools helped record tasks and updates, but they did not help think through the work or intervene when execution started to drift.
+
+I built TeamITsuite to fill that gap. The system is designed to act more like a manager and assistant than a dashboard. It understands work context by observing how tasks, communication, and schedules interact, then researches and plans the work, assigns ownership, follows up during execution, and surfaces critical insights when something needs attention.
+
+I know people need this because teams are already using it in real workflows. Service and sales teams rely on it to plan work, reduce delays, and maintain momentum when managers and employees are not available to each other in real time. Their continued usage and willingness to pay confirm that this is a real and recurring problem, not a theoretical one.
+Who are your competitors? What do you understand about your business that they don't?
+The first category is work management tools such as Asana, Jira, and Monday. These products function primarily as systems of record. They are effective at storing tasks and updates, but they rely on humans to research context, update status, decide next steps, and follow up when work slows down.
+
+The second category is AI productivity tools such as Motion, ClickUp Brain, and Lindy. These tools focus on improving individual efficiency, for example by scheduling calendars or summarizing messages. They optimize how a single person works, but they do not manage execution across a team.
+
+What these tools generally assume is that visibility solves execution problems. The idea is that if managers can see a dashboard, they can intervene when work stalls. In practice, this breaks down in remote and hybrid teams. Managers are not continuously monitoring dashboards, and work does not fail because it is hidden. It fails because it requires frequent, low level coordination and follow up that does not happen when people are not physically together.
+
+Our insight is that execution requires active intervention, not just visibility. Instead of waiting for a manager to notice a delay after the fact, TeamITsuite monitors work as it unfolds, researches context, prepares next steps, and surfaces issues early with actions ready for approval. This shifts the burden from manual coordination to an execution system that keeps work moving.
+How do or will you make money? How much could you make?
+We operate on a B2B SaaS subscription model. Companies pay a monthly fee per active user.
+
+Our intended standard price is $15 per user per month. Some early teams are currently paying an average of approximately $5 per user per month under an early adopter program while we validated onboarding, execution workflows, and value delivery.
+
+We typically start with small pilot teams of five to ten users and expand within the organization as the product becomes embedded in daily execution workflows. Expansion happens organically as additional teams rely on the system to coordinate work and follow up on execution.
+
+TeamITsuite is used by remote and hybrid teams globally, with a primary focus on service and sales teams where execution speed directly impacts revenue and buying decisions are faster.
+
+At standard pricing, a team of 20 users generates $300 per month, or $3,600 in annual recurring revenue. Reaching 100,000 active users represents approximately $18 million in ARR, and one million active users represents approximately $180 million in ARR.
+
+Our current infrastructure and AI costs range from approximately $2 to $6 per active user per month, depending on usage intensity. At a $15 per user monthly price, this results in gross margins of roughly 60 to 87 percent today. We expect margins to improve further as we optimize model routing, cache common context, and reduce per-action costs.
+
+Even at our discounted early adopter pricing, we are contribution margin positive on each active user.
+Which category best applies to your company?
+B2B SaaS
+If you had any other ideas you considered applying with, please list them. One may be something we've been waiting for. Often when we fund people it's to do something they list here and not in the main application.
+One other idea I briefly explored was QuickSellr, a lightweight e-commerce product for solo sellers who want to sell a single product. The concept was to generate highly customized, single-product landing pages with integrated payments, without requiring a full Shopify setup.
+
+During early testing, each template generation relied on paid APIs, which made iterative development expensive. At that stage, I was still building and testing the product, not yet serving active users, so continued iteration would have meant sustained spend without validated demand. Without external funding, it was not an efficient use of resources to keep testing at that time.
+
+I decided to pause QuickSellr and focus fully on TeamITsuite because I already had two teams ready to use and pay for it. TeamITsuite was initially built to solve real execution and coordination problems those teams were facing, which gave me immediate demand, fast feedback, and a clear path to revenue. Given limited resources, it made sense to prioritize the product with active buyers and a recurring problem.
+Equity
+Have you formed ANY legal entity yet?
+no
+If you have not formed the company yet, describe the planned equity ownership breakdown among the founders, employees and any other proposed stockholders. If there are multiple founders, be sure to give the proposed equity ownership of each founder and founder title (e.g. CEO). (This question is as much for you as us.)
+Founder Equity Split:
+
+Lopty (CTO & Lead Developer): 60%
+
+Neha (Head of Product & Sales): 40%
+
+Employee Pool: We plan to authorize a 10% stock option pool for future employees upon incorporation, diluting the founders proportionally.
+
+Legal Structure & IP: We are currently incorporating TeamITsuite as a standard Delaware C-Corporation.
+
+During our early validation phase, we operated under the business license of NEXTSTAR solely to comply with local regulations. NEXTSTAR is an entity 100% owned by the founders, with no external investors or shareholders. As such, we will transfer all intellectual property, code, and customer contracts to the new Delaware C-Corp immediately upon formation, ensuring a completely clean cap table with no third-party encumbrances.
+Have you taken any investment yet?
+no
+Are you currently fundraising?
+no
+Curious
+What convinced you to apply to Y Combinator? Did someone encourage you to apply? Have you been to any YC events?
+We applied to Y Combinator because we want to accelerate our learning and execution at a critical early stage.
+
+We are building a product that sits deep in how teams work day to day, and we know that getting distribution, trust, and product focus right early matters more than anything else. YC has worked with many B2B SaaS companies at this exact stage, and we want direct feedback from partners who have seen similar companies scale.
+
+We are not applying for the brand. We want the pressure, feedback, and environment that forces us to make better decisions faster and turn our early traction into a much stronger company.
+How did you hear about Y Combinator?
+We first learned about Y Combinator through Paul Graham’s essays and Hacker News. We later used YC’s Startup School to help structure our early customer validation and product development process.

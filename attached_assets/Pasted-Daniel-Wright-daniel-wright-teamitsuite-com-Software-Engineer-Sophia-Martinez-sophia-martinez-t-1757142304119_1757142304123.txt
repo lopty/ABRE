@@ -1,0 +1,51 @@
+Daniel Wright, daniel.wright@teamitsuite.com , Software Engineer  Sophia Martinez, sophia.martinez@teamitsuite.com , Product Manager  Ethan Johnson, ethan.johnson@teamitsuite.com , Cloud Solutions Architect  Isabella Brown, isabella.brown@teamitsuite.com , Marketing Specialist  Michael Davis, michael.davis@teamitsuite.com , UX/UI Designer
+11:04:26 AM
+Aria
+🎯 Ready to Create 5 Users
+
+Department: Operations
+Branch: Dubai
+
+📋 User Previews:
+
+1. Daniel Wright
+• Email: daniel.wright@teamitsuite.com
+• Job Title: Software Engineer
+• Role: Employee (can be changed by admin)
+• Generated Password: !D@n13lWri#ht
+
+2. Sophia Martinez
+• Email: sophia.martinez@teamitsuite.com
+• Job Title: Product Manager
+• Role: Employee (can be changed by admin)
+• Generated Password: !S0phiaM@rtinez
+
+3. Ethan Johnson
+• Email: ethan.johnson@teamitsuite.com
+• Job Title: Cloud Solutions Architect
+• Role: Employee (can be changed by admin)
+• Generated Password: !Eth@nJ0hns0n
+
+4. Isabella Brown
+• Email: isabella.brown@teamitsuite.com
+• Job Title: Marketing Specialist
+• Role: Employee (can be changed by admin)
+• Generated Password: !I$abellaBr0wn
+
+5. Michael Davis
+• Email: michael.davis@teamitsuite.com
+• Job Title: UX/UI Designer
+• Role: Employee (can be changed by admin)
+• Generated Password: !Mich@elDav1s
+
+🚀 Ready to Execute: All user data has been validated and passwords generated.
+
+EXECUTE_ACTION_BUTTONS:
+- [{"name":"Daniel Wright","email":"daniel.wright@teamitsuite.com","jobTitle":"Software Engineer","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+- [{"name":"Sophia Martinez","email":"sophia.martinez@teamitsuite.com","jobTitle":"Product Manager","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+- [{"name":"Ethan Johnson","email":"ethan.johnson@teamitsuite.com","jobTitle":"Cloud Solutions Architect","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+- [{"name":"Isabella Brown","email":"isabella.brown@teamitsuite.com","jobTitle":"Marketing Specialist","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+- [{"name":"Michael Davis","email":"michael.davis@teamitsuite.com","jobTitle":"UX/UI Designer","role":"Employee","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8"}]
+
+Let me know when you're ready to execute this task or if there's anything else you'd like to adjust!
+11:04:33 AM

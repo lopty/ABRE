@@ -1,0 +1,36 @@
+API Error: SyntaxError: Unexpected token '<', "<!DOCTYPE "... is not valid JSON
+fetchData @ useApiOptimized.ts:110
+await in fetchData
+(anonymous) @ useApiOptimized.ts:119
+commitHookEffectListMount @ chunk-RPCDYKBN.js?v=5ff5764b:16915
+commitPassiveMountOnFiber @ chunk-RPCDYKBN.js?v=5ff5764b:18156
+commitPassiveMountEffects_complete @ chunk-RPCDYKBN.js?v=5ff5764b:18129
+commitPassiveMountEffects_begin @ chunk-RPCDYKBN.js?v=5ff5764b:18119
+commitPassiveMountEffects @ chunk-RPCDYKBN.js?v=5ff5764b:18109
+flushPassiveEffectsImpl @ chunk-RPCDYKBN.js?v=5ff5764b:19490
+flushPassiveEffects @ chunk-RPCDYKBN.js?v=5ff5764b:19447
+(anonymous) @ chunk-RPCDYKBN.js?v=5ff5764b:19328
+workLoop @ chunk-RPCDYKBN.js?v=5ff5764b:197
+flushWork @ chunk-RPCDYKBN.js?v=5ff5764b:176
+performWorkUntilDeadline @ chunk-RPCDYKBN.js?v=5ff5764b:384Understand this error
+Reports.tsx:179 Error generating performance PDF: TypeError: Cannot read properties of undefined (reading 'name')
+    at generatePerformanceReport (pdfGenerator.ts:206:54)
+    at exportUserPDF (Reports.tsx:174:25)
+exportUserPDF @ Reports.tsx:179
+await in exportUserPDF
+onClick @ Reports.tsx:601
+callCallback2 @ chunk-RPCDYKBN.js?v=5ff5764b:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=5ff5764b:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=5ff5764b:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=5ff5764b:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=5ff5764b:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=5ff5764b:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=5ff5764b:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=5ff5764b:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=5ff5764b:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=5ff5764b:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=5ff5764b:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=5ff5764b:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=5ff5764b:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=5ff5764b:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=5ff5764b:5449Understand this error

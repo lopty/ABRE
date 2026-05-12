@@ -1,0 +1,155 @@
+==> Downloading cache...
+==> Cloning from https://github.com/lopty/teamitsuite-final
+==> Checking out commit dec269f17a670f5cd7558ed2a2de5c31844f6e3c in branch main
+==> Downloaded 406MB in 3s. Extraction took 16s.
+==> Using Node.js version 22.16.0 (default)
+==> Docs on specifying a Node.js version: https://render.com/docs/node-version
+==> Running build command 'npm install --production=false && npm run build'...
+up to date, audited 837 packages in 2s
+109 packages are looking for funding
+  run `npm fund` for details
+5 vulnerabilities (4 moderate, 1 high)
+To address issues that do not require attention, run:
+  npm audit fix
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+Run `npm audit` for details.
+> rest-express@1.0.0 build
+> vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist
+vite v7.2.2 building client environment for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 13 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 5975 modules transformed.
+rendering chunks...
+[plugin vite:reporter] 
+(!) /opt/render/project/src/node_modules/jspdf/dist/jspdf.es.min.js is dynamically imported by /opt/render/project/src/client/src/pages/Performance.tsx but also statically imported by /opt/render/project/src/client/src/utils/pdfGenerator.ts, dynamic import will not move module into another chunk.
+computing gzip size...
+../dist/public/index.html                                                            5.55 kB │ gzip:   1.69 kB
+../dist/public/assets/pulse-min_1754477337141-BRFbMPgH.png                          10.90 kB
+../dist/public/assets/8020943-min_1755357621498-BsGaUliK.png                        11.05 kB
+../dist/public/assets/logo white1_1751728018428-BUBOH5xJ.png                        12.42 kB
+../dist/public/assets/no-results-DkKQF5o7.svg                                       12.58 kB │ gzip:   3.85 kB
+../dist/public/assets/sustomizer-min_1754477337141-BnaM0txo.png                     16.23 kB
+../dist/public/assets/shoutout-min_1754477337142-MD-NDK4x.png                       16.39 kB
+../dist/public/assets/journal-min_1754477337141-BtEKSaNI.png                        20.44 kB
+../dist/public/assets/logo color2_1751728018428-oNW_-fG4.png                        34.39 kB
+../dist/public/assets/daily inspiration-min copy-min_1755618696321-D322EGY0.png     44.65 kB
+../dist/public/assets/daily inspiration-min_1754477337140-QyLDr8HA.png              44.67 kB
+../dist/public/assets/disney-princess-dresses-Cjj8uIOi.jpg                         111.68 kB
+../dist/public/assets/bathroom-essentials-cvlkOIR7.jpg                             124.17 kB
+../dist/public/assets/apple-smartwatch-BudkkcRE.jpg                                488.57 kB
+../dist/public/assets/home-decor-range-CcM1ybHr.jpg                                915.33 kB
+../dist/public/assets/TrendingNow-Ct-UN5bq.css                                       7.17 kB │ gzip:   1.51 kB
+../dist/public/assets/index-DFsbwcuK.css                                           347.82 kB │ gzip:  45.26 kB
+../dist/public/assets/format-functions-CRMNNJyb.js                                   0.20 kB │ gzip:   0.17 kB
+../dist/public/assets/toPropertyKey-B5nMY6H_.js                                      0.36 kB │ gzip:   0.26 kB
+../dist/public/assets/string-avatar-CCH3pN40.js                                      0.47 kB │ gzip:   0.33 kB
+../dist/public/assets/core-B_hBP41F.js                                               1.43 kB │ gzip:   0.79 kB
+../dist/public/assets/Earnings-TewmgSHc.js                                           1.81 kB │ gzip:   0.95 kB
+../dist/public/assets/Level-D9dincuq.js                                              2.41 kB │ gzip:   1.08 kB
+../dist/public/assets/VisitorInsights-DWrlZYnV.js                                    2.51 kB │ gzip:   1.22 kB
+../dist/public/assets/TodaysSales-GVHtcc25.js                                        3.64 kB │ gzip:   2.30 kB
+../dist/public/assets/Divider-C3p8aIjJ.js                                            3.65 kB │ gzip:   1.26 kB
+../dist/public/assets/TopProducts-D017Mo75.js                                        5.13 kB │ gzip:   1.80 kB
+../dist/public/assets/LinearProgress-BOpK_X-G.js                                     6.36 kB │ gzip:   1.87 kB
+../dist/public/assets/TableCell-Dls8Kay7.js                                         11.82 kB │ gzip:   3.65 kB
+../dist/public/assets/purify.es-SQuBl5wZ.js                                         21.63 kB │ gzip:   8.46 kB
+../dist/public/assets/TrendingNow-DOpdr68G.js                                      112.39 kB │ gzip:  34.44 kB
+../dist/public/assets/index.es-DjKvMHyq.js                                         158.25 kB │ gzip:  52.76 kB
+../dist/public/assets/html2canvas.esm-Ge7aVWlp.js                                  201.40 kB │ gzip:  47.48 kB
+../dist/public/assets/ReactEChart-lCC5G0Xd.js                                      391.26 kB │ gzip: 132.78 kB
+../dist/public/assets/Customers-DaeyB2ah.js                                        452.43 kB │ gzip: 136.51 kB
+../dist/public/assets/CustomerFulfillment-CDa3P73Q.js                              669.72 kB │ gzip: 220.72 kB
+../dist/public/assets/index-rQ2uM4vO.js                                          3,465.07 kB │ gzip: 896.25 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 24.30s
+▲ [WARNING] Duplicate member "sendDailyEmails" in class body [duplicate-class-member]
+    server/dailyEmailService.ts:741:8:
+      741 │   async sendDailyEmails() {
+          ╵         ~~~~~~~~~~~~~~~
+  The original member "sendDailyEmails" is here:
+    server/dailyEmailService.ts:362:8:
+      362 │   async sendDailyEmails() {
+          ╵         ~~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getUsersByRole" in class body [duplicate-class-member]
+    server/storage.ts:619:8:
+      619 │   async getUsersByRole(organizationId: string, userRole: string, ...
+          ╵         ~~~~~~~~~~~~~~
+  The original member "getUsersByRole" is here:
+    server/storage.ts:614:8:
+      614 │   async getUsersByRole(role: string): Promise<User[]> {
+          ╵         ~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getActivePlatformSurveys" in class body [duplicate-class-member]
+    server/storage.ts:2423:8:
+      2423 │   async getActivePlatformSurveys(): Promise<PlatformSurvey[]> {
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~
+  The original member "getActivePlatformSurveys" is here:
+    server/storage.ts:2314:8:
+      2314 │   async getActivePlatformSurveys(): Promise<PlatformSurvey[]> {
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getPlatformSurvey" in class body [duplicate-class-member]
+    server/storage.ts:2431:8:
+      2431 │   async getPlatformSurvey(id: string): Promise<PlatformSurvey | ...
+           ╵         ~~~~~~~~~~~~~~~~~
+  The original member "getPlatformSurvey" is here:
+    server/storage.ts:2291:8:
+      2291 │   async getPlatformSurvey(id: string): Promise<PlatformSurvey | ...
+           ╵         ~~~~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getPlatformSurveyResponses" in class body [duplicate-class-member]
+    server/storage.ts:2457:8:
+      2457 │   async getPlatformSurveyResponses(surveyId: string): Promise<Pl...
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~~~
+  The original member "getPlatformSurveyResponses" is here:
+    server/storage.ts:2449:8:
+      2449 │   async getPlatformSurveyResponses(surveyId: string): Promise<Pl...
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~~~
+▲ [WARNING] Duplicate member "getUserPlatformSurveyResponse" in class body [duplicate-class-member]
+    server/storage.ts:2465:8:
+      2465 │   async getUserPlatformSurveyResponse(surveyId: string, userId: ...
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  The original member "getUserPlatformSurveyResponse" is here:
+    server/storage.ts:2440:8:
+      2440 │   async getUserPlatformSurveyResponse(surveyId: string, userId: ...
+           ╵         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+6 of 20 warnings shown (disable the message limit with --log-limit=0)
+  dist/index.js  968.3kb
+⚡ Done in 50ms
+==> Uploading build...
+==> Deploying...
+==> Uploaded in 34.7s. Compression took 20.3s
+==> Build successful 🎉
+==> No open ports detected, continuing to scan...
+==> Running 'npm run start'
+> rest-express@1.0.0 start
+> NODE_ENV=production node dist/index.js
+==> Docs on specifying a port: https://render.com/docs/web-services#port-binding
+🔗 Real-time subscription sync WebSocket server started
+🚀 Starting email automation scheduler...
+✅ Email automation scheduler started successfully
+10:45:09 AM [express] serving on port 5000
+==> Your service is live 🎉
+==> 
+==> ///////////////////////////////////////////////////////////
+==> 
+==> Available at your primary URL https://www.teamitsuite.com + 2 more domains
+==> 
+==> ///////////////////////////////////////////////////////////
+10:46:18 AM [express] GET /api/subscriptions/status/2479e3c9-7159-436f-97d6-9808a5a1c5c8 401 in 473ms…
+Failed to fetch user 411040e7-49cb-4a82-9ed2-c33c4d2a9156 after 3 attempts
+Failed to fetch user 411040e7-49cb-4a82-9ed2-c33c4d2a9156 after 3 attempts
+10:46:18 AM [express] GET /api/subscriptions/status/2479e3c9-7159-436f-97d6-9808a5a1c5c8 401 in 72ms …
+📱 New WebSocket connection established
+📋 Client subscribed to organization 2479e3c9-7159-436f-97d6-9808a5a1c5c8
+Failed to fetch user 411040e7-49cb-4a82-9ed2-c33c4d2a9156 after 3 attempts
+10:47:17 AM [express] GET /api/subscriptions/status/2479e3c9-7159-436f-97d6-9808a5a1c5c8 401 in 388ms…
+Failed to fetch user 411040e7-49cb-4a82-9ed2-c33c4d2a9156 after 3 attempts
+10:47:18 AM [express] GET /api/subscriptions/status/2479e3c9-7159-436f-97d6-9808a5a1c5c8 401 in 67ms …
+Failed to fetch user 411040e7-49cb-4a82-9ed2-c33c4d2a9156 after 3 attempts
+10:48:17 AM [express] GET /api/subscriptions/status/2479e3c9-7159-436f-97d6-9808a5a1c5c8 401 in 409ms…
+Failed to fetch user 411040e7-49cb-4a82-9ed2-c33c4d2a9156 after 3 attempts
+10:48:18 AM [express] GET /api/subscriptions/status/2479e3c9-7159-436f-97d6-9808a5a1c5c8 401 in 70ms …

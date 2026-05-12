@@ -1,0 +1,54 @@
+This plan is on the right track. Proceed, but adjust these points so we keep the existing CRM stable and the data model clean.
+
+Scope reminder: CRM DATA ONLY (schema + backend validation). No UI, no automations, no reports.
+
+Changes to your tasks:
+
+1) T001 (Leads): DO NOT “replace” existing columns in code paths yet.
+- Add new columns: budgetMin, budgetMax, bedsMin, bedsMax, areaPreferenceIds (text[]), lostNotes.
+- Keep existing columns: budget, bedsRequired, areaPreference for backward compatibility.
+- IMPORTANT: In validation + APIs, support BOTH old + new fields:
+  - If budgetMin/budgetMax are null but budget is present, treat budget as budgetMin=budgetMax=budget for validation checks.
+  - If bedsMin/bedsMax are null but bedsRequired present, treat bedsMin=bedsMax=bedsRequired.
+  - If areaPreferenceIds empty but areaPreference has text, treat it as [areaPreference] for validation checks.
+
+2) LostReason enum:
+- Good. Enforce LOST_REASON_ENUM for:
+  - leads when stage = not_interested
+  - deals when stage = closed_lost
+- Keep lostReason column as text, but validate value ∈ enum. (Do not change DB type to enum unless we’re sure migrations won’t break existing data.)
+
+3) Deals schema:
+- Add stageUpdatedByUserId + lostNotes as you said.
+- Also add stageUpdatedAt (if we don’t already have it). You mention stageChangedAt exists; confirm which one is the “latest stage timestamp” and standardize naming:
+  - Either keep stageChangedAt as the “stage_updated_at” equivalent OR add stageUpdatedAt and migrate usage. Pick one and be consistent.
+
+4) Stage transitions:
+- Yes to DEAL_STAGE_TRANSITIONS (sequential only).
+- Add one safe exception: allow changing TO the first stage of that dealType if stage is null/empty (legacy records).
+- For Admin override: only allow if we already have roles in auth. If roles are not reliable yet, add a feature flag env var like ALLOW_STAGE_OVERRIDE=false.
+
+5) Indexes:
+- Your index list references leads.dealType, leads.assignedUserId — confirm those column names exist.
+- Index on leads.leadStage (not “stage” if the column is named leadStage).
+- Index on deals.dealType, deals.stage, deals.assignedToUserId.
+- If multi-tenant exists, use composite indexes with tenant_id first.
+
+6) Lead PATCH:
+- Yes, accept all new qualification fields in PATCH.
+- Validation must consider existing record values + patch payload (don’t force users to resend all fields).
+- Qualified rule: require at minimum (budget range or budget) + at least 1 area preference + propertyType + beds + financeType + timeline + purpose.
+
+7) Commission validation:
+- Confirm if shares are percent fields. If yes:
+  - companyShare + agentShare + referralShare ≤ 100
+  - if status=paid then paymentDate required
+- Also validate paymentDate must be null unless status=paid.
+
+Deliverables I need after each step (no “done” without proof):
+- After T001/T002: show updated table schemas (columns) for leads and deals.
+- After T003: show indexes created (DB evidence).
+- After T004/T005/T006: show example API calls that fail correctly with 400 and the error message.
+- After T007: summarize backward compatibility behavior (how legacy budget/beds/area fields are interpreted).
+
+Proceed with T001 now.

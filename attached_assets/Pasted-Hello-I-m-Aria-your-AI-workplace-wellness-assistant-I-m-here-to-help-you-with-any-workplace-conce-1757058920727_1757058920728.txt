@@ -1,0 +1,80 @@
+Hello! I'm Aria, your AI workplace wellness assistant. I'm here to help you with any workplace concerns, problems, or suggestions you'd like to discuss. This is a confidential space where you can share what's on your mind.
+
+💡 Quick tip: After we chat, you can easily submit a formal report using the '📋 Report a Problem' button that appears below. What would you like to talk about today?
+11:53:57 AM
+hi
+11:54:10 AM
+Aria
+Hello! How can I assist you today? If you have any questions or need support, feel free to let me know.
+11:54:11 AM
+I want to add a new user to our team. Please help me add them with the proper details and generate their credentials.
+11:54:16 AM
+Aria
+Great! I'd be happy to guide you through the process of adding a new user to your team in the Operations department. Let's get started:
+
+Step 1: Collect Required Information
+
+Could you please provide the following details for the new user?
+- Full Name:
+- Email Address:
+- Role: (e.g., Analyst, Manager, etc.)
+- Department/Branch: Since you're an admin for the Operations department in the Dubai branch, we'll add them there unless specified otherwise.
+
+Step 2: Validate Subscription Limits and Role Permissions
+
+- Subscription: You're currently using 7 out of 50 slots, so there's plenty of room to add more users.
+- Role Permissions: You can add users and assign tasks within your department.
+
+Step 3: Generate Secure Credentials
+
+Once we have the user's details, I'll generate a secure password for them.
+
+Step 4: User Onboarding
+
+After creating the user, you can share their credentials with them securely and guide them through any onboarding processes specific to your department.
+
+Next Steps
+
+Please provide the user's details, and I'll assist you with the rest. Once done, I'll ask if you want me to create the user in the system.
+11:54:20 AM
+Mbah Evelyn, mbahevelyne@gmail.com, marketing manager         Nfombah Evitus, evitus@gmail.com, sales rep
+11:54:39 AM
+Aria
+Thank you for providing the details. Let's proceed with adding both users:
+
+1. Mbah Evelyn
+- Email: mbahevelyne@gmail.com
+- Role: Marketing Manager
+
+2. Nfombah Evitus
+- Email: evitus@gmail.com
+- Role: Sales Representative
+
+Next Steps:
+
+1. Create User Accounts: I will now prepare to create these user accounts within the system.
+2. Generate Credentials: Secure passwords will be generated for each user.
+3. Assign Roles: Ensure their roles are correctly assigned to facilitate their work.
+
+Confirmation:
+
+Before proceeding, please confirm that the details are accurate and if you want to add both users to the Operations department in the Dubai branch. If there are any changes or additional instructions, let me know!
+11:54:43 AM
+yes
+11:54:56 AM
+Aria
+🎯 Ready to Create 1 User
+
+Department: Operations
+Branch: No Branch
+
+📋 User Preview:
+
+1. Mbah Evelyn
+• Email: mbahevelyne@gmail.com
+• Job Title: marketing manager Nfombah Evitus
+• Generated Password: evAPgXw4@Ozv
+
+🚀 Ready to Execute: All user data has been validated and passwords generated. Use the action button below to create all users at once.
+
+ACTION_BUTTON:CREATE_USERS:[{"name":"Mbah Evelyn","email":"mbahevelyne@gmail.com","jobTitle":"marketing manager Nfombah Evitus","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8","branchId":null}

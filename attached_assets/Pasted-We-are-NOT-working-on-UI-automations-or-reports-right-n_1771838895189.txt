@@ -1,0 +1,148 @@
+We are NOT working on UI, automations, or reports right now.
+
+Focus ONLY on CRM data changes (database schema + models + validation). This is an EXISTING CRM, so keep backward compatibility and avoid breaking existing records.
+
+Goal: Adjust current data model to match the target real estate CRM workflow.
+
+---------------------------------------
+A) LEADS: DATA + STAGES (existing table update)
+---------------------------------------
+1) Add/standardize leadStage values for new records:
+- New
+- Contacted
+- No Answer
+- Follow-Up
+- Qualified
+- Not Interested
+
+2) Keep legacy lead stage values readable for existing data, but:
+- Mark legacy stages as deprecated
+- Do NOT show legacy stages in creation/defaults
+- Allow editing legacy leads into the new stages
+
+3) Add qualification fields to leads (nullable, no breaking changes):
+- budgetMin (number)
+- budgetMax (number)
+- areaPreferenceIds (array/string[] or normalized join table)
+- propertyType (select)
+- bedsMin (int)
+- bedsMax (int)
+- purpose (Investment/End Use/Flip)
+- timeline (0-3m/3-6m/6m+)
+- financeType (Cash/Mortgage)
+- lostReason (nullable, only used when Not Interested)
+- lostNotes (nullable)
+
+Validation rules (server-side):
+- If leadStage = Qualified → require budgetMin OR budgetMax, at least 1 area preference, propertyType, bedsMin (or beds), financeType, timeline, purpose.
+- If leadStage = Not Interested → require lostReason (enum) (lostNotes optional).
+
+LostReason enum:
+- Price Too High
+- Financing Failed
+- Client Not Responsive
+- Not Interested
+- Other
+
+---------------------------------------
+B) DEALS: NEW TABLE + DEAL TYPES + STAGES
+---------------------------------------
+Create deals table linked to existing leads/contacts (nullable foreign keys if needed):
+- id
+- leadId (nullable)
+- contactId (nullable)
+- assignedToUserId
+- dealType: Secondary / Off-Plan / Rental
+- stage (string enum per dealType)
+- price (number nullable)
+- createdAt/updatedAt
+
+Stage sets:
+
+Secondary:
+- Offer Made
+- Negotiation
+- Offer Accepted
+- Contract A Signed
+- MOU Signed
+- Deposit Collected
+- DLD Transfer
+- Commission Received
+- Closed Won
+- Closed Lost
+
+Off-Plan:
+- Unit Reserved
+- Booking Form Signed
+- Oqood Issued
+- SPA Signed
+- Installment Tracking
+- Handover
+- Commission Paid
+- Closed Won
+
+Rental:
+- Viewing Scheduled
+- Offer Submitted
+- Offer Accepted
+- Tenancy Contract Signed
+- Commission Received
+- Closed
+
+Validation rules (server-side):
+- stage must belong to dealType
+- If stage = Closed Lost → lostReason required (same enum as above) and lostNotes optional
+- Add strict allowed transitions (next stage only), but keep an ADMIN override option if roles exist. If roles don’t exist yet, implement transition validation but allow a config flag to disable during migration.
+
+---------------------------------------
+C) STAGE HISTORY (AUDIT)
+---------------------------------------
+Create deal_stage_history table:
+- id
+- dealId
+- fromStage
+- toStage
+- changedByUserId
+- changedAt
+- note (nullable)
+
+Write logic:
+- every stage change must insert a history row
+- also store latest metadata on deals:
+  - stageUpdatedAt
+  - stageUpdatedByUserId
+
+---------------------------------------
+D) COMMISSIONS (DATA ONLY)
+---------------------------------------
+Create commissions table linked to deals:
+- id
+- dealId
+- totalCommission
+- companyShare
+- agentShare
+- referralShare
+- vatApplicable (bool)
+- expectedDate (date nullable)
+- status: Expected / Invoiced / Paid
+- paymentDate (date nullable)
+- createdAt/updatedAt
+
+Validation:
+- If status=Paid → paymentDate required
+- Shares should not exceed totalCommission (or add warning if your model is percent-based; pick one model and enforce consistently)
+
+---------------------------------------
+E) MIGRATION / BACKWARD COMPATIBILITY REQUIREMENTS
+---------------------------------------
+- Do NOT delete or rename existing columns without a safe migration
+- Add new columns as nullable with defaults where safe
+- Provide a mapping list from any legacy lead stages to the new leadStage values (only when we explicitly migrate; do not auto-change historical data silently)
+- Add indexes on leadStage, dealType, stage, assignedToUserId for performance
+
+Deliverables from you (before touching UI):
+1) Updated schema/migrations
+2) Updated model/type definitions
+3) Updated server-side validation for leadStage and deal stage transitions
+4) A short note listing: what changed, what stayed backward compatible, and how legacy stages are handled
+Start by scanning the existing schema/models and tell me exactly what tables/fields already exist so you can implement with minimal disruption.

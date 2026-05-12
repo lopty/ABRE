@@ -1,0 +1,40 @@
+==> Downloading cache...
+==> Cloning from https://github.com/lopty/teamitsuite-final
+==> Checking out commit d3ae8c1687f1a0365f3274134f38addb67718a69 in branch main
+==> Transferred 274MB in 8s. Extraction took 7s.
+==> Using Node.js version 22.16.0 (default)
+==> Docs on specifying a Node.js version: https://render.com/docs/node-version
+==> Running build command 'npm install --production=false && npm run build'...
+up to date, audited 773 packages in 2s
+91 packages are looking for funding
+  run `npm fund` for details
+12 vulnerabilities (3 low, 7 moderate, 2 high)
+To address issues that do not require attention, run:
+  npm audit fix
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+Run `npm audit` for details.
+> rest-express@1.0.0 build
+> vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist
+vite v5.4.14 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 1672 modules transformed.
+x Build failed in 4.97s
+error during build:
+[vite]: Rollup failed to resolve import "@iconify/react" from "/opt/render/project/src/client/src/components/Layout/NickelfoxTopbar.tsx".
+This is most likely unintended because it can break your application at runtime.
+If you do want to externalize this module explicitly add it to
+`build.rollupOptions.external`
+    at viteWarn (file:///opt/render/project/src/node_modules/vite/dist/node/chunks/dep-CHZK6zbr.js:65747:17)
+    at onwarn (file:///opt/render/project/src/node_modules/@vitejs/plugin-react/dist/index.mjs:280:9)
+    at onRollupWarning (file:///opt/render/project/src/node_modules/vite/dist/node/chunks/dep-CHZK6zbr.js:65777:5)
+    at onwarn (file:///opt/render/project/src/node_modules/vite/dist/node/chunks/dep-CHZK6zbr.js:65442:7)
+    at file:///opt/render/project/src/node_modules/rollup/dist/es/shared/node-entry.js:19452:13
+    at Object.logger [as onLog] (file:///opt/render/project/src/node_modules/rollup/dist/es/shared/node-entry.js:21178:9)
+    at ModuleLoader.handleInvalidResolvedId (file:///opt/render/project/src/node_modules/rollup/dist/es/shared/node-entry.js:20067:26)
+    at file:///opt/render/project/src/node_modules/rollup/dist/es/shared/node-entry.js:20025:26
+==> Build failed 😞
+==> Common ways to troubleshoot your deploy: https://render.com/docs/troubleshooting-deploys

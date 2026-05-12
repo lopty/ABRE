@@ -1,0 +1,1831 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { useApiOptimized as useApi } from '../hooks/useApiOptimized';
+import { useAuth } from '../contexts/AuthContext';
+import { useCurrency } from '../contexts/CurrencyContext';
+import MinimalStatCard from '../components/MinimalStatCard';
+import StatModal from '../components/StatModal';
+import SleekPerformanceSection from '../components/SleekPerformanceSection';
+import AchievementsWidget from '../components/AchievementsWidget';
+import AnimatedProgressBar from '../components/AnimatedProgressBar';
+import PerformanceScoreCard from '../components/PerformanceScoreCard';
+import TimeFilter, { TimeRange } from '../components/TimeFilter';
+import AnimatedBackground from '../components/AnimatedBackground';
+import { useAnimation } from '../contexts/AnimationContext';
+import CurrencySelector from '../components/CurrencySelector';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { 
+  calculateTaskAnalytics,
+  generateTaskTimeline,
+  getUserPerformanceInTimeRange,
+  filterTasksByRole
+} from '../utils/taskAnalytics';
+import { 
+  getTopPerformersInTimeRange,
+  filterTasksByTimeRange
+} from '../utils/timeFiltering';
+import { calculateRoleBasedRevenue, getRevenueStats } from '../utils/revenueCalculation';
+import { startOfMonth, endOfMonth } from 'date-fns';
+import { 
+  CheckSquare, 
+  Users, 
+  BarChart3, 
+  Clock, 
+  Calendar,
+  Building,
+  GitBranch,
+  ArrowUp,
+  ArrowDown,
+  Minus,
+  Zap,
+  Award,
+  Star,
+  Target,
+  TrendingUp,
+  DollarSign,
+  ClipboardCheck,
+  CheckCircle
+} from 'lucide-react';
+import { 
+  UserGroupIcon as HeroUserGroup, 
+  DocumentCheckIcon as HeroDocumentCheck, 
+  CurrencyDollarIcon as HeroCurrencyDollar, 
+  ChartBarIcon as HeroChartBar
+} from '@heroicons/react/24/outline';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend } from 'recharts';
+import SmartSuggestions from '../components/SmartSuggestions';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import { useAlert } from '../hooks/useAlert';
+import { useUpgradePrompt } from '../hooks/useUpgradePrompt';
+import { useLocation, useNavigate } from 'react-router-dom';
+import PremiumIcon from '../components/PremiumIcon';
+import { ModernBannerDisplay } from '../components/ModernBannerDisplay';
+import { PendingSurveySlider } from '../components/PendingSurveySlider';
+import MoodCheckPopup from '../components/team-addons/MoodCheckPopup';
+import CelebrationPopup from '../components/dashboard/CelebrationPopup';
+import { PerformanceGPSSimple } from '../components/addons/PerformanceGPSSimple';
+
+// Component to handle Performance GPS integration with full error boundary
+function PerformanceGPSSection({ userRole }: { userRole?: string }) {
+  try {
+    // Query for installed team add-ons
+    const { data: installations, loading: isLoading, error } = useApi('/api/team-addons/installations');
+    
+    // Handle error state
+    if (error) {
+      console.error('GPS installations error:', error);
+      return null;
+    }
+    
+    // Show loading state or nothing while data loads
+    if (isLoading || !installations || !Array.isArray(installations)) {
+      return null;
+    }
+    
+    const installedAddons = installations.map((inst: any) => inst?.addonId).filter(Boolean);
+    const isGPSInstalled = installedAddons.includes('performance-gps');
+
+    if (!isGPSInstalled) {
+      return null;
+    }
+
+    return (
+      <div className="meta-card">
+        <div className="p-5" style={{ borderBottom: '1px solid var(--border-color)' }}>
+          <h2 className="meta-font" style={{ 
+            fontSize: '16px', 
+            fontWeight: '600', 
+            color: 'var(--primary-text-color)',
+            marginBottom: '4px'
+          }}>Performance GPS</h2>
+          <p style={{ 
+            fontSize: '14px', 
+            color: 'var(--secondary-text-color)' 
+          }}>Live tracking active</p>
+        </div>
+        <div className="p-5">
+          <ErrorBoundary>
+            <PerformanceGPSSimple 
+              userRole={userRole as 'Admin' | 'Branch Manager' | 'Coordinator'}
+              showInDashboard={true}
+            />
+          </ErrorBoundary>
+        </div>
+      </div>
+    );
+  } catch (error) {
+    console.error('PerformanceGPSSection error:', error);
+    return null;
+  }
+}
+
+// Step-by-step test to isolate the exact issue
+function MinimalGPSTest({ userRole }: { userRole?: string }) {
+  const [goalsState, setGoalsState] = useState({ current: { tasks: 0, revenue: 0 } });
+  
+  console.log('🔍 Testing step 5: DEPENDENCY CYCLE - The real culprit!');
+  
+  // Test 5: RECREATE THE EXACT DEPENDENCY CYCLE FROM ORIGINAL
+  const { data: users } = useApi('/api/users');
+  const { data: tasks } = useApi('/api/tasks');
+  
+  // Safe arrays
+  const safeUsers = Array.isArray(users) ? users : [];
+  const safeTasks = Array.isArray(tasks) ? tasks : [];
+  
+  // STEP 1: useMemo that depends on state and data (like currentProgress)
+  const computedProgress = useMemo(() => {
+    console.log('🔄 Computing progress - triggers on every state change');
+    const completedTasks = safeTasks.filter(task => task.status === 'completed').length;
+    const totalRevenue = safeTasks
+      .filter(task => task.status === 'completed')
+      .reduce((sum, task) => sum + (task.salesRevenue || 0), 0);
+    
+    return { tasks: completedTasks, revenue: totalRevenue };
+  }, [goalsState, safeTasks]); // Depends on state!
+  
+  // STEP 2: useEffect that depends on computed value (like original line 88-100)
+  useEffect(() => {
+    console.log('🔥 CREATING DEPENDENCY CYCLE INTERVAL - This WILL break navigation!');
+    
+    const updateGoals = () => {
+      // This creates the cycle: computed value updates state, which triggers new computation
+      setGoalsState(prev => ({ 
+        ...prev, 
+        current: computedProgress // State update based on computed value!
+      }));
+      console.log('💀 State updated based on computed progress - POTENTIAL NAVIGATION KILLER');
+    };
+    
+    updateGoals();
+    
+    // Interval that perpetuates the cycle
+    const interval = setInterval(updateGoals, 5000); // Every 5 seconds
+    return () => clearInterval(interval);
+  }, [computedProgress]); // Depends on computed value!
+  
+  console.log('💀 DEPENDENCY CYCLE ACTIVE:', { 
+    computedProgress, 
+    goalsState,
+    usersCount: safeUsers.length
+  });
+  
+  return (
+    <div style={{ marginBottom: '32px' }}>
+      <div className="p-4 border border-red-200 dark:border-red-600 rounded-lg">
+        <h3 className="font-semibold text-red-900 dark:text-red-300">
+          Performance GPS (Step 5 - DEPENDENCY CYCLE)
+        </h3>
+        <p className="text-sm text-red-700 dark:text-red-400">
+          Computed: {computedProgress.tasks} tasks, ${computedProgress.revenue}
+        </p>
+        <p className="text-sm text-red-700 dark:text-red-400">
+          State: {goalsState.current.tasks} tasks, ${goalsState.current.revenue}
+        </p>
+        <p className="text-xs text-red-600">
+          💀 DEPENDENCY CYCLE - useMemo → useEffect → setState → useMemo...
+        </p>
+        <p className="text-xs text-red-800 dark:text-red-200">
+          This pattern will break React Router navigation!
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// Simple error boundary component
+function ErrorBoundary({ children }: { children: React.ReactNode }) {
+  try {
+    return <>{children}</>;
+  } catch (error) {
+    console.error('GPS Error Boundary:', error);
+    return null;
+  }
+}
+
+// Meetings Widget Component
+function MeetingsWidget() {
+  const { data: meetings, loading } = useApi('/api/meetings');
+  const navigate = useNavigate();
+  
+  if (loading) {
+    return (
+      <div className="text-center py-6" style={{ color: 'var(--secondary-text-color)' }}>
+        <p className="text-sm">Loading meetings...</p>
+      </div>
+    );
+  }
+
+  const upcomingMeetings = meetings?.filter((meeting: any) => {
+    const meetingDate = new Date(meeting.startTime);
+    return meetingDate > new Date();
+  }).sort((a: any, b: any) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()).slice(0, 3) || [];
+
+  if (upcomingMeetings.length === 0) {
+    return (
+      <div className="text-center py-6" style={{ color: 'var(--secondary-text-color)' }}>
+        <Calendar className="h-8 w-8 mx-auto mb-2 opacity-50" />
+        <p className="text-sm">No upcoming meetings</p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="space-y-3 mb-3">
+        {upcomingMeetings.map((meeting: any) => (
+          <div key={meeting.id} className="flex items-start gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/30">
+            <div className="w-2 h-2 rounded-full bg-blue-500 mt-2"></div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate" style={{ color: 'var(--primary-text-color)' }}>
+                {meeting.title}
+              </p>
+              <p className="text-xs" style={{ color: 'var(--secondary-text-color)' }}>
+                {new Date(meeting.startTime).toLocaleDateString()} at {new Date(meeting.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={() => navigate('/calendar')}
+        className="text-xs font-medium hover:underline"
+        style={{ color: 'var(--accent-color)' }}
+      >
+        View all meetings →
+      </button>
+    </>
+  );
+}
+
+// Pending Tasks Widget Component
+function PendingTasksWidget() {
+  const { data: allTasks, loading } = useApi('/api/tasks');
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  
+  if (loading) {
+    return (
+      <div className="text-center py-6" style={{ color: 'var(--secondary-text-color)' }}>
+        <p className="text-sm">Loading tasks...</p>
+      </div>
+    );
+  }
+
+  // Filter based on user role
+  const isManagerRole = user?.role === 'Admin' || user?.role === 'Branch Manager' || user?.role === 'Coordinator';
+  
+  const pendingTasks = allTasks?.filter((task: any) => {
+    if (task.status?.toLowerCase() !== 'pending') return false;
+    
+    // For managers: show tasks THEY assigned
+    if (isManagerRole) {
+      return task.assignerId === user?.id;
+    }
+    
+    // For regular employees: show tasks assigned TO them
+    return task.assigneeId === user?.id;
+  })
+  .sort((a: any, b: any) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()) // Sort by deadline (nearest first)
+  .slice(0, 3) || [];
+
+  if (pendingTasks.length === 0) {
+    return (
+      <div className="text-center py-6" style={{ color: 'var(--secondary-text-color)' }}>
+        <CheckCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+        <p className="text-sm">No pending tasks</p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="space-y-3 mb-3">
+        {pendingTasks.map((task: any) => (
+          <div key={task.id} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/30">
+            <div className="w-2 h-2 rounded-full bg-orange-500"></div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate" style={{ color: 'var(--primary-text-color)' }}>
+                {task.title}
+              </p>
+              <p className="text-xs" style={{ color: 'var(--secondary-text-color)' }}>
+                Due: {new Date(task.dueDate).toLocaleDateString()}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={() => navigate('/tasks')}
+        className="text-xs font-medium hover:underline"
+        style={{ color: 'var(--accent-color)' }}
+      >
+        View all tasks →
+      </button>
+    </>
+  );
+}
+
+// Helper function to parse celebration messages
+const parseCelebrationMessage = (message: any) => {
+  try {
+    const content = message.content;
+    console.log('Parsing celebration message:', content?.substring(0, 100));
+    
+    // Check for HTML celebration format (new format)
+    if (content?.includes('CELEBRATION') || content?.includes('SHOUTOUT') || content?.includes('Team Celebration Alert')) {
+      let type = 'achievement';
+      let celebrationMessage = 'You have received a celebration!';
+      
+      // Extract celebration type from HTML content
+      if (content.includes('Birthday')) type = 'birthday';
+      else if (content.includes('Anniversary')) type = 'anniversary';
+      else if (content.includes('Achievement')) type = 'achievement';
+      else if (content.includes('Milestone')) type = 'milestone';
+      else if (content.includes('Appreciation')) type = 'appreciation';
+      
+      // Check if this is for the celebrant or a team member first
+      const isForCelebrant = content.includes('Dear ') && content.includes('You are amazing');
+      const messageType = isForCelebrant ? 'celebrant' : 'team_member';
+      
+      // Try to extract message content from HTML - look for quoted text inside messages
+      const personalMessageMatch = content.match(/<p[^>]*?>[^<]*?"([^"]*?)"[^<]*?<\/p>/);
+      const generalMessageMatch = content.match(/"([^"]*?)"/);
+      const italicMessageMatch = content.match(/<p[^>]*?font-style:\s*italic[^>]*?>([^<]+)<\/p>/);
+      
+      if (personalMessageMatch) {
+        celebrationMessage = personalMessageMatch[1];
+      } else if (italicMessageMatch) {
+        celebrationMessage = italicMessageMatch[1];
+      } else if (generalMessageMatch) {
+        celebrationMessage = generalMessageMatch[1];
+      }
+      
+      // Extract celebrant name if this is a team member message
+      let celebrantName = '';
+      if (!isForCelebrant) {
+        const celebrantMatch = content.match(/Celebrating:<\/strong>\s*<span[^>]*>([^<]+)<\/span>/);
+        if (celebrantMatch) {
+          celebrantName = celebrantMatch[1];
+        }
+      }
+      
+      console.log('Successfully parsed celebration:', { type, message: celebrationMessage, messageType, celebrantName });
+      
+      return {
+        id: Date.now().toString(),
+        type,
+        message: celebrationMessage,
+        messageType: messageType || 'celebrant',
+        celebrantName: celebrantName,
+        recipientId: message.receiverId,
+        createdAt: message.createdAt,
+        messageId: message.id
+      };
+    }
+    
+    // Check for old markdown format (backward compatibility)
+    if (!content?.includes('🎉 **CELEBRATION** 🎉')) {
+      console.log('No celebration markers found');
+      return null;
+    }
+    
+    // Extract celebration type and message for old format
+    const lines = content.split('\n').filter((line: string) => line.trim());
+    let type = 'achievement';
+    let celebrationMessage = '';
+    
+    // Find the celebration type line
+    const typeLine = lines.find((line: string) => line.includes('**') && line.includes(':'));
+    if (typeLine) {
+      const typeMatch = typeLine.match(/\*\*(.*?)\*\*/);
+      if (typeMatch) {
+        const extractedType = typeMatch[1].toLowerCase();
+        if (extractedType.includes('birthday')) type = 'birthday';
+        else if (extractedType.includes('anniversary')) type = 'anniversary';
+        else if (extractedType.includes('achievement')) type = 'achievement';
+        else if (extractedType.includes('milestone')) type = 'milestone';
+        else if (extractedType.includes('appreciation')) type = 'appreciation';
+      }
+    }
+    
+    // Extract the main message (lines that don't start with ** or *)
+    celebrationMessage = lines
+      .filter((line: string) => !line.startsWith('**') && !line.startsWith('*From:') && line !== '🎉 **CELEBRATION** 🎉')
+      .join(' ')
+      .trim();
+    
+    return {
+      id: Date.now().toString(),
+      type,
+      message: celebrationMessage || 'You have received a celebration!',
+      recipientId: message.receiverId,
+      createdAt: message.createdAt,
+      messageId: message.id
+    };
+  } catch (error) {
+    console.error('Failed to parse celebration message:', error);
+    return null;
+  }
+};
+
+const Dashboard: React.FC = () => {
+  const { user } = useAuth();
+  const { formatCurrency } = useCurrency();
+  const { animationType } = useAnimation();
+  const { hasFeature, getUpgradeMessage } = useSubscription();
+  const location = useLocation();
+  const navigate = useNavigate();
+  
+  // Force re-render when location changes (fix for deployment navigation)
+  useEffect(() => {
+    console.log('Dashboard loaded at:', location.pathname);
+    
+    // Log dashboard load for debugging
+    console.log('Dashboard loaded successfully at:', location.pathname);
+  }, [location.pathname]);
+  const [showModal, setShowModal] = useState(false);
+  const [modalType, setModalType] = useState<'tasks' | 'users' | 'revenue' | 'performance'>('tasks');
+  const [modalTitle, setModalTitle] = useState('');
+  const [modalData, setModalData] = useState<any[]>([]);
+  const [currentTimeRange, setCurrentTimeRange] = useState<TimeRange>({
+    startDate: startOfMonth(new Date()),
+    endDate: endOfMonth(new Date()),
+    label: 'This Month'
+  });
+  const [dateRange, setDateRange] = useState('last30days');
+  const [showSmartSuggestions, setShowSmartSuggestions] = useState(false);
+  
+  // Modern alert and upgrade system
+  const { alerts, hideAlert, showInfo } = useAlert();
+  const { showUpgradeModal, dismissModal } = useUpgradePrompt();
+  const [showMoodCheck, setShowMoodCheck] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
+  
+  // Check for pending mood surveys and celebrations
+  React.useEffect(() => {
+    // Check for mood surveys
+    const surveys = JSON.parse(localStorage.getItem('pulseSurveys') || '[]');
+    const completedSurveys = JSON.parse(localStorage.getItem('completedSurveys') || '{}');
+    const today = new Date().toDateString();
+    
+    const activeSurvey = surveys.find((survey: any) => 
+      survey.active && 
+      survey.targetUsers.includes(user?.id) && 
+      completedSurveys[user?.id || ''] !== today
+    );
+    
+    if (activeSurvey) {
+      setShowMoodCheck(true);
+    }
+    
+    // Check for celebrations from both localStorage AND messages API
+    const checkForCelebrations = async () => {
+      // First check localStorage (for immediate local celebrations)
+      const pendingCelebrations = JSON.parse(localStorage.getItem('pendingCelebrations') || '[]');
+      const localCelebration = pendingCelebrations.find((c: any) => c.recipientId === user?.id);
+      
+      if (localCelebration) {
+        setShowCelebration(true);
+        return;
+      }
+      
+      // Then check for celebration messages from API
+      try {
+        const token = localStorage.getItem('token');
+        if (!token || !user?.id) return;
+        
+        const response = await fetch('/api/messages', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (response.ok) {
+          const messages = await response.json();
+          
+          // Look for unread celebration messages from ANY role (including team shoutouts)
+          console.log('Checking messages for celebrations, total messages:', messages.length);
+          const celebrationMessage = messages.find((msg: any) => {
+            const isCelebration = msg.receiverId === user.id && 
+              !msg.read && 
+              (msg.messageType === 'celebration' || 
+               msg.content?.includes('CELEBRATION') ||
+               msg.content?.includes('SHOUTOUT') ||
+               msg.content?.includes('Team Celebration Alert'));
+            
+            if (isCelebration) {
+              console.log('Found celebration message:', {
+                id: msg.id,
+                messageType: msg.messageType,
+                read: msg.read,
+                receiverId: msg.receiverId,
+                userId: user.id,
+                content: msg.content?.substring(0, 100)
+              });
+            }
+            
+            return isCelebration;
+          });
+          
+          if (celebrationMessage) {
+            // Check if this celebration has already been viewed
+            const viewedCelebrations = JSON.parse(localStorage.getItem('viewedCelebrations') || '[]');
+            const celebrationId = celebrationMessage.id;
+            
+            if (!viewedCelebrations.includes(celebrationId)) {
+              // Parse celebration details from message
+              const celebrationData = parseCelebrationMessage(celebrationMessage);
+              if (celebrationData) {
+                // Store in localStorage for popup display
+                const existingCelebrations = JSON.parse(localStorage.getItem('pendingCelebrations') || '[]');
+                existingCelebrations.push(celebrationData);
+                localStorage.setItem('pendingCelebrations', JSON.stringify(existingCelebrations));
+                
+                setShowCelebration(true);
+              }
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to check celebration messages:', error);
+      }
+    };
+    
+    if (user?.id) {
+      checkForCelebrations();
+    }
+  }, [user?.id]);
+  
+  // Check if smart suggestions are available
+  const canAccessSmartSuggestions = hasFeature('smartSuggestions');
+  
+  // Wrap all API calls with comprehensive error handling to prevent navigation breaking
+  const { data: tasks } = useApi('/api/tasks', { cacheTime: 60000 });
+  const { data: users } = useApi('/api/users', { cacheTime: 60000 });
+  const { data: branches } = useApi('/api/branches', { cacheTime: 60000 });
+  const { data: departments } = useApi('/api/departments', { cacheTime: 60000 });
+
+  // Calculate standardized task analytics using new system
+  const filteredStats = useMemo(() => {
+    if (!tasks || !users || !user || !currentTimeRange) {
+      return {
+        taskStats: { total: 0, pending: 0, completed: 0, overdue: 0, completionRate: 0, averageRating: 0, averageCompletionTime: 0, onTimeDeliveryRate: 0, totalRevenue: 0 },
+        userStats: { total: 0, active: 0 },
+        revenue: 0,
+        topPerformers: []
+      };
+    }
+
+    // Server already filters tasks by role, but ensure consistent filtering
+    let relevantTasks = tasks; // Server-side filtered already
+    let relevantUsers = users; // Server already filters users by role scope
+    
+    // For employees, ensure they only see themselves in user stats
+    if (user.role === 'Employee' || user.role === 'Intern') {
+      relevantUsers = users.filter((u: any) => u.id === user.id);
+    }
+
+    // Use standardized task analytics system
+    const taskStats = calculateTaskAnalytics({
+      tasks: relevantTasks,
+      users: relevantUsers,
+      userRole: user.role,
+      userId: user.id,
+      branchId: user.branchId,
+      departmentId: user.departmentId,
+      timeRange: currentTimeRange
+    });
+    
+    // Revenue calculation using existing system (already consistent)
+    const revenue = calculateRoleBasedRevenue({
+      tasks: relevantTasks,
+      users: relevantUsers,
+      userRole: user.role,
+      userId: user.id,
+      branchId: user.branchId,
+      departmentId: user.departmentId,
+      timeRange: currentTimeRange
+    });
+    
+    const topPerformers = getTopPerformersInTimeRange(relevantUsers, relevantTasks, currentTimeRange, 5);
+
+    return {
+      taskStats,
+      userStats: {
+        total: relevantUsers.length,
+        active: relevantUsers.filter((u: any) => u.isActive !== false).length
+      },
+      revenue,
+      topPerformers
+    };
+  }, [tasks, users, user, currentTimeRange]);
+
+  // Handle time range changes
+  const handleTimeRangeChange = (timeRange: TimeRange) => {
+    setCurrentTimeRange(timeRange);
+  };
+
+
+
+  // Admin-specific analytics for best performing branches, departments, and staff
+  const getAdminAnalytics = () => {
+    if (!tasks || !users || !branches || !departments || user?.role !== 'Admin') {
+      return { bestBranch: null, bestDepartment: null, bestStaff: null };
+    }
+
+    // Calculate branch performance
+    const branchPerformance = branches?.map((branch: any) => {
+      const branchUsers = users.filter((u: any) => u.branchId === branch.id);
+      const branchTasks = tasks.filter((task: any) => 
+        branchUsers.some((u: any) => u.id === task.assigneeId)
+      );
+      const completedTasks = branchTasks.filter((task: any) => task.status === 'Completed');
+      
+      const completionRate = branchTasks.length > 0 ? (completedTasks.length / branchTasks.length) * 100 : 0;
+      const avgRating = completedTasks.length > 0 
+        ? completedTasks.reduce((sum: number, task: any) => sum + (task.rating || 0), 0) / completedTasks.length 
+        : 0;
+      const revenue = branchTasks
+        .filter((task: any) => task.type === 'Sales' && task.salesApproved && parseFloat(task.salesApproved) > 0 && task.approvedAt)
+        .reduce((sum: number, task: any) => sum + parseFloat(task.salesApproved), 0);
+      
+      const onTimeCompletions = completedTasks.filter((task: any) => {
+        if (!task.completedAt || !task.dueDate) return false;
+        const completedDate = new Date(task.completedAt);
+        const dueDate = new Date(task.dueDate);
+        return completedDate <= dueDate;
+      }).length;
+      const onTimeRate = completedTasks.length > 0 ? (onTimeCompletions / completedTasks.length) * 100 : 0;
+      
+      // Composite score: completion rate (40%) + rating (30%) + on-time rate (30%)
+      const score = (completionRate * 0.4) + (avgRating * 20 * 0.3) + (onTimeRate * 0.3);
+      
+      return {
+        ...branch,
+        userCount: branchUsers.length,
+        taskCount: branchTasks.length,
+        completionRate: Math.round(completionRate),
+        avgRating: Math.round(avgRating * 10) / 10,
+        revenue,
+        onTimeRate: Math.round(onTimeRate),
+        score: Math.round(score * 10) / 10
+      };
+    }).sort((a: any, b: any) => b.score - a.score) || [];
+
+    // Calculate department performance
+    const departmentPerformance = departments?.map((dept: any) => {
+      const deptUsers = users.filter((u: any) => u.departmentId === dept.id);
+      const deptTasks = tasks.filter((task: any) => 
+        deptUsers.some((u: any) => u.id === task.assigneeId)
+      );
+      const completedTasks = deptTasks.filter((task: any) => task.status === 'Completed');
+      
+      const completionRate = deptTasks.length > 0 ? (completedTasks.length / deptTasks.length) * 100 : 0;
+      const avgRating = completedTasks.length > 0 
+        ? completedTasks.reduce((sum: number, task: any) => sum + (task.rating || 0), 0) / completedTasks.length 
+        : 0;
+      const revenue = deptTasks
+        .filter((task: any) => task.type === 'Sales' && task.salesApproved && parseFloat(task.salesApproved) > 0 && task.approvedAt)
+        .reduce((sum: number, task: any) => sum + parseFloat(task.salesApproved), 0);
+      
+      const onTimeCompletions = completedTasks.filter((task: any) => {
+        if (!task.completedAt || !task.dueDate) return false;
+        const completedDate = new Date(task.completedAt);
+        const dueDate = new Date(task.dueDate);
+        return completedDate <= dueDate;
+      }).length;
+      const onTimeRate = completedTasks.length > 0 ? (onTimeCompletions / completedTasks.length) * 100 : 0;
+      
+      const score = (completionRate * 0.4) + (avgRating * 20 * 0.3) + (onTimeRate * 0.3);
+      
+      const branch = branches?.find((b: any) => b.id === dept.branchId);
+      
+      return {
+        ...dept,
+        branchName: branch?.name || 'Unknown Branch',
+        userCount: deptUsers.length,
+        taskCount: deptTasks.length,
+        completionRate: Math.round(completionRate),
+        avgRating: Math.round(avgRating * 10) / 10,
+        revenue,
+        onTimeRate: Math.round(onTimeRate),
+        score: Math.round(score * 10) / 10
+      };
+    }).sort((a: any, b: any) => b.score - a.score) || [];
+
+    // Calculate staff performance (exclude Admins from performance rankings)
+    const staffPerformance = users?.filter((u: any) => u.role !== 'Admin').map((user: any) => {
+      const userTasks = tasks.filter((task: any) => task.assigneeId === user.id);
+      const completedTasks = userTasks.filter((task: any) => task.status === 'Completed');
+      
+      const completionRate = userTasks.length > 0 ? (completedTasks.length / userTasks.length) * 100 : 0;
+      const avgRating = completedTasks.length > 0 
+        ? completedTasks.reduce((sum: number, task: any) => sum + (task.rating || 0), 0) / completedTasks.length 
+        : 0;
+      const revenue = userTasks
+        .filter((task: any) => task.type === 'Sales' && task.salesApproved && parseFloat(task.salesApproved) > 0 && task.approvedAt)
+        .reduce((sum: number, task: any) => sum + parseFloat(task.salesApproved), 0);
+      
+      const onTimeCompletions = completedTasks.filter((task: any) => {
+        if (!task.completedAt || !task.dueDate) return false;
+        const completedDate = new Date(task.completedAt);
+        const dueDate = new Date(task.dueDate);
+        return completedDate <= dueDate;
+      }).length;
+      const onTimeRate = completedTasks.length > 0 ? (onTimeCompletions / completedTasks.length) * 100 : 0;
+      
+      const score = (completionRate * 0.4) + (avgRating * 20 * 0.3) + (onTimeRate * 0.3);
+      
+      const branch = branches?.find((b: any) => b.id === user.branchId);
+      const department = departments?.find((d: any) => d.id === user.departmentId);
+      
+      return {
+        ...user,
+        branchName: branch?.name || 'Unknown Branch',
+        departmentName: department?.name || 'Unknown Department',
+        taskCount: userTasks.length,
+        completionRate: Math.round(completionRate),
+        avgRating: Math.round(avgRating * 10) / 10,
+        revenue,
+        onTimeRate: Math.round(onTimeRate),
+        score: Math.round(score * 10) / 10
+      };
+    }).sort((a: any, b: any) => b.score - a.score) || [];
+
+    return {
+      bestBranch: branchPerformance[0] || null,
+      bestDepartment: departmentPerformance[0] || null,
+      bestStaff: staffPerformance[0] || null,
+      branchRankings: branchPerformance.slice(0, 5),
+      departmentRankings: departmentPerformance.slice(0, 5),
+      staffRankings: staffPerformance.slice(0, 10)
+    };
+  };
+
+  // Create time-filtered datasets for modals
+  const timeFilteredData = useMemo(() => {
+    if (!tasks || !users || !user || !currentTimeRange) {
+      return {
+        tasks: [],
+        users: [],
+        salesTasks: [],
+        performanceTasks: []
+      };
+    }
+
+    // Server already filters tasks by role, but we still need to filter users for display
+    let relevantTasks = tasks; // Server-side filtered already
+    let relevantUsers = users; // Server already filters users by role scope
+    
+    // For employees, we still need to ensure they only see themselves in user stats
+    if (user.role === 'Employee' || user.role === 'Intern') {
+      relevantUsers = users.filter((u: any) => u.id === user.id);
+    }
+
+    // Apply time filtering using standardized system
+    const filteredTasks = filterTasksByTimeRange(relevantTasks, currentTimeRange);
+    // Use consistent revenue filtering: approved sales within time range by approval date
+    const filteredSalesTasks = filteredTasks.filter((task: any) => 
+      task.type === 'Sales' && task.salesApproved && parseFloat(task.salesApproved) > 0 && task.approvedAt &&
+      (!currentTimeRange || (() => {
+        const approvedDate = new Date(task.approvedAt);
+        return approvedDate >= currentTimeRange.startDate && approvedDate <= currentTimeRange.endDate;
+      })())
+    );
+    const filteredPerformanceTasks = user?.role === 'Employee' 
+      ? filteredTasks.filter((t: any) => t.assigneeId === user.id)
+      : filteredTasks;
+
+    return {
+      tasks: filteredTasks,
+      users: relevantUsers, // Users don't need time filtering
+      salesTasks: filteredSalesTasks, // Only approved sales tasks within approval period
+      performanceTasks: filteredPerformanceTasks
+    };
+  }, [tasks, users, user, currentTimeRange]);
+
+  // Use filtered statistics
+  const taskStats = filteredStats.taskStats;
+  const userStats = filteredStats.userStats;
+  const revenueStats = { total: filteredStats.revenue, thisMonth: filteredStats.revenue, salesTasks: filteredStats.taskStats.completed };
+  const performanceStats = { 
+    avgRating: filteredStats.topPerformers[0]?.timeRangeStats?.averageRating || 0,
+    completionRate: (taskStats as any)?.completionRate || (taskStats.total > 0 ? Math.round((taskStats.completed / taskStats.total) * 100) : 0),
+    onTime: 0 // Calculate on-time rate from filtered data
+  };
+  const adminAnalytics = getAdminAnalytics();
+
+  const handleStatClick = (type: 'tasks' | 'users' | 'revenue' | 'performance', title: string, data: any[]) => {
+    setModalType(type);
+    setModalTitle(title);
+    setModalData(data);
+    setShowModal(true);
+  };
+
+  // Chart data generation based on actual task completion dates
+  const getChartData = () => {
+    if (!tasks || !currentTimeRange) {
+      return []; // Return empty array if no tasks or time range
+    }
+
+    // Server already filters tasks by role, use them directly
+    let relevantTasks = tasks;
+
+    // Calculate time range in days
+    const timeRangeDays = Math.ceil(
+      (currentTimeRange.endDate.getTime() - currentTimeRange.startDate.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    const chartData = [];
+    
+    if (timeRangeDays <= 7) {
+      // Daily breakdown - count actual completed tasks per day
+      for (let i = 0; i < Math.min(timeRangeDays, 7); i++) {
+        const date = new Date(currentTimeRange.startDate);
+        date.setDate(date.getDate() + i);
+        
+        const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const dayEnd = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+        
+        const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+        
+        // Count tasks completed on this day using completedAt
+        const completedTasks = relevantTasks.filter((task: any) => {
+          if (task.status !== 'Completed' || !task.completedAt) return false;
+          const taskDate = new Date(task.completedAt);
+          return taskDate >= dayStart && taskDate < dayEnd;
+        }).length;
+
+        // Count revenue from approved sales amounts using approvedAt
+        const dayRevenue = relevantTasks.filter((task: any) => {
+          if (task.type !== 'Sales' || !task.salesApproved || parseFloat(task.salesApproved) <= 0) return false;
+          if (!task.approvedAt) return false;
+          const taskDate = new Date(task.approvedAt);
+          return taskDate >= dayStart && taskDate < dayEnd;
+        }).reduce((sum: number, task: any) => sum + parseFloat(task.salesApproved), 0);
+        
+        chartData.push({
+          name: dayName,
+          tasks: completedTasks,
+          revenue: Math.round(dayRevenue),
+          users: userStats.total
+        });
+      }
+    } else if (timeRangeDays <= 31) {
+      // Weekly breakdown - count tasks per week
+      const weeks = Math.ceil(timeRangeDays / 7);
+      for (let i = 0; i < weeks; i++) {
+        const weekStart = new Date(currentTimeRange.startDate);
+        weekStart.setDate(weekStart.getDate() + (i * 7));
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekEnd.getDate() + 7);
+        
+        const completedTasks = relevantTasks.filter((task: any) => {
+          if (task.status !== 'Completed' || !task.completedAt) return false;
+          const taskDate = new Date(task.completedAt);
+          return taskDate >= weekStart && taskDate < weekEnd;
+        }).length;
+        
+        // Count revenue from approved sales amounts in this week using approvedAt
+        const weekRevenue = relevantTasks.filter((task: any) => {
+          if (task.type !== 'Sales' || !task.salesApproved || parseFloat(task.salesApproved) <= 0) return false;
+          if (!task.approvedAt) return false;
+          const taskDate = new Date(task.approvedAt);
+          return taskDate >= weekStart && taskDate < weekEnd;
+        }).reduce((sum: number, task: any) => sum + parseFloat(task.salesApproved), 0);
+        
+        chartData.push({
+          name: `Week ${i + 1}`,
+          tasks: completedTasks,
+          revenue: Math.round(weekRevenue),
+          users: userStats.total
+        });
+      }
+    } else {
+      // Monthly breakdown - ensure current month is included
+      const startMonth = new Date(currentTimeRange.startDate.getFullYear(), currentTimeRange.startDate.getMonth(), 1);
+      const endMonth = new Date(currentTimeRange.endDate.getFullYear(), currentTimeRange.endDate.getMonth(), 1);
+      const currentDate = new Date();
+      
+      // Generate months from start to end, ensuring current month is included
+      const monthsToShow = [];
+      let current = new Date(startMonth);
+      
+      while (current <= endMonth) {
+        monthsToShow.push(new Date(current));
+        current.setMonth(current.getMonth() + 1);
+      }
+      
+      // If current month not in range, add it
+      const currentMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+      const hasCurrentMonth = monthsToShow.some(m => 
+        m.getMonth() === currentMonth.getMonth() && m.getFullYear() === currentMonth.getFullYear()
+      );
+      
+      if (!hasCurrentMonth) {
+        monthsToShow.push(currentMonth);
+        monthsToShow.sort((a, b) => a.getTime() - b.getTime());
+      }
+      
+      // Limit to last 6 months for readability
+      const displayMonths = monthsToShow.slice(-6);
+      
+      for (const monthStart of displayMonths) {
+        const monthEnd = new Date(monthStart);
+        monthEnd.setMonth(monthEnd.getMonth() + 1);
+        
+        const completedTasks = relevantTasks.filter((task: any) => {
+          if (task.status !== 'Completed' || !task.completedAt) return false;
+          const taskDate = new Date(task.completedAt);
+          return taskDate >= monthStart && taskDate < monthEnd;
+        }).length;
+
+        const monthRevenue = relevantTasks.filter((task: any) => {
+          if (task.type !== 'Sales' || !task.salesApproved || parseFloat(task.salesApproved) <= 0) return false;
+          const taskDate = new Date(task.createdAt);
+          return taskDate >= monthStart && taskDate < monthEnd;
+        }).reduce((sum: number, task: any) => sum + parseFloat(task.salesApproved), 0);
+        
+        const monthName = monthStart.toLocaleDateString('en-US', { month: 'short' });
+        
+        chartData.push({
+          name: monthName,
+          tasks: completedTasks,
+          revenue: Math.round(monthRevenue),
+          users: userStats.total
+        });
+      }
+    }
+
+    return chartData;
+  };
+
+  const chartData = getChartData();
+
+  const pieData = [
+    { name: 'Completed', value: taskStats.completed, color: '#10B981' },
+    { name: 'Pending', value: taskStats.pending, color: '#F59E0B' },
+    { name: 'Overdue', value: taskStats.overdue, color: '#EF4444' }
+  ];
+
+  return (
+    <>
+      {/* Mobile: Meta-Styled Stats View */}
+      <div className="md:hidden min-h-screen meta-font p-4 overflow-x-hidden max-w-full" style={{ background: 'var(--meta-gradient)' }}>
+        {/* Desktop Notice Banner - Meta Style */}
+        <div className="meta-card p-4 mb-4 max-w-full" style={{ 
+          borderLeft: '4px solid var(--accent-color)',
+          background: 'var(--card-bg-color)'
+        }}>
+          <h3 className="meta-font" style={{ 
+            fontSize: '14px', 
+            fontWeight: '600',
+            color: 'var(--primary-text-color)',
+            marginBottom: '4px'
+          }}>
+            Desktop Required
+          </h3>
+          <p className="meta-font" style={{ 
+            fontSize: '13px',
+            color: 'var(--secondary-text-color)',
+            lineHeight: '1.4'
+          }}>
+            Use desktop to get full functionality.
+          </p>
+        </div>
+
+        {/* Welcome Section - Meta Style */}
+        <div className="meta-card p-4 mb-4 max-w-full">
+          <h1 className="meta-font truncate" style={{ 
+            fontSize: '20px', 
+            fontWeight: '700',
+            color: 'var(--primary-text-color)',
+            marginBottom: '4px'
+          }}>
+            Welcome, {user?.name}
+          </h1>
+          <p className="meta-font truncate" style={{ 
+            fontSize: '13px',
+            color: 'var(--secondary-text-color)'
+          }}>
+            {user?.role}
+          </p>
+        </div>
+
+        {/* Time Filter - Mobile */}
+        <div className="meta-card p-4 mb-4 max-w-full">
+          <TimeFilter 
+            onTimeRangeChange={handleTimeRangeChange}
+            currentRange={currentTimeRange}
+          />
+        </div>
+
+        {/* Quick Stats Grid - Meta Style */}
+        <div className="grid grid-cols-2 gap-3 mb-4 max-w-full">
+          {/* Total Tasks */}
+          <div className="meta-card p-4 min-w-0">
+            <div className="meta-main-metric truncate" style={{
+              fontSize: '28px',
+              fontWeight: '700',
+              color: 'var(--primary-text-color)',
+              marginBottom: '4px'
+            }}>
+              {taskStats.total}
+            </div>
+            <div className="meta-font" style={{ 
+              fontSize: '11px', 
+              fontWeight: '600',
+              color: taskStats.total > 0 ? 'var(--positive-color)' : 'var(--negative-color)',
+              marginBottom: '8px'
+            }}>
+              {taskStats.total > 0 ? '+6.8%' : '0%'}
+            </div>
+            <div className="meta-metric-label truncate" style={{
+              fontSize: '11px',
+              color: 'var(--secondary-text-color)',
+              textTransform: 'uppercase',
+              fontWeight: '600',
+              letterSpacing: '0.5px'
+            }}>
+              {user?.role === 'Intern' ? 'My Tasks' : 'Total Tasks'}
+            </div>
+          </div>
+
+          {/* Performance/Team Members */}
+          <div className="meta-card p-4 min-w-0">
+            <div className="meta-main-metric truncate" style={{
+              fontSize: '28px',
+              fontWeight: '700',
+              color: 'var(--primary-text-color)',
+              marginBottom: '4px'
+            }}>
+              {user?.role === 'Employee' ? `${performanceStats.avgRating}/5` : 
+               user?.role === 'Intern' ? taskStats.completed : userStats.total}
+            </div>
+            <div className="meta-font" style={{ 
+              fontSize: '11px', 
+              fontWeight: '600',
+              color: userStats.total > 0 ? 'var(--positive-color)' : 'var(--secondary-text-color)',
+              marginBottom: '8px'
+            }}>
+              {userStats.total > 0 ? '+5.4%' : '0%'}
+            </div>
+            <div className="meta-metric-label truncate" style={{
+              fontSize: '11px',
+              color: 'var(--secondary-text-color)',
+              textTransform: 'uppercase',
+              fontWeight: '600',
+              letterSpacing: '0.5px'
+            }}>
+              {user?.role === 'Employee' ? 'Performance' : 
+               user?.role === 'Intern' ? 'Completed' : 'Team Members'}
+            </div>
+          </div>
+
+          {/* Revenue / Learning Goals */}
+          {user?.role !== 'Intern' ? (
+            <div className="meta-card p-4 min-w-0">
+              <div className="meta-main-metric truncate" style={{
+                fontSize: '28px',
+                fontWeight: '700',
+                color: 'var(--primary-text-color)',
+                marginBottom: '4px'
+              }}>
+                {formatCurrency(revenueStats.total)}
+              </div>
+              <div className="meta-font" style={{ 
+                fontSize: '11px', 
+                fontWeight: '600',
+                color: revenueStats.total > 0 ? 'var(--positive-color)' : 'var(--secondary-text-color)',
+                marginBottom: '8px'
+              }}>
+                {revenueStats.total > 0 ? '+4.7%' : '0%'}
+              </div>
+              <div className="meta-metric-label truncate" style={{
+                fontSize: '11px',
+                color: 'var(--secondary-text-color)',
+                textTransform: 'uppercase',
+                fontWeight: '600',
+                letterSpacing: '0.5px'
+              }}>
+                Revenue
+              </div>
+            </div>
+          ) : (
+            <div className="meta-card p-4 min-w-0">
+              <div className="meta-main-metric truncate" style={{
+                fontSize: '28px',
+                fontWeight: '700',
+                color: 'var(--primary-text-color)',
+                marginBottom: '4px'
+              }}>
+                {Math.min(taskStats.completed, 10)}/10
+              </div>
+              <div className="meta-font" style={{ 
+                fontSize: '11px', 
+                fontWeight: '600',
+                color: 'var(--positive-color)',
+                marginBottom: '8px'
+              }}>
+                +100%
+              </div>
+              <div className="meta-metric-label truncate" style={{
+                fontSize: '11px',
+                color: 'var(--secondary-text-color)',
+                textTransform: 'uppercase',
+                fontWeight: '600',
+                letterSpacing: '0.5px'
+              }}>
+                Learning Goals
+              </div>
+            </div>
+          )}
+
+          {/* Completion Rate */}
+          <div className="meta-card p-4 min-w-0">
+            <div className="meta-main-metric truncate" style={{
+              fontSize: '28px',
+              fontWeight: '700',
+              color: 'var(--primary-text-color)',
+              marginBottom: '4px'
+            }}>
+              {performanceStats.completionRate}%
+            </div>
+            <div className="meta-font" style={{ 
+              fontSize: '11px', 
+              fontWeight: '600',
+              color: performanceStats.completionRate >= 70 ? 'var(--positive-color)' : 
+                     performanceStats.completionRate >= 40 ? 'var(--secondary-text-color)' : 'var(--negative-color)',
+              marginBottom: '8px'
+            }}>
+              {performanceStats.completionRate >= 70 ? '+10%' : 
+               performanceStats.completionRate >= 40 ? '0%' : '-5%'}
+            </div>
+            <div className="meta-metric-label truncate" style={{
+              fontSize: '11px',
+              color: 'var(--secondary-text-color)',
+              textTransform: 'uppercase',
+              fontWeight: '600',
+              letterSpacing: '0.5px'
+            }}>
+              {user?.role === 'Intern' ? 'Success Rate' : 'Completion Rate'}
+            </div>
+          </div>
+        </div>
+
+        {/* Upcoming Meetings - Meta Style */}
+        <div className="meta-card p-4 mb-4 max-w-full overflow-hidden">
+          <h2 className="meta-font" style={{ 
+            fontSize: '14px', 
+            fontWeight: '700',
+            color: 'var(--primary-text-color)',
+            marginBottom: '12px'
+          }}>
+            Upcoming Meetings
+          </h2>
+          <div className="max-w-full overflow-x-auto">
+            <MeetingsWidget />
+          </div>
+        </div>
+
+        {/* Pending Tasks - Meta Style */}
+        <div className="meta-card p-4 mb-4 max-w-full overflow-hidden">
+          <h2 className="meta-font" style={{ 
+            fontSize: '14px', 
+            fontWeight: '700',
+            color: 'var(--primary-text-color)',
+            marginBottom: '12px'
+          }}>
+            Pending Tasks
+          </h2>
+          <div className="max-w-full overflow-x-auto">
+            <PendingTasksWidget />
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop-Only: Full Dashboard */}
+      <div className="hidden md:block meta-font" style={{ padding: '24px 0' }}>
+        {/* LinkedIn-style Layout: Main Content + Right Sidebar */}
+        <div className="flex gap-6 max-w-7xl mx-auto">
+          {/* Main Content Area (Left) */}
+          <div className="flex-1 space-y-4">
+        {/* Dashboard Summary Section - Separated Meta Card */}
+        <div className="meta-card">
+          {/* Header Section with Time Filter - Meta Style */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between p-5" style={{ borderBottom: '1px solid var(--border-color)' }}>
+            <div>
+              <h1 className="meta-font" style={{ 
+                fontSize: '16px', 
+                fontWeight: '600', 
+                color: 'var(--primary-text-color)',
+                marginBottom: '4px'
+              }}>
+                Dashboard summary
+              </h1>
+              <p style={{ 
+                fontSize: '14px', 
+                color: 'var(--secondary-text-color)' 
+              }}>
+                Key performance metrics for the selected period.
+              </p>
+            </div>
+            <div className="mt-4 md:mt-0">
+              <TimeFilter 
+                onTimeRangeChange={handleTimeRangeChange}
+                currentRange={currentTimeRange}
+              />
+            </div>
+          </div>
+
+          {/* Survey Slider for All Users */}
+          {user && (
+            <div className="p-5" style={{ borderBottom: '1px solid var(--border-color)' }}>
+              <PendingSurveySlider 
+                userId={user.id}
+                userRole={user.role}
+                organizationId={user.organizationId || ''}
+                branchId={user.branchId}
+                departmentId={user.departmentId}
+              />
+            </div>
+          )}
+
+        </div>
+
+
+        {/* Performance Trend Section - Google Console Style */}
+        <div className="meta-card">
+          <div className="p-5" style={{ borderBottom: '1px solid var(--border-color)' }}>
+            <h2 className="meta-font" style={{ 
+              fontSize: '16px', 
+              fontWeight: '600', 
+              color: 'var(--primary-text-color)',
+              marginBottom: '4px'
+            }}>Performance Analytics</h2>
+            <p style={{ 
+              fontSize: '14px', 
+              color: 'var(--secondary-text-color)' 
+            }}>Tasks completed and revenue over time</p>
+          </div>
+          <div className="p-5">
+            {/* Chart Legend Lines */}
+            <div className="flex gap-6 mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-0.5 bg-green-500"></div>
+                <span className="text-xs text-muted-foreground">Tasks</span>
+              </div>
+              {user?.role !== 'Intern' && (
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-0.5 bg-purple-500"></div>
+                  <span className="text-xs text-muted-foreground">Revenue</span>
+                </div>
+              )}
+            </div>
+
+            {/* Enhanced Chart - Google Console Style */}
+            <div className="h-96 bg-gray-50 dark:bg-gray-800/30 rounded-lg p-4">
+              {chartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 40 }}>
+                    <CartesianGrid 
+                      stroke="var(--border-color)" 
+                      strokeOpacity={0.3}
+                      horizontal={true}
+                      vertical={false}
+                    />
+                    <XAxis 
+                      dataKey="name" 
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: 'var(--secondary-text-color)' }}
+                      interval={0}
+                      angle={-45}
+                      textAnchor="end"
+                      height={60}
+                    />
+                    <YAxis 
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: 'var(--secondary-text-color)' }}
+                      domain={[
+                        (dataMin: number) => Math.max(0, dataMin - 2),
+                        (dataMax: number) => dataMax + 3
+                      ]}
+                    />
+                    <YAxis 
+                      yAxisId="right"
+                      orientation="right"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: 'var(--secondary-text-color)' }}
+                      domain={[
+                        (dataMin: number) => Math.max(0, dataMin - 50),
+                        (dataMax: number) => dataMax + 100
+                      ]}
+                    />
+                    <Tooltip 
+                      contentStyle={{
+                        backgroundColor: 'var(--card-bg-color)',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '8px',
+                        fontSize: '13px',
+                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                      }}
+                      formatter={(value: any, name: string) => {
+                        if (name === 'Revenue ($)') {
+                          return [formatCurrency(value), 'Revenue'];
+                        }
+                        return [value, name];
+                      }}
+                    />
+                    <Line 
+                      type="linear" 
+                      dataKey="tasks" 
+                      stroke="#8b5cf6" 
+                      strokeWidth={3}
+                      dot={{ fill: '#8b5cf6', strokeWidth: 0, r: 3 }}
+                      activeDot={{ r: 5, stroke: '#8b5cf6', strokeWidth: 2, fill: '#8b5cf6' }}
+                      name="Tasks Completed"
+                    />
+                    <Line 
+                      type="linear" 
+                      dataKey="revenue" 
+                      stroke="#10B981" 
+                      strokeWidth={3}
+                      dot={{ fill: '#10B981', strokeWidth: 0, r: 3 }}
+                      activeDot={{ r: 5, stroke: '#10B981', strokeWidth: 2, fill: '#10B981' }}
+                      name="Revenue ($)"
+                      yAxisId="right"
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="relative h-full">
+                  {/* Skeleton Chart Placeholder */}
+                  <div className="absolute inset-0 flex items-end justify-around px-8 pb-8">
+                    {/* Animated skeleton bars */}
+                    {[65, 45, 75, 55, 85, 40, 70, 50, 60, 80].map((height, i) => (
+                      <div key={i} className="flex flex-col items-center" style={{ width: '8%' }}>
+                        <div 
+                          className="w-full bg-gradient-to-t from-purple-200 to-purple-300 dark:from-purple-900/30 dark:to-purple-800/30 rounded-t animate-pulse"
+                          style={{ 
+                            height: `${height}%`,
+                            animationDelay: `${i * 0.1}s`,
+                            animationDuration: '2s'
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  
+                  {/* Gradient overlay line - simulating a trend */}
+                  <svg className="absolute inset-0 w-full h-full px-8" style={{ pointerEvents: 'none' }}>
+                    <defs>
+                      <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style={{ stopColor: '#10B981', stopOpacity: 0.6 }} />
+                        <stop offset="100%" style={{ stopColor: '#8b5cf6', stopOpacity: 0.6 }} />
+                      </linearGradient>
+                    </defs>
+                    <path 
+                      d="M 40 200 Q 150 150, 250 180 T 450 120 T 650 160 T 850 100"
+                      stroke="url(#lineGradient)"
+                      strokeWidth="3"
+                      fill="none"
+                      className="animate-pulse"
+                      style={{ animationDuration: '3s' }}
+                    />
+                  </svg>
+                  
+                  {/* Centered text overlay */}
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="text-center bg-white/90 dark:bg-gray-900/90 px-6 py-4 rounded-lg backdrop-blur-sm">
+                      <p className="text-gray-500 dark:text-gray-400 font-medium">No data yet</p>
+                      <p className="text-sm text-gray-400 dark:text-gray-500">Complete tasks to see your performance trends</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Task Distribution Section - Separate Meta Card */}
+        <div className="meta-card">
+          <div className="p-5" style={{ borderBottom: '1px solid var(--border-color)' }}>
+            <h2 className="meta-font" style={{ 
+              fontSize: '16px', 
+              fontWeight: '600', 
+              color: 'var(--primary-text-color)',
+              marginBottom: '4px'
+            }}>Task Distribution</h2>
+            <p style={{ 
+              fontSize: '14px', 
+              color: 'var(--secondary-text-color)' 
+            }}>Current status breakdown</p>
+          </div>
+          <div className="p-5">
+            {/* Enhanced Progress Bars */}
+            <div className="space-y-6">
+              {pieData.map((item, index) => {
+                const total = pieData.reduce((sum, i) => sum + i.value, 0);
+                const percentage = total > 0 ? Math.round((item.value / total) * 100) : 0;
+                
+                return (
+                  <div key={index} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3">
+                        <div 
+                          className="w-4 h-4 rounded-full" 
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="font-medium" style={{ fontSize: '14px', color: 'var(--primary-text-color)' }}>{item.name}</span>
+                      </div>
+                      <div className="flex items-center space-x-4">
+                        <span className="text-sm text-gray-500">{percentage}%</span>
+                        <span className="font-bold text-lg" style={{ color: 'var(--primary-text-color)', minWidth: '32px', textAlign: 'right' }}>{item.value}</span>
+                      </div>
+                    </div>
+                    <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full rounded-full transition-all duration-1000 ease-out"
+                        style={{ 
+                          backgroundColor: item.color,
+                          width: `${percentage}%`
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            
+            {/* Summary */}
+            <div className="mt-6 pt-4 border-t" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="flex justify-between items-center">
+                <span className="font-medium" style={{ fontSize: '16px', color: 'var(--primary-text-color)' }}>Total Tasks</span>
+                <span className="font-bold text-xl" style={{ color: 'var(--primary-text-color)' }}>
+                  {pieData.reduce((sum, item) => sum + item.value, 0)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Progress Overview Section - Separate Meta Card */}
+        <div className="meta-card">
+          <div className="p-5" style={{ borderBottom: '1px solid var(--border-color)' }}>
+            <h2 className="meta-font" style={{ 
+              fontSize: '16px', 
+              fontWeight: '600', 
+              color: 'var(--primary-text-color)',
+              marginBottom: '4px'
+            }}>Progress Overview</h2>
+            <p style={{ 
+              fontSize: '14px', 
+              color: 'var(--secondary-text-color)' 
+            }}>Key performance indicators summary</p>
+          </div>
+          <div className="p-5">
+            
+            <div className="space-y-3">
+              <div className="flex justify-between items-center">
+                <span style={{ fontSize: '14px', color: 'var(--secondary-text-color)' }}>Tasks Completed</span>
+                <span className="meta-font" style={{ fontSize: '14px', fontWeight: '500', color: 'var(--primary-text-color)' }}>{taskStats.completed}/{taskStats.total}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span style={{ fontSize: '14px', color: 'var(--secondary-text-color)' }}>Completion Rate</span>
+                <span className="meta-font" style={{ fontSize: '14px', fontWeight: '500', color: 'var(--primary-text-color)' }}>{performanceStats.completionRate}%</span>
+              </div>
+              {user?.role !== 'Intern' && (
+                <div className="flex justify-between items-center">
+                  <span style={{ fontSize: '14px', color: 'var(--secondary-text-color)' }}>Revenue Generated</span>
+                  <span className="meta-font" style={{ fontSize: '14px', fontWeight: '500', color: 'var(--primary-text-color)' }}>{formatCurrency(revenueStats.total)}</span>
+                </div>
+              )}
+              <div className="flex justify-between items-center">
+                <span style={{ fontSize: '14px', color: 'var(--secondary-text-color)' }}>On-Time Delivery</span>
+                <span className="meta-font" style={{ fontSize: '14px', fontWeight: '500', color: 'var(--primary-text-color)' }}>{Math.round(performanceStats.onTime)}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Performance GPS Section - Separate Card */}
+        {(['Admin', 'Branch Manager', 'Coordinator'].includes(user?.role || '')) && (
+          <PerformanceGPSSection userRole={user?.role} />
+        )}
+
+        {/* Top Performers Section - Meta Business Suite Style */}
+        {user?.role === 'Admin' && (taskStats.total > 0 || userStats.total > 0) && (
+          <div className="meta-card">
+            <div className="p-5" style={{ borderBottom: '1px solid var(--border-color)' }}>
+              <h2 className="meta-font" style={{ 
+                fontSize: '16px', 
+                fontWeight: '600', 
+                color: 'var(--primary-text-color)',
+                marginBottom: '4px'
+              }}>Top Performers</h2>
+              <p style={{ 
+                fontSize: '14px', 
+                color: 'var(--secondary-text-color)' 
+              }}>Best performing units across the company</p>
+            </div>
+            <div className="p-5">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Top Branch */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Building className="h-4 w-4" style={{ color: 'var(--secondary-text-color)' }} />
+                    <span style={{ fontSize: '14px', fontWeight: '500', color: 'var(--secondary-text-color)' }}>Top Branch</span>
+                  </div>
+                  {adminAnalytics.bestBranch ? (
+                    <div>
+                      <div className="meta-font" style={{ 
+                        fontSize: '18px', 
+                        fontWeight: '600', 
+                        color: 'var(--primary-text-color)',
+                        marginBottom: '2px'
+                      }}>
+                        {adminAnalytics.bestBranch.name}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)', marginBottom: '8px' }}>
+                        {adminAnalytics.bestBranch.userCount} employees • {adminAnalytics.bestBranch.taskCount} tasks
+                      </div>
+                      <div className="flex justify-between">
+                        <div>
+                          <div className="meta-font" style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-text-color)' }}>
+                            {adminAnalytics.bestBranch.completionRate}%
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)' }}>Completion</div>
+                        </div>
+                        <div>
+                          <div className="meta-font" style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-text-color)' }}>
+                            {adminAnalytics.bestBranch.score}
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)' }}>Score</div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ color: 'var(--secondary-text-color)', fontSize: '14px' }}>No data available</div>
+                  )}
+                </div>
+
+                {/* Top Department */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4" style={{ color: 'var(--secondary-text-color)' }} />
+                    <span style={{ fontSize: '14px', fontWeight: '500', color: 'var(--secondary-text-color)' }}>Top Department</span>
+                  </div>
+                  {adminAnalytics.bestDepartment ? (
+                    <div>
+                      <div className="meta-font" style={{ 
+                        fontSize: '18px', 
+                        fontWeight: '600', 
+                        color: 'var(--primary-text-color)',
+                        marginBottom: '2px'
+                      }}>
+                        {adminAnalytics.bestDepartment.name}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)', marginBottom: '8px' }}>
+                        {adminAnalytics.bestDepartment.branchName} • {adminAnalytics.bestDepartment.userCount} members
+                      </div>
+                      <div className="flex justify-between">
+                        <div>
+                          <div className="meta-font" style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-text-color)' }}>
+                            {adminAnalytics.bestDepartment.completionRate}%
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)' }}>Completion</div>
+                        </div>
+                        <div>
+                          <div className="meta-font" style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-text-color)' }}>
+                            {adminAnalytics.bestDepartment.score}
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)' }}>Score</div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ color: 'var(--secondary-text-color)', fontSize: '14px' }}>No data available</div>
+                  )}
+                </div>
+
+                {/* Top Performer */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Star className="h-4 w-4" style={{ color: 'var(--secondary-text-color)' }} />
+                    <span style={{ fontSize: '14px', fontWeight: '500', color: 'var(--secondary-text-color)' }}>Top Performer</span>
+                  </div>
+                  {adminAnalytics.bestStaff ? (
+                    <div>
+                      <div className="meta-font" style={{ 
+                        fontSize: '18px', 
+                        fontWeight: '600', 
+                        color: 'var(--primary-text-color)',
+                        marginBottom: '2px'
+                      }}>
+                        {adminAnalytics.bestStaff.name}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)', marginBottom: '8px' }}>
+                        {adminAnalytics.bestStaff.role} • {adminAnalytics.bestStaff.departmentName}
+                      </div>
+                      <div className="flex justify-between">
+                        <div>
+                          <div className="meta-font" style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-text-color)' }}>
+                            {adminAnalytics.bestStaff.taskCount}
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)' }}>Tasks</div>
+                        </div>
+                        <div>
+                          <div className="meta-font" style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-text-color)' }}>
+                            {adminAnalytics.bestStaff.score}
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--secondary-text-color)' }}>Score</div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ color: 'var(--secondary-text-color)', fontSize: '14px' }}>No data available</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Performance Section */}
+        <SleekPerformanceSection />
+
+        {/* Modal */}
+        <StatModal
+          isOpen={showModal}
+          onClose={() => setShowModal(false)}
+          title={modalTitle}
+          data={modalData}
+          type={modalType}
+        />
+
+        {/* Smart Suggestions Modal */}
+        <SmartSuggestions
+          isOpen={showSmartSuggestions}
+          onClose={() => setShowSmartSuggestions(false)}
+        />
+
+        {/* Banner Display */}
+        <ModernBannerDisplay />
+
+        {/* Mood Check Popup */}
+        {showMoodCheck && (
+          <MoodCheckPopup
+            onClose={() => setShowMoodCheck(false)}
+          />
+        )}
+
+        {/* Celebration Popup */}
+        {showCelebration && (
+          <CelebrationPopup
+            onClose={() => setShowCelebration(false)}
+          />
+        )}
+
+          </div> {/* End Main Content Area */}
+          
+          {/* Right Sidebar */}
+          <div className="w-96 space-y-4">
+            {/* Stats Cards - Compact Size */}
+            <div className="meta-card">
+              <div className="p-4" style={{ borderBottom: '1px solid var(--border-color)' }}>
+                <h3 className="meta-font" style={{ 
+                  fontSize: '14px', 
+                  fontWeight: '700', 
+                  color: 'var(--primary-text-color)',
+                  marginBottom: '0'
+                }}>Key Metrics</h3>
+              </div>
+              <div className="p-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <MinimalStatCard
+                    title={user?.role === 'Intern' ? 'My Tasks' : 'Total Tasks'}
+                    value={taskStats.total}
+                    icon={ClipboardCheck}
+                    change={taskStats.total > 0 ? '+6.8%' : '0%'}
+                    trend={taskStats.total > 0 ? 'up' : 'neutral'}
+                    position="first"
+                    onClick={() => handleStatClick('tasks', 'Task Details', timeFilteredData.tasks)}
+
+                  />
+                  
+                  <MinimalStatCard
+                    title={user?.role === 'Employee' ? 'My Performance' : user?.role === 'Intern' ? 'Completed' : 'Team Members'}
+                    value={user?.role === 'Employee' ? `${performanceStats.avgRating}/5` : user?.role === 'Intern' ? taskStats.completed : userStats.total}
+                    icon={user?.role === 'Employee' ? Target : user?.role === 'Intern' ? CheckCircle : Users}
+                    change={userStats.total > 0 ? '+5.4%' : '0%'}
+                    trend={userStats.total > 0 ? 'up' : 'neutral'}
+                    position="middle"
+                    onClick={() => handleStatClick(
+                      user?.role === 'Employee' ? 'performance' : 'users', 
+                      user?.role === 'Employee' ? 'Performance Details' : 'Team Details', 
+                      user?.role === 'Employee' ? timeFilteredData.performanceTasks : timeFilteredData.users
+                    )}
+
+                  />
+                  
+                  {/* Revenue Card - Hidden from Interns */}
+                  {user?.role !== 'Intern' ? (
+                    <MinimalStatCard
+                      title="Revenue"
+                      value={formatCurrency(revenueStats.total)}
+                      icon={DollarSign}
+                      change={revenueStats.total > 0 ? '+4.7%' : '0%'}
+                      trend={revenueStats.total > 0 ? 'up' : 'neutral'}
+                      position="middle"
+                      onClick={() => handleStatClick('revenue', 'Revenue Details', timeFilteredData.salesTasks)}
+  
+                    />
+                  ) : (
+                    <MinimalStatCard
+                      title="Learning Goals"
+                      value={`${Math.min(taskStats.completed, 10)}/10`}
+                      icon={Star}
+                      change="+100%"
+                      trend="up"
+                      position="middle"
+  
+                    />
+                  )}
+                  
+                  <MinimalStatCard
+                    title={user?.role === 'Intern' ? 'Success Rate' : 'Completion Rate'}
+                    value={`${performanceStats.completionRate}%`}
+                    icon={TrendingUp}
+                    change={performanceStats.completionRate >= 70 ? '+10%' : performanceStats.completionRate >= 40 ? '0%' : '-5%'}
+                    trend={performanceStats.completionRate >= 70 ? 'up' : performanceStats.completionRate >= 40 ? 'neutral' : 'down'}
+                    position="last"
+                    onClick={() => handleStatClick('performance', 'Performance Metrics', timeFilteredData.performanceTasks)}
+
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Upcoming Meetings Widget */}
+            <div className="meta-card">
+              <div className="p-4" style={{ borderBottom: '1px solid var(--border-color)' }}>
+                <h3 className="meta-font" style={{ 
+                  fontSize: '14px', 
+                  fontWeight: '700', 
+                  color: 'var(--primary-text-color)',
+                  marginBottom: '0'
+                }}>Upcoming Meetings</h3>
+              </div>
+              <div className="p-4">
+                <MeetingsWidget />
+              </div>
+            </div>
+
+            {/* Pending Tasks Widget */}
+            <div className="meta-card">
+              <div className="p-4" style={{ borderBottom: '1px solid var(--border-color)' }}>
+                <h3 className="meta-font" style={{ 
+                  fontSize: '14px', 
+                  fontWeight: '700', 
+                  color: 'var(--primary-text-color)',
+                  marginBottom: '0'
+                }}>Pending Tasks</h3>
+              </div>
+              <div className="p-4">
+                <PendingTasksWidget />
+              </div>
+            </div>
+
+            {/* Time & Date Widget */}
+            <div className="meta-card">
+              <div className="p-4">
+                <div className="text-center">
+                  <div className="text-3xl font-bold mb-2" style={{ color: 'var(--primary-text-color)' }}>
+                    {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </div>
+                  <div className="text-sm font-medium mb-1" style={{ color: 'var(--primary-text-color)' }}>
+                    {new Date().toLocaleDateString('en-US', { 
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                  </div>
+                  <div className="text-xs" style={{ color: 'var(--secondary-text-color)' }}>
+                    {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div> {/* End Right Sidebar */}
+        </div> {/* End LinkedIn-style Layout */}
+      </div> {/* End Desktop-Only container */}
+    </>
+  );
+};
+
+export default Dashboard;

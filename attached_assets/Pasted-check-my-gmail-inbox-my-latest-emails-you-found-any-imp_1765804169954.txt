@@ -1,0 +1,36 @@
+check my gmail inbox. my latest emails, you found any important email?
+### Ranked Emails by Urgency:
+
+1. **FROM: Replit <notifications@replit.com> (New card ending in 8770 added)**
+   - **Reason:** This indicates a new payment method has been added to your account, which may require verification or action to ensure security.
+
+2. **FROM: Replit <notifications@replit.com> (New card ending in 3117 added)**
+   - **Reason:** Similar to the first email, this also indicates a new payment method. Immediate attention is needed to verify if this was authorized.
+
+3. **FROM: MashreqAlerts@mashreq.com (Transaction Confirmation on Mashreq Card)**
+   - **Reason:** This email confirms a transaction on your bank card. If it’s unauthorized, it requires prompt action to prevent fraud.
+
+4. **FROM: Replit <receipts+acct_15YpNsJAmnYVOvfn@stripe.com> (Receipt)**
+   - **Reason:** While not urgent, it’s important to keep track of receipts for accounting purposes. Review if necessary.
+
+5. **FROM: AfriSight Team <members@afrisight.com> (Survey Invitation)**
+   - **Reason:** This is a low-priority email. Participation may be beneficial but is not time-sensitive.
+
+6. **FROM: Binance <do_not_reply@mailersp1.binance.com> (Puzzle for rewards)**
+   - **Reason:** This is a promotional email and does not require immediate attention.
+
+7. **FROM: "Translator's Network International" <notification@tniglobal.org> (Welcome Email)**
+   - **Reason:** This is a general welcome message with no immediate action required.
+
+8. **FROM: Creative Market <hello@creativemarket.com> (Winter Wonderland)**
+   - **Reason:** This is a promotional email and does not require immediate attention.
+
+9. **FROM: Tumblr <no-reply@tumblr.com> (Trending Blogs)**
+   - **Reason:** This is a non-urgent promotional email with no required action.
+
+10. **FROM: "Peter A. McCullough, MD, MPH from FOCAL POINTS"**
+    - **Reason:** This is an informational email and can be reviewed at your convenience. 
+
+### Action Items:
+- **Verify new payment methods from Replit.**
+- **Check the transaction on your Mashreq card for any unauthorized activity.**

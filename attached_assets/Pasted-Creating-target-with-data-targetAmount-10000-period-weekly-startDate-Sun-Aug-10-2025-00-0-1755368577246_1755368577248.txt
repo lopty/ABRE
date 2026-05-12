@@ -1,0 +1,51 @@
+Creating target with data: {targetAmount: '10000', period: 'weekly', startDate: Sun Aug 10 2025 00:00:00 GMT+0400 (Gulf Standard Time), endDate: Sat Aug 16 2025 23:59:59 GMT+0400 (Gulf Standard Time), status: 'active'}
+queryClient.ts:51 Making API request: {url: '/api/crm/sales-targets', method: 'POST', headers: {…}, hasToken: true}
+SubscriptionContext.tsx:181 🔒 SUBSCRIPTION STATE WITH TRIAL SUPPORT: {plan: 'enterprise', effectivePlan: 'enterprise', hasTrialAccess: false, isTrialExpired: false, trialDaysRemaining: 0}
+SubscriptionContext.tsx:252 🎯 FEATURE ACCESS DEBUG: {plan: 'enterprise', isPro: true, hasProAccess: true, isSubscribed: true, analyticsAccess: true, …}
+SubscriptionContext.tsx:181 🔒 SUBSCRIPTION STATE WITH TRIAL SUPPORT: {plan: 'enterprise', effectivePlan: 'enterprise', hasTrialAccess: false, isTrialExpired: false, trialDaysRemaining: 0}
+SubscriptionContext.tsx:252 🎯 FEATURE ACCESS DEBUG: {plan: 'enterprise', isPro: true, hasProAccess: true, isSubscribed: true, analyticsAccess: true, …}
+queryClient.ts:53 
+            
+            
+           POST https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/api/crm/sales-targets 500 (Internal Server Error)
+apiRequest @ queryClient.ts:53
+handleTargetSubmit @ AdminSalesTargets.tsx:226
+callCallback2 @ chunk-RPCDYKBN.js?v=e34aa917:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=e34aa917:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=e34aa917:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=e34aa917:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=e34aa917:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=e34aa917:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=e34aa917:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=e34aa917:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=e34aa917:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=e34aa917:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=e34aa917:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=e34aa917:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=e34aa917:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=e34aa917:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=e34aa917:5449Understand this error
+queryClient.ts:55 API response: {status: 500, statusText: 'Internal Server Error'}
+queryClient.ts:92 API error: {status: 500, message: 'Failed to create sales target'}
+apiRequest @ queryClient.ts:92
+await in apiRequest
+handleTargetSubmit @ AdminSalesTargets.tsx:226
+callCallback2 @ chunk-RPCDYKBN.js?v=e34aa917:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=e34aa917:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=e34aa917:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=e34aa917:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=e34aa917:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=e34aa917:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=e34aa917:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=e34aa917:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=e34aa917:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=e34aa917:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=e34aa917:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=e34aa917:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=e34aa917:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=e34aa917:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=e34aa917:5449Understand this error
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: support@teamitsuite.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: support@teamitsuite.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: support@teamitsuite.com Verified: true
+EmailVerificationBanner.tsx:16 EmailVerificationBanner - User: support@teamitsuite.com Verified: true

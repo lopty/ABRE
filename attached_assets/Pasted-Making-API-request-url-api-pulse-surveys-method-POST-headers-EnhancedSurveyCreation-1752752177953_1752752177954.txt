@@ -1,0 +1,73 @@
+Making API request: {url: '/api/pulse-surveys', method: 'POST', headers: {…}}
+EnhancedSurveyCreationModal.tsx:102 Survey Modal Debug: {user: '2479e3c9-7159-436f-97d6-9808a5a1c5c8', userRole: 'Admin', branches: 3, departments: 4, employees: 7, …}
+EnhancedSurveyCreationModal.tsx:102 Survey Modal Debug: {user: '2479e3c9-7159-436f-97d6-9808a5a1c5c8', userRole: 'Admin', branches: 3, departments: 4, employees: 7, …}
+queryClient.ts:35 
+            
+            
+           POST https://bdfc4f8f-953b-4658-9983-74569a3ff68a-00-2v6wx4c36ilng.janeway.replit.dev/api/pulse-surveys 500 (Internal Server Error)
+apiRequest @ queryClient.ts:35
+handleSubmit @ EnhancedSurveyCreationModal.tsx:265
+(anonymous) @ chunk-4BFJKWC4.js?v=201d9077:1465
+await in (anonymous)
+callCallback2 @ chunk-RPCDYKBN.js?v=201d9077:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=201d9077:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=201d9077:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=201d9077:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=201d9077:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=201d9077:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=201d9077:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=201d9077:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=201d9077:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=201d9077:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=201d9077:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=201d9077:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=201d9077:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=201d9077:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=201d9077:5449Understand this error
+queryClient.ts:37 API response: {status: 500, statusText: 'Internal Server Error'}
+queryClient.ts:41 API error: {message: 'Failed to create pulse survey'}
+apiRequest @ queryClient.ts:41
+await in apiRequest
+handleSubmit @ EnhancedSurveyCreationModal.tsx:265
+(anonymous) @ chunk-4BFJKWC4.js?v=201d9077:1465
+await in (anonymous)
+callCallback2 @ chunk-RPCDYKBN.js?v=201d9077:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=201d9077:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=201d9077:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=201d9077:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=201d9077:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=201d9077:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=201d9077:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=201d9077:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=201d9077:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=201d9077:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=201d9077:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=201d9077:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=201d9077:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=201d9077:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=201d9077:5449Understand this error
+EnhancedSurveyCreationModal.tsx:277 Error creating survey: Error: 500: Failed to create pulse survey
+    at apiRequest (queryClient.ts:42:11)
+    at async handleSubmit (EnhancedSurveyCreationModal.tsx:265:7)
+    at async chunk-4BFJKWC4.js?v=201d9077:1465:9
+handleSubmit @ EnhancedSurveyCreationModal.tsx:277
+await in handleSubmit
+(anonymous) @ chunk-4BFJKWC4.js?v=201d9077:1465
+await in (anonymous)
+callCallback2 @ chunk-RPCDYKBN.js?v=201d9077:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=201d9077:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=201d9077:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=201d9077:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=201d9077:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=201d9077:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=201d9077:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=201d9077:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=201d9077:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=201d9077:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=201d9077:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=201d9077:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=201d9077:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=201d9077:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=201d9077:5449Understand this error
+EnhancedSurveyCreationModal.tsx:102 Survey Modal Debug: {user: '2479e3c9-7159-436f-97d6-9808a5a1c5c8', userRole: 'Admin', branches: 3, departments: 4, employees: 7, …}
+EnhancedSurveyCreationModal.tsx:102 Survey Modal Debug: {user: '2479e3c9-7159-436f-97d6-9808a5a1c5c8', userRole: 'Admin', branches: 3, departments: 4, employees: 7, …}

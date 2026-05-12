@@ -1,0 +1,25 @@
+i noticed that aria does not show employees or assignees crm issues, and does not help them diagnose and fix crm leads issues
+
+i noticed that aria generation of stats are only one type shallow. those flow chat it generate in the chat interface. yes that is good but atleast aria should different types of reports too if manager ask. what 5 types of reports you think aria can generate. and when i mean graphs i mean good graphs like the graph that show on google were currency fluctuates. not charts only. even if charts aria should explain report not shallow or generic and not too many writup but rather visual charts
+
+next i noticed aria does not like to remind employees via telegram. especially when things like meetings is approaching, 
+and also for somethings if employee wants aria to remind them of something at a point in time, aria should also be able to. just cashual chat and the aria remember to remind them.if i say everyday this time then fine, if i say just this time then fine, 
+
+i also noticed that aria does not log summery of what it is helping employees overcome. in case manager ask, aria should be able to say what issues he is currently handline with emploees or the ones he has fixed over that time
+
+i just noticed that for meetings, we need to add a way when we schedule meeting, we can add guest email. and the guest should receive notification. and also the meeting should sync to their google calendar if they have it. or it should go with the email add to your google calendar....
+
+then manually too we should be able to add guests when scheduling meeting so we add their email and the platform invite them
+
+When we schedule meeting on telegram it records in utc time not our timezone
+
+in the organization structure page, there use to be a place to add branch or department. but that button is no more.
+
+i wanted to remove google sensitive scopes from my system and instead try to make the system connects to business mails. so it can read their emails and notify user as it does now if it find important. like you click connect email, it will try to autodetect your nameserver or domain provider and then ask you to put credentials base on that provider. once you put it connects
+
+i don't know also if we can be able to send email to clients from our system in the crm like i can just click a button and aria check end to end conversation. if no conversation has started from us to that leads then aria will know what to draft. but if it sees conversation. it will know what to draft like that. i want for instance  one can ask aria to send follow up, then it does or to reach out and stuff.
+
+lastly i want to be able to connect the crm to inventories lke website maybe in the aria knowledge so that if aria is talking to customer, he can easily recommend by finding in thoseinventories. like i put service links in the aria knowledge or websits. then when omoen ask how much is this or what do you have for this, or what cars do you have. aria can just do a quick run and then check inventory that has that stuff and then know what to say to client. like that. so it brings update from the leads to us and vise versa too.
+
+if you understand these things let me know.  am removing google sensitive scope now because i don't have money to spend on security verification. and i don't think we need google that much for reading mails. we can go with business mails. if you don't have it then not our fault
+

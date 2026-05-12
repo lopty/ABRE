@@ -1,0 +1,106 @@
+Hello! I'm Aria, your AI workplace wellness assistant. I'm here to help you with any workplace concerns, problems, or suggestions you'd like to discuss. This is a confidential space where you can share what's on your mind.
+
+💡 Quick tip: After we chat, you can easily submit a formal report using the '📋 Report a Problem' button that appears below. What would you like to talk about today?
+11:35:30 AM
+hi
+11:35:34 AM
+Aria
+Hello! How can I assist you today? If you have any questions or need help with something specific, feel free to let me know.
+11:35:35 AM
+I want to add a new user to our team. Please help me add them with the proper details and generate their credentials.
+11:35:47 AM
+Aria
+Absolutely, I'd be happy to help you with that. Let's go through the process step-by-step:
+
+Step 1: Collect Required Information
+
+
+1. Name: Please provide the full name of the new user.
+2. Email: We'll need their work email address for communication and login purposes.
+3. Role: What role will this user have within the Operations department?
+4. Department/Branch: Since you're an admin for the Operations department in the Dubai branch, we'll make sure they're added to the correct area.
+
+Step 2: Validate Subscription Limits and Role Permissions
+
+
+- Current Users: 7 out of 50
+- Available Slots: 43
+
+You have plenty of slots available, so we're good to proceed with adding a new user.
+
+Step 3: Generate Secure Credentials
+
+
+Once we have the user's details, I'll generate a secure password for them. This will ensure they can safely log into our system.
+
+Step 4: Explain Next Steps for User Onboarding
+
+
+After the user is created, you can guide them through the onboarding process, which includes:
+
+- Logging in with their credentials
+- Setting up their profile
+- Reviewing any department-specific guidelines or resources
+
+Step 5: Offer to Create the User
+
+
+Once you provide the necessary information, I'll ask if you'd like me to go ahead and create the user in the system.
+
+Could you please provide the details for the new user?
+11:35:53 AM
+Evelyn Mbah
+11:36:13 AM
+Aria
+Great! We have the name: Evelyn Mbah. Now, let's gather a bit more information to complete the process:
+
+1. Email: What is Evelyn's work email address?
+2. Role: What specific role will Evelyn have within the Operations department?
+
+Once I have these details, I'll proceed with generating her credentials and completing the setup.
+11:36:15 AM
+evelynmbah@gmail.com, marketing manager, add to my department
+11:36:44 AM
+Aria
+Thank you for providing the details. Let's proceed with setting up Evelyn Mbah as a new user in the Operations department, specifically as a Marketing Manager. Here's what I'll do next:
+
+User Setup
+
+
+1. Full Name: Evelyn Mbah
+2. Email: evelynmbah@gmail.com
+3. Role: Marketing Manager
+4. Department: Operations, Dubai Branch
+
+Credential Generation
+
+
+I'll generate a temporary secure password for Evelyn. She will be prompted to change this password upon her first login to ensure security.
+
+Next Steps
+
+
+1. Account Creation: I'll set up Evelyn's account in the system.
+2. Welcome Email: Evelyn will receive a welcome email with her login details and instructions on how to complete her profile setup.
+
+Shall I go ahead and create Evelyn's account now?
+11:36:48 AM
+yes
+11:37:17 AM
+Aria
+🎯 Ready to Create 1 User
+
+Department: Operations
+Branch: No Branch
+
+📋 User Preview:
+
+1. Collect Required
+• Email: evelynmbah@gmail.com
+• Job Title: Marketing Manager
+• Generated Password: Ji2wLpOPrHBp
+
+🚀 Ready to Execute: All user data has been validated and passwords generated. Use the action button below to create all users at once.
+
+ACTION_BUTTON:CREATE_USERS:[{"name":"Collect Required","email":"evelynmbah@gmail.com","jobTitle":"Marketing Manager","departmentId":"144b3a83-09ea-40ce-a4e0-8d5d56974bf8","branchId":null}]
+11:37:21 AM
