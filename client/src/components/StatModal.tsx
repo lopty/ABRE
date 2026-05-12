@@ -247,7 +247,7 @@ const StatModal: React.FC<StatModalProps> = ({ isOpen, onClose, title, data, typ
                     <div key={task.id || index} className="flex items-center justify-between p-3 bg-gray-700/50 rounded-lg">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">{task.title}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Revenue: ${parseFloat(task.salesApproved || 0).toFixed(2)}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Revenue: AED {parseFloat(task.salesApproved || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                       </div>
                       <span className={`px-2 py-1 text-xs font-medium rounded-full ${
                         task.status === 'Completed' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' :

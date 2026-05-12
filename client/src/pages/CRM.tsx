@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApiOptimized as useApi, apiCallOptimized as apiCall } from '../hooks/useApiOptimized';
 import { useAuth } from '../contexts/AuthContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
-import { useCurrency, SUPPORTED_CURRENCIES } from '../contexts/CurrencyContext';
+import { useCurrency } from '../contexts/CurrencyContext';
 import CurrencySelector from '../components/CurrencySelector';
 import toast from 'react-hot-toast';
 import { 
@@ -42,7 +42,7 @@ const CRM: React.FC = () => {
   const navigate = useNavigate();
   const { user, token } = useAuth();
   const { isSubscribed } = useSubscription();
-  const { formatCurrency, currentCurrency, exchangeRates } = useCurrency();
+  const { formatCurrency, currentCurrency } = useCurrency();
   
   // Get subscription data
   const { data: subscriptionData } = useApi('/api/subscription');
@@ -2218,20 +2218,10 @@ const CRM: React.FC = () => {
                   Expected Deal Value
                 </label>
                 
-                {/* Currency Selector */}
                 <div className="mb-2">
-                  <select
-                    value={formData.currency}
-                    onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                    className="px-3 py-2 border border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm max-w-xs"
-                    style={{ backgroundColor: 'var(--card-bg-color)' }}
-                  >
-                    {SUPPORTED_CURRENCIES.map(currency => (
-                      <option key={currency.code} value={currency.code}>
-                        {currency.symbol} {currency.code}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-gray-700 border border-gray-600 text-sm font-medium text-gray-300">
+                    AED — UAE Dirham
+                  </span>
                 </div>
                 
                 <input
@@ -2242,10 +2232,10 @@ const CRM: React.FC = () => {
                   value={formData.value}
                   onChange={(e) => setFormData({ ...formData, value: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Enter deal value in selected currency"
+                  placeholder="Enter deal value in AED"
                 />
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Enter the value in your preferred currency. The system will handle conversions automatically.
+                  Enter the value in AED (UAE Dirham).
                 </p>
               </div>
               
@@ -2484,35 +2474,10 @@ const CRM: React.FC = () => {
                   Expected Deal Value
                 </label>
                 
-                {/* Currency Selector */}
                 <div className="mb-2">
-                  <select
-                    value={formData.currency}
-                    onChange={(e) => {
-                      const newCurrency = e.target.value;
-                      const oldCurrency = formData.currency;
-                      const currentValue = parseFloat(formData.value || '0');
-                      
-                      const oldRate = exchangeRates[oldCurrency] || 1;
-                      const newRate = exchangeRates[newCurrency] || 1;
-                      
-                      const valueInUSD = currentValue / oldRate;
-                      const convertedValue = valueInUSD * newRate;
-                      
-                      setFormData({ 
-                        ...formData, 
-                        currency: newCurrency,
-                        value: convertedValue.toFixed(2)
-                      });
-                    }}
-                    className="px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 text-sm max-w-xs"
-                  >
-                    {SUPPORTED_CURRENCIES.map(currency => (
-                      <option key={currency.code} value={currency.code}>
-                        {currency.symbol} {currency.code}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-[var(--theme-bg-secondary)] border border-[var(--theme-bg-tertiary)] text-sm font-medium text-gray-300">
+                    AED — UAE Dirham
+                  </span>
                 </div>
                 
                 <input
@@ -2523,10 +2488,10 @@ const CRM: React.FC = () => {
                   value={formData.value}
                   onChange={(e) => setFormData({ ...formData, value: e.target.value })}
                   className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  placeholder="Enter deal value in selected currency"
+                  placeholder="Enter deal value in AED"
                 />
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Enter the value in your preferred currency. The system will handle conversions automatically.
+                  Enter the value in AED (UAE Dirham).
                 </p>
               </div>
               
