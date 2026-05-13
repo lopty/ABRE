@@ -32,7 +32,8 @@ import {
   AlertTriangle,
   Bell,
   Zap,
-  Users
+  Users,
+  ArrowRight
 } from 'lucide-react';
 import PremiumIcon from '../components/PremiumIcon';
 import { CRMSmartSuggestionEngine, type CRMSuggestion } from '../utils/crmSmartSuggestions';
@@ -56,6 +57,10 @@ const CRM: React.FC = () => {
   const [selectedClient, setSelectedClient] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [showSendToLeadsModal, setShowSendToLeadsModal] = useState(false);
+  const [sendToLeadsClient, setSendToLeadsClient] = useState<any>(null);
+  const [sendToLeadsDealType, setSendToLeadsDealType] = useState('secondary');
+  const [isSendingToLeads, setIsSendingToLeads] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
   const [contactModalClient, setContactModalClient] = useState<any>(null);
   const [showMessageModal, setShowMessageModal] = useState(false);
@@ -86,6 +91,29 @@ const CRM: React.FC = () => {
   const getTagColor = (tag: string, index: number) => {
     const colorIndex = index % tagColors.length;
     return tagColors[colorIndex];
+  };
+
+  const handleSendToLeads = async () => {
+    if (!sendToLeadsClient) return;
+    setIsSendingToLeads(true);
+    try {
+      await apiCall('/api/leads', {
+        method: 'POST',
+        body: { clientId: sendToLeadsClient.id, dealType: sendToLeadsDealType },
+        token: token!,
+      });
+      toast.success(`${sendToLeadsClient.name} added to Leads`);
+      setShowSendToLeadsModal(false);
+      setSendToLeadsClient(null);
+    } catch (error: any) {
+      if (error.message?.includes('409') || error.message?.includes('already') || error.message?.includes('conflict')) {
+        toast.error('This client already has a lead with that deal type');
+      } else {
+        toast.error(error.message || 'Failed to create lead');
+      }
+    } finally {
+      setIsSendingToLeads(false);
+    }
   };
   
   // Smart suggestions state
@@ -1644,6 +1672,17 @@ const CRM: React.FC = () => {
                   
                   <div className="col-span-2">
                     <div className="flex items-center space-x-1">
+                      <button
+                        onClick={() => {
+                          setSendToLeadsClient(client);
+                          setSendToLeadsDealType('secondary');
+                          setShowSendToLeadsModal(true);
+                        }}
+                        className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-emerald-500 transition-colors"
+                        title="Send to Leads"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
                       {canAnalyzeClient(client) && (
                         <button
                           onClick={() => navigate(`/workboard/${client.id}`)}
@@ -3482,6 +3521,67 @@ const CRM: React.FC = () => {
                   <>
                     <Mail className="w-4 h-4" />
                     Send Message
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      , document.body)}
+
+      {/* Send to Leads Modal */}
+      {showSendToLeadsModal && sendToLeadsClient && ReactDOM.createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowSendToLeadsModal(false)}>
+          <div className="bg-[var(--theme-bg-primary)] border border-white/10 rounded-xl shadow-2xl w-full max-w-sm mx-4 p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-semibold text-white">Send to Leads</h3>
+              <button onClick={() => setShowSendToLeadsModal(false)} className="text-gray-400 hover:text-white transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-gray-400 mb-4">
+              Create a lead for <span className="text-white font-medium">{sendToLeadsClient.name}</span>. Select the deal type to continue.
+            </p>
+            <div className="mb-5">
+              <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wider">Deal Type</label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { value: 'secondary', label: 'Secondary Market' },
+                  { value: 'offplan', label: 'Off-Plan' },
+                  { value: 'rental', label: 'Rental' },
+                ].map((type) => (
+                  <button
+                    key={type.value}
+                    onClick={() => setSendToLeadsDealType(type.value)}
+                    className={`py-2 px-2 rounded-lg text-xs font-medium border transition-colors text-center ${
+                      sendToLeadsDealType === type.value
+                        ? 'bg-emerald-600/30 border-emerald-500 text-emerald-300'
+                        : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'
+                    }`}
+                  >
+                    {type.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowSendToLeadsModal(false)}
+                className="flex-1 py-2 rounded-lg border border-white/10 text-sm text-gray-300 hover:bg-white/5 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSendToLeads}
+                disabled={isSendingToLeads}
+                className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-sm text-white font-medium transition-colors flex items-center justify-center gap-2"
+              >
+                {isSendingToLeads ? (
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <ArrowRight className="w-4 h-4" />
+                    Add to Leads
                   </>
                 )}
               </button>

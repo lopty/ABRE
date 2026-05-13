@@ -3,7 +3,7 @@ import { useApiOptimized as useApi, apiCallOptimized as apiCall } from '../hooks
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrency } from '../contexts/CurrencyContext';
 import toast from 'react-hot-toast';
-import { Plus, X, ChevronRight, Save, AlertCircle, Users, Flame, CheckCircle, XCircle } from 'lucide-react';
+import { Plus, X, ChevronRight, Save, AlertCircle, Users, Flame, CheckCircle, XCircle, ArrowRight } from 'lucide-react';
 import {
   PROPERTY_TYPE_OPTIONS,
   PURPOSE_OPTIONS,
@@ -556,6 +556,10 @@ function LeadDetailPanel({ lead, users, onClose, onSaved, token }: LeadDetailPan
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [areaInput, setAreaInput] = useState('');
+  const [showConvertModal, setShowConvertModal] = useState(false);
+  const [convertDealType, setConvertDealType] = useState(lead.dealType || 'secondary');
+  const [convertStage, setConvertStage] = useState('');
+  const [isConverting, setIsConverting] = useState(false);
 
   const [form, setForm] = useState({
     stage: lead.stage || 'new',
@@ -655,6 +659,62 @@ function LeadDetailPanel({ lead, users, onClose, onSaved, token }: LeadDetailPan
       toast.error(err.message || 'Failed to update lead');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const DEAL_STAGES: Record<string, Array<{ value: string; label: string }>> = {
+    secondary: [
+      { value: 'offer_made', label: 'Offer Made' },
+      { value: 'negotiation', label: 'Negotiation' },
+      { value: 'offer_accepted', label: 'Offer Accepted' },
+      { value: 'contract_a_signed', label: 'Contract A Signed' },
+      { value: 'mou_signed', label: 'MOU Signed' },
+      { value: 'deposit_collected', label: 'Deposit Collected' },
+      { value: 'dld_transfer', label: 'DLD Transfer' },
+      { value: 'commission_received', label: 'Commission Received' },
+    ],
+    offplan: [
+      { value: 'unit_reserved', label: 'Unit Reserved' },
+      { value: 'booking_form_signed', label: 'Booking Form Signed' },
+      { value: 'oqood_issued', label: 'OQOOD Issued' },
+      { value: 'spa_signed', label: 'SPA Signed' },
+      { value: 'installment_tracking', label: 'Installment Tracking' },
+      { value: 'handover', label: 'Handover' },
+      { value: 'commission_paid', label: 'Commission Paid' },
+    ],
+    rental: [
+      { value: 'viewing_scheduled', label: 'Viewing Scheduled' },
+      { value: 'offer_submitted', label: 'Offer Submitted' },
+      { value: 'offer_accepted', label: 'Offer Accepted' },
+      { value: 'tenancy_contract_signed', label: 'Tenancy Contract Signed' },
+      { value: 'commission_received', label: 'Commission Received' },
+    ],
+  };
+
+  const defaultStage = (dealType: string) => DEAL_STAGES[dealType]?.[0]?.value || '';
+
+  const handleConvertToDeal = async () => {
+    const stage = convertStage || defaultStage(convertDealType);
+    setIsConverting(true);
+    try {
+      await apiCall('/api/deals', {
+        method: 'POST',
+        body: {
+          title: `${lead.clientName} — ${convertDealType === 'secondary' ? 'Secondary Market' : convertDealType === 'offplan' ? 'Off-Plan' : 'Rental'}`,
+          clientId: lead.clientId,
+          leadId: lead.id,
+          dealType: convertDealType,
+          stage,
+        },
+        token,
+      });
+      toast.success('Deal created successfully');
+      setShowConvertModal(false);
+      onSaved();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to create deal');
+    } finally {
+      setIsConverting(false);
     }
   };
 
@@ -764,12 +824,38 @@ function LeadDetailPanel({ lead, users, onClose, onSaved, token }: LeadDetailPan
           <span style={{ fontSize: '16px', fontWeight: 600, color: 'hsl(var(--text-primary))' }}>
             Lead Details
           </span>
-          <button
-            onClick={onClose}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--text-secondary))', padding: '4px', display: 'flex' }}
-          >
-            <X size={20} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              onClick={() => {
+                setConvertDealType(lead.dealType || 'secondary');
+                setConvertStage('');
+                setShowConvertModal(true);
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                backgroundColor: 'hsl(var(--primary))',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 'var(--radius)',
+                fontSize: '13px',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+              title="Convert to Deal"
+            >
+              <ArrowRight size={14} />
+              Convert to Deal
+            </button>
+            <button
+              onClick={onClose}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--text-secondary))', padding: '4px', display: 'flex' }}
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -1095,6 +1181,151 @@ function LeadDetailPanel({ lead, users, onClose, onSaved, token }: LeadDetailPan
           </button>
         </div>
       </div>
+
+      {/* Convert to Deal Modal */}
+      {showConvertModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 200,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(4px)',
+          }}
+          onClick={() => setShowConvertModal(false)}
+        >
+          <div
+            style={{
+              backgroundColor: 'hsl(var(--surface-raised))',
+              border: '1px solid hsl(var(--border))',
+              borderRadius: '12px',
+              boxShadow: '0 24px 48px rgba(0,0,0,0.4)',
+              width: '100%',
+              maxWidth: '400px',
+              margin: '0 16px',
+              padding: '24px',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+              <span style={{ fontSize: '16px', fontWeight: 600, color: 'hsl(var(--text-primary))' }}>Convert to Deal</span>
+              <button onClick={() => setShowConvertModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--text-secondary))', padding: '4px', display: 'flex' }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <p style={{ fontSize: '13px', color: 'hsl(var(--text-secondary))', marginBottom: '20px', lineHeight: 1.5 }}>
+              Create a deal for <strong style={{ color: 'hsl(var(--text-primary))' }}>{lead.clientName}</strong>. Choose the deal type and starting stage.
+            </p>
+
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'hsl(var(--text-secondary))', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Deal Type
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                {[
+                  { value: 'secondary', label: 'Secondary Market' },
+                  { value: 'offplan', label: 'Off-Plan' },
+                  { value: 'rental', label: 'Rental' },
+                ].map((type) => (
+                  <button
+                    key={type.value}
+                    onClick={() => { setConvertDealType(type.value); setConvertStage(''); }}
+                    style={{
+                      padding: '8px 6px',
+                      borderRadius: '8px',
+                      border: convertDealType === type.value ? '1px solid hsl(var(--primary))' : '1px solid hsl(var(--border))',
+                      backgroundColor: convertDealType === type.value ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--surface-active))',
+                      color: convertDealType === type.value ? 'hsl(var(--primary))' : 'hsl(var(--text-secondary))',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {type.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '24px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'hsl(var(--text-secondary))', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Starting Stage
+              </label>
+              <select
+                value={convertStage || defaultStage(convertDealType)}
+                onChange={(e) => setConvertStage(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  backgroundColor: 'hsl(var(--surface-active))',
+                  border: '1px solid hsl(var(--border))',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  color: 'hsl(var(--text-primary))',
+                  outline: 'none',
+                  appearance: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                {(DEAL_STAGES[convertDealType] || []).map((s) => (
+                  <option key={s.value} value={s.value}>{s.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                onClick={() => setShowConvertModal(false)}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  backgroundColor: 'transparent',
+                  border: '1px solid hsl(var(--border))',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: 500,
+                  color: 'hsl(var(--text-primary))',
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConvertToDeal}
+                disabled={isConverting}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  backgroundColor: 'hsl(var(--primary))',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: 500,
+                  color: '#fff',
+                  cursor: isConverting ? 'not-allowed' : 'pointer',
+                  opacity: isConverting ? 0.7 : 1,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                }}
+              >
+                {isConverting ? 'Creating...' : (
+                  <>
+                    <ArrowRight size={14} />
+                    Create Deal
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
