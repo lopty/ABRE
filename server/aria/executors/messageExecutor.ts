@@ -152,7 +152,7 @@ async function sendViaBusinessOrMailgun(
   }
 
   try {
-    await sendEmail({
+    const sent = await sendEmail({
       to,
       from: `${senderName} via ${companyName} <noreply@${process.env.MAILGUN_DOMAIN || 'albaselrealestate.ae'}>`,
       subject: threadedSubject,
@@ -161,6 +161,9 @@ async function sendViaBusinessOrMailgun(
       inReplyTo: threading.inReplyTo,
       references: threading.references,
     });
+    if (!sent) {
+      return { success: false, method: 'mailgun', error: 'Mailgun rejected the email — check API key and domain configuration' };
+    }
     return { success: true, method: 'mailgun' };
   } catch (err) {
     return { success: false, method: 'mailgun', error: String(err) };

@@ -3,6 +3,34 @@ import { createServer } from "http";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { seedAdminAccount } from "./seed-admin";
+import { spawn, type ChildProcess } from "child_process";
+import path from "path";
+
+function startScraperService(): ChildProcess {
+  const scraperDir = path.resolve("scraper");
+  const proc = spawn("python3", ["-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8099", "--log-level", "warning"], {
+    cwd: scraperDir,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  proc.stdout?.on("data", (d) => console.log(`[Scraper] ${d.toString().trim()}`));
+  proc.stderr?.on("data", (d) => {
+    const msg = d.toString().trim();
+    if (msg) console.log(`[Scraper] ${msg}`);
+  });
+  proc.on("exit", (code) => {
+    if (code !== 0 && code !== null) {
+      console.warn(`[Scraper] Exited (code ${code}), restarting in 5s...`);
+      setTimeout(startScraperService, 5000);
+    }
+  });
+  proc.on("error", (err) => {
+    console.error(`[Scraper] Failed to start: ${err.message}`);
+  });
+
+  console.log("[Scraper] Python scraper service starting on port 8099...");
+  return proc;
+}
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
@@ -78,6 +106,8 @@ server.listen({
 
   appReady = true;
   log("Application fully initialized");
+
+  startScraperService();
 
   const { startAutomationEngine } = await import("./automationEngine");
   startAutomationEngine();
