@@ -13812,6 +13812,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           const vehicleName = `${item.make} ${item.model} [${item.plateNumber}]`;
           const rentalTypeLabel = resolvedRentalType === 'monthly_rental' ? 'Monthly Rental' : resolvedRentalType === 'long_term_lease' ? 'Long-term Lease' : 'Daily Rental';
           const dealTitle = `${vehicleName} — ${rentalTypeLabel}`;
+          const activeStage = resolvedRentalType === 'long_term_lease' ? 'active_lease' : 'active_rental';
 
           // Check if an active deal already exists for this vehicle+client
           const activeDealTypes = ['daily_rental', 'monthly_rental', 'long_term_lease'];
@@ -13836,8 +13837,9 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             await db.insert(deals).values({
               organizationId: user.organizationId,
               clientId: resolvedClientId,
+              industry: 'car_rental',
               dealType: resolvedRentalType,
-              stage: 'active_rental',
+              stage: activeStage,
               title: dealTitle,
               dealValue: rentalAmount ? String(rentalAmount) : (item.rentalAmount ? String(item.rentalAmount) : null),
               assignedUserId: assignedUserId || item.assignedUserId || user.id,
