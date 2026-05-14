@@ -341,6 +341,9 @@ export async function runMigrations() {
       }
     }
 
+    // Make rental_payments.vehicle_id nullable so payments work for any deal type
+    await db.execute(sql`ALTER TABLE rental_payments ALTER COLUMN vehicle_id DROP NOT NULL`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

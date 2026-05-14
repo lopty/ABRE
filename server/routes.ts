@@ -13331,6 +13331,57 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         ))
         .returning();
       if (!item) return res.status(404).json({ message: 'Property not found' });
+
+      // Auto-create Real Estate deal when property is rented/sold and a CRM client is linked
+      const resolvedClientId = item.clientId;
+      if (item.status === 'rented' && resolvedClientId) {
+        try {
+          // Map listing category to deal type
+          const listingCat = item.listingCategory || 'rental';
+          const dealTypeMap: Record<string, string> = {
+            rental: 'rental', secondary: 'secondary', offplan: 'offplan',
+          };
+          const dealType = dealTypeMap[listingCat] || 'rental';
+
+          // Stage: for rental = tenancy_contract_signed (property is actively rented)
+          //        for secondary/offplan = offer_made (start of sales pipeline)
+          const activeStage = dealType === 'rental' ? 'tenancy_contract_signed' : 'offer_made';
+
+          // Check for existing active deal for this property to avoid duplicates
+          const existingPropertyDeals = await db.select({ id: deals.id, stage: deals.stage })
+            .from(deals)
+            .where(and(
+              eq(deals.organizationId, user.organizationId),
+              eq(deals.propertyId, item.id),
+              sql`deals.industry = 'real_estate'`
+            ));
+
+          const hasDuplicate = existingPropertyDeals.some((d: any) =>
+            !['closed_won', 'closed_lost', 'closed'].includes(d.stage)
+          );
+
+          if (!hasDuplicate) {
+            await db.insert(deals).values({
+              organizationId: user.organizationId,
+              clientId: resolvedClientId,
+              industry: 'real_estate',
+              dealType,
+              stage: activeStage,
+              title: item.title,
+              dealValue: item.price ? String(item.price) : null,
+              propertyId: item.id,
+              assignedUserId: item.assignedUserId || user.id,
+              notes: item.notes || null,
+            });
+            console.log(`[RealEstate] Auto-created deal: ${item.title} (${dealType})`);
+          } else {
+            console.log(`[RealEstate] Skipped deal creation (duplicate): ${item.title}`);
+          }
+        } catch (dealErr) {
+          console.error('[RealEstate] Auto-deal creation failed:', dealErr);
+        }
+      }
+
       res.json(item);
     } catch (error) {
       console.error('Update inventory item error:', error);
@@ -13464,6 +13515,10 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.get('/api/rental-payments', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
+      const { dealId, vehicleId: qVehicleId } = req.query;
+      const conditions: any[] = [eq(rentalPayments.organizationId, user.organizationId)];
+      if (dealId) conditions.push(eq(rentalPayments.dealId, dealId as string));
+      if (qVehicleId) conditions.push(eq(rentalPayments.vehicleId, qVehicleId as string));
       const rows = await db.select({
         id: rentalPayments.id,
         vehicleId: rentalPayments.vehicleId,
@@ -13487,7 +13542,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         .from(rentalPayments)
         .leftJoin(vehicles, eq(rentalPayments.vehicleId, vehicles.id))
         .leftJoin(clients, eq(rentalPayments.clientId, clients.id))
-        .where(eq(rentalPayments.organizationId, user.organizationId))
+        .where(and(...conditions))
         .orderBy(desc(rentalPayments.dueDate));
       res.json(rows);
     } catch (error) {

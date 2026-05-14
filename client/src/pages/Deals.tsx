@@ -9,7 +9,8 @@ import {
 import {
   Plus, X, Loader2, Trash2, ChevronDown,
   DollarSign, Clock, Building2, FileText,
-  History, AlertTriangle, ReceiptText, User as UserIcon, Calendar, TrendingUp, Trophy, Scale
+  History, AlertTriangle, ReceiptText, User as UserIcon, Calendar, TrendingUp, Trophy, Scale,
+  CreditCard, CheckCircle2, CircleDashed, Banknote
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -588,6 +589,9 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
             {showCommissionForm && <CommissionForm dealId={dealId} onDone={() => setShowCommissionForm(false)} />}
           </div>
 
+          {/* Payments */}
+          <PaymentTracker dealId={dealId} dealValue={deal.dealValue} currency={deal.currency} />
+
           {/* RERA Legal Forms — sales only (secondary market & off-plan) */}
           {dealIndustry === 'real_estate' && (activeDealType === 'secondary_market' || activeDealType === 'off_plan') && (
             <div>
@@ -749,6 +753,154 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// ─── Payment Tracker ──────────────────────────────────────────────────────────
+interface Payment {
+  id: string; dealId?: string; vehicleId?: string; clientId?: string;
+  amount: string; currency?: string; dueDate: string; paidAt?: string;
+  status: string; paymentMethod?: string; period?: string; notes?: string;
+}
+
+function PaymentTracker({ dealId, dealValue, currency }: { dealId: string; dealValue?: string; currency?: string }) {
+  const cur = currency || 'AED';
+  const totalContract = dealValue ? parseFloat(dealValue) : 0;
+
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ amount: '', paidAt: new Date().toISOString().slice(0, 10), paymentMethod: 'bank_transfer', period: '', notes: '' });
+
+  const { data: payments = [] } = useQuery<Payment[]>({
+    queryKey: ['/api/rental-payments', dealId],
+    queryFn: () => apiRequest(`/api/rental-payments?dealId=${dealId}`),
+    enabled: !!dealId,
+  });
+
+  const totalPaid = (payments as Payment[]).reduce((s, p) => s + (p.status === 'paid' ? parseFloat(p.amount || '0') : 0), 0);
+  const outstanding = Math.max(0, totalContract - totalPaid);
+
+  const addPayment = useMutation({
+    mutationFn: (data: any) => apiRequest('/api/rental-payments', { method: 'POST', body: JSON.stringify({ ...data, dealId, status: 'paid' }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/rental-payments', dealId] });
+      toast.success('Payment recorded');
+      setShowForm(false);
+      setForm({ amount: '', paidAt: new Date().toISOString().slice(0, 10), paymentMethod: 'bank_transfer', period: '', notes: '' });
+    },
+    onError: (e: Error) => toast.error(e.message || 'Failed to record payment'),
+  });
+
+  const deletePayment = useMutation({
+    mutationFn: (id: string) => apiRequest(`/api/rental-payments/${id}`, { method: 'DELETE' }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/rental-payments', dealId] }); toast.success('Payment removed'); },
+  });
+
+  const fmtAmt = (v: string | number) => {
+    const n = parseFloat(String(v));
+    if (isNaN(n)) return '—';
+    return `${cur} ${n.toLocaleString('en-AE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  };
+
+  const methodLabel: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank Transfer', card: 'Card', cheque: 'Cheque' };
+  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-primary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[var(--theme-accent)]/50";
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">
+          <span className="flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5" />Payments Received</span>
+        </label>
+        <button onClick={() => setShowForm(v => !v)} className="text-xs text-[var(--theme-accent)] hover:underline">
+          {showForm ? 'Cancel' : '+ Add Payment'}
+        </button>
+      </div>
+
+      {/* Summary bar */}
+      {totalContract > 0 && (
+        <div className="grid grid-cols-3 gap-2 mb-3">
+          <div className="rounded-lg p-2.5 border border-white/[0.06] bg-[var(--theme-bg-secondary)] text-center">
+            <p className="text-[10px] text-[var(--theme-text-dim)] mb-0.5">Contract</p>
+            <p className="text-xs font-semibold text-[var(--theme-text-primary)]">{fmtAmt(totalContract)}</p>
+          </div>
+          <div className="rounded-lg p-2.5 border border-emerald-500/20 bg-emerald-500/[0.05] text-center">
+            <p className="text-[10px] text-emerald-400 mb-0.5">Paid</p>
+            <p className="text-xs font-semibold text-emerald-400">{fmtAmt(totalPaid)}</p>
+          </div>
+          <div className={`rounded-lg p-2.5 border text-center ${outstanding > 0 ? 'border-amber-500/20 bg-amber-500/[0.05]' : 'border-emerald-500/20 bg-emerald-500/[0.05]'}`}>
+            <p className={`text-[10px] mb-0.5 ${outstanding > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>Outstanding</p>
+            <p className={`text-xs font-semibold ${outstanding > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>{outstanding === 0 ? '✓ Settled' : fmtAmt(outstanding)}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Payment list */}
+      {(payments as Payment[]).length === 0 && !showForm && (
+        <p className="text-xs text-[var(--theme-text-dim)]">No payments recorded yet.</p>
+      )}
+      <div className="space-y-2 mb-2">
+        {(payments as Payment[]).map(p => (
+          <div key={p.id} className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-semibold text-emerald-400">{fmtAmt(p.amount)}</p>
+                <p className="text-xs text-[var(--theme-text-muted)]">
+                  {p.paidAt ? new Date(p.paidAt).toLocaleDateString('en-AE', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                  {p.paymentMethod ? ` · ${methodLabel[p.paymentMethod] ?? p.paymentMethod}` : ''}
+                  {p.period ? ` · ${p.period}` : ''}
+                </p>
+                {p.notes && <p className="text-xs text-[var(--theme-text-dim)] mt-0.5">{p.notes}</p>}
+              </div>
+            </div>
+            <button onClick={() => deletePayment.mutate(p.id)} className="p-1 rounded hover:bg-red-500/10 text-red-400/60 hover:text-red-400 transition-colors shrink-0">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Add payment form */}
+      {showForm && (
+        <div className="rounded-lg border border-white/[0.08] p-4 bg-[var(--theme-bg-secondary)] space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Amount ({cur})</label>
+              <input className={input} type="number" placeholder="0.00" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Date Received</label>
+              <input className={input} type="date" value={form.paidAt} onChange={e => setForm(f => ({ ...f, paidAt: e.target.value }))} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Method</label>
+              <select className={input} value={form.paymentMethod} onChange={e => setForm(f => ({ ...f, paymentMethod: e.target.value }))}>
+                <option value="cash">Cash</option>
+                <option value="bank_transfer">Bank Transfer</option>
+                <option value="card">Card</option>
+                <option value="cheque">Cheque</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Period (optional)</label>
+              <input className={input} placeholder="e.g. Jan 2026" value={form.period} onChange={e => setForm(f => ({ ...f, period: e.target.value }))} />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Notes (optional)</label>
+            <input className={input} placeholder="Reference, cheque no., etc." value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
+          </div>
+          <button
+            onClick={() => addPayment.mutate({ ...form, dueDate: form.paidAt })}
+            disabled={addPayment.isPending || !form.amount}
+            className="w-full py-2 text-sm font-medium rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 disabled:opacity-50 transition-colors"
+          >
+            {addPayment.isPending ? 'Saving…' : '✓ Record Payment'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
