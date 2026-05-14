@@ -57,7 +57,7 @@ import { EmailAutomationService, type DeveloperActivity } from "./emailAutomatio
 import { EmailCampaignService } from "./emailCampaignService";
 import { db } from "./db";
 import { sql, eq, and, or, desc, asc, gte, inArray } from "drizzle-orm";
-import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, maintenanceTickets, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
+import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, maintenanceTickets, rentalPayments, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
 import { BusinessEmailService, getBusinessEmailConfig, createBusinessEmailService, getEmailConversationHistory } from "./businessEmailService";
 import { AIService } from "./aiService";
 import * as calendarService from "./calendarService";
@@ -13458,6 +13458,86 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       res.status(500).json({ message: 'Failed to delete maintenance ticket' });
     }
   });
+
+  // ── Rental Payments ──────────────────────────────────────────────────────────
+
+  app.get('/api/rental-payments', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const rows = await db.select({
+        id: rentalPayments.id,
+        vehicleId: rentalPayments.vehicleId,
+        clientId: rentalPayments.clientId,
+        dealId: rentalPayments.dealId,
+        amount: rentalPayments.amount,
+        currency: rentalPayments.currency,
+        dueDate: rentalPayments.dueDate,
+        paidAt: rentalPayments.paidAt,
+        status: rentalPayments.status,
+        paymentMethod: rentalPayments.paymentMethod,
+        period: rentalPayments.period,
+        notes: rentalPayments.notes,
+        createdAt: rentalPayments.createdAt,
+        vehicleMake: vehicles.make,
+        vehicleModel: vehicles.model,
+        vehiclePlate: vehicles.plateNumber,
+        clientName: clients.name,
+        clientPhone: clients.phone,
+      })
+        .from(rentalPayments)
+        .leftJoin(vehicles, eq(rentalPayments.vehicleId, vehicles.id))
+        .leftJoin(clients, eq(rentalPayments.clientId, clients.id))
+        .where(eq(rentalPayments.organizationId, user.organizationId))
+        .orderBy(desc(rentalPayments.dueDate));
+      res.json(rows);
+    } catch (error) {
+      console.error('Fetch rental payments error:', error);
+      res.status(500).json({ message: 'Failed to fetch rental payments' });
+    }
+  });
+
+  app.post('/api/rental-payments', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [payment] = await db.insert(rentalPayments).values({
+        ...req.body,
+        organizationId: user.organizationId,
+      }).returning();
+      res.status(201).json(payment);
+    } catch (error) {
+      console.error('Create rental payment error:', error);
+      res.status(500).json({ message: 'Failed to create rental payment' });
+    }
+  });
+
+  app.put('/api/rental-payments/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { id, organizationId, createdAt, ...updateData } = req.body;
+      const [payment] = await db.update(rentalPayments)
+        .set({ ...updateData, updatedAt: new Date() })
+        .where(and(eq(rentalPayments.id, req.params.id), eq(rentalPayments.organizationId, user.organizationId)))
+        .returning();
+      if (!payment) return res.status(404).json({ message: 'Payment not found' });
+      res.json(payment);
+    } catch (error) {
+      console.error('Update rental payment error:', error);
+      res.status(500).json({ message: 'Failed to update rental payment' });
+    }
+  });
+
+  app.delete('/api/rental-payments/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      await db.delete(rentalPayments)
+        .where(and(eq(rentalPayments.id, req.params.id), eq(rentalPayments.organizationId, user.organizationId)));
+      res.json({ message: 'Payment deleted' });
+    } catch (error) {
+      console.error('Delete rental payment error:', error);
+      res.status(500).json({ message: 'Failed to delete rental payment' });
+    }
+  });
+
   // ─────────────────────────────────────────────────────────────────────────────
 
   app.delete('/api/inventory/:id', authenticateToken, async (req, res) => {
@@ -13678,7 +13758,12 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.put('/api/vehicles/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate, clientId, assignedUserId } = req.body;
+      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate, clientId, assignedUserId, securityDeposit, rentalAmount, rentalType } = req.body;
+
+      // Fetch current vehicle state before update (to detect status transition)
+      const [existing] = await db.select().from(vehicles)
+        .where(and(eq(vehicles.id, req.params.id), eq(vehicles.organizationId, user.organizationId)));
+
       const updates: any = { updatedAt: new Date() };
       if (make !== undefined) updates.make = make;
       if (model !== undefined) updates.model = model;
@@ -13706,10 +13791,61 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (rentalEndDate !== undefined) updates.rentalEndDate = rentalEndDate ? new Date(rentalEndDate) : null;
       if (clientId !== undefined) updates.clientId = clientId || null;
       if (assignedUserId !== undefined) updates.assignedUserId = assignedUserId || null;
+      if (securityDeposit !== undefined) updates.securityDeposit = securityDeposit ? String(securityDeposit) : null;
+      if (rentalAmount !== undefined) updates.rentalAmount = rentalAmount ? String(rentalAmount) : null;
+      if (rentalType !== undefined) updates.rentalType = rentalType || 'daily_rental';
+
       const [item] = await db.update(vehicles).set(updates)
         .where(and(eq(vehicles.id, req.params.id), eq(vehicles.organizationId, user.organizationId)))
         .returning();
       if (!item) return res.status(404).json({ message: 'Vehicle not found' });
+
+      // Auto-create Car Rental deal when vehicle is rented out and a CRM client is linked
+      const isNewRental = status === 'rented' && existing?.status !== 'rented' && (clientId || existing?.clientId);
+      if (isNewRental) {
+        try {
+          const resolvedClientId = clientId || existing?.clientId;
+          const resolvedRentalType = rentalType || existing?.rentalType || 'daily_rental';
+          const vehicleName = `${item.make} ${item.model} [${item.plateNumber}]`;
+          const rentalTypeLabel = resolvedRentalType === 'monthly_rental' ? 'Monthly Rental' : resolvedRentalType === 'long_term_lease' ? 'Long-term Lease' : 'Daily Rental';
+          const dealTitle = `${vehicleName} — ${rentalTypeLabel}`;
+
+          // Check if an active deal already exists for this vehicle+client
+          const activeDealTypes = ['daily_rental', 'monthly_rental', 'long_term_lease'];
+          const existingDeals = await db.select({ id: deals.id }).from(deals)
+            .where(and(
+              eq(deals.organizationId, user.organizationId),
+              eq(deals.clientId, resolvedClientId),
+              inArray(deals.dealType, activeDealTypes)
+            ));
+          // Filter deals whose title mentions this vehicle plate to avoid duplicates
+          const hasDuplicate = existingDeals.length > 0 && (
+            await db.select({ id: deals.id, title: deals.title }).from(deals)
+              .where(and(
+                eq(deals.organizationId, user.organizationId),
+                eq(deals.clientId, resolvedClientId),
+                inArray(deals.dealType, activeDealTypes),
+                eq(deals.stage, 'active_rental')
+              ))
+          ).some((d: any) => d.title?.includes(item.plateNumber));
+
+          if (!hasDuplicate) {
+            await db.insert(deals).values({
+              organizationId: user.organizationId,
+              clientId: resolvedClientId,
+              dealType: resolvedRentalType,
+              stage: 'active_rental',
+              title: dealTitle,
+              dealValue: rentalAmount ? String(rentalAmount) : (item.rentalAmount ? String(item.rentalAmount) : null),
+              assignedUserId: assignedUserId || item.assignedUserId || user.id,
+              notes: notes || null,
+            });
+          }
+        } catch (dealErr) {
+          console.error('Auto-deal creation failed:', dealErr);
+        }
+      }
+
       res.json(item);
     } catch (error) {
       console.error('Update vehicle error:', error);

@@ -1757,6 +1757,7 @@ export const vehicles = pgTable("vehicles", {
   rentalEndDate: timestamp("rental_end_date"),
   securityDeposit: decimal("security_deposit", { precision: 10, scale: 2 }),
   rentalAmount: decimal("rental_amount", { precision: 10, scale: 2 }),
+  rentalType: text("rental_type").default("daily_rental"), // daily_rental | monthly_rental | long_term_lease
   clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
   assignedUserId: uuid("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow(),
@@ -1788,6 +1789,32 @@ export const vehicleFines = pgTable("vehicle_fines", {
 export const insertVehicleFineSchema = createInsertSchema(vehicleFines).omit({ id: true, createdAt: true });
 export type VehicleFine = typeof vehicleFines.$inferSelect;
 export type InsertVehicleFine = z.infer<typeof insertVehicleFineSchema>;
+
+// ==================
+// RENTAL PAYMENTS TABLE
+// ==================
+
+export const rentalPayments = pgTable("rental_payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id, { onDelete: "cascade" }).notNull(),
+  clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
+  dealId: uuid("deal_id").references(() => deals.id, { onDelete: "set null" }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("AED"),
+  dueDate: timestamp("due_date").notNull(),
+  paidAt: timestamp("paid_at"),
+  status: text("status").notNull().default("pending"), // pending | paid | overdue
+  paymentMethod: text("payment_method"), // cash | bank_transfer | card | cheque
+  period: text("period"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertRentalPaymentSchema = createInsertSchema(rentalPayments).omit({ id: true, createdAt: true, updatedAt: true });
+export type RentalPayment = typeof rentalPayments.$inferSelect;
+export type InsertRentalPayment = z.infer<typeof insertRentalPaymentSchema>;
 
 export const insertVehicleSchema2 = insertVehicleSchema; // re-export alias kept for compat
 

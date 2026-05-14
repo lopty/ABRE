@@ -118,7 +118,29 @@ export async function runMigrations() {
     // Maintenance tickets + vehicle rental enhancements
     await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS security_deposit DECIMAL(10,2)`);
     await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS rental_amount DECIMAL(10,2)`);
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS rental_type TEXT DEFAULT 'daily_rental'`);
     await db.execute(sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS maintenance_ticket_id UUID`);
+
+    // Rental payments tracking
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS rental_payments (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        vehicle_id UUID NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        client_id UUID REFERENCES clients(id) ON DELETE SET NULL,
+        deal_id UUID REFERENCES deals(id) ON DELETE SET NULL,
+        amount DECIMAL(10,2) NOT NULL,
+        currency TEXT DEFAULT 'AED',
+        due_date TIMESTAMP NOT NULL,
+        paid_at TIMESTAMP,
+        status TEXT NOT NULL DEFAULT 'pending',
+        payment_method TEXT,
+        period TEXT,
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS maintenance_tickets (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

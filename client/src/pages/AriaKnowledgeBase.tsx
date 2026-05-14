@@ -125,7 +125,7 @@ const formatPrice = (price?: string, currency?: string) => {
   return `${cur} ${num.toLocaleString()}`;
 };
 
-type TabType = 'knowledge' | 'sources' | 'inventory' | 'fleet' | 'maintenance';
+type TabType = 'knowledge' | 'sources' | 'inventory' | 'fleet';
 
 export default function AriaKnowledgeBase() {
   const { user } = useAuth();
@@ -159,7 +159,6 @@ export default function AriaKnowledgeBase() {
     { id: 'sources', label: 'Inventory Sources', icon: Database },
     { id: 'inventory', label: 'Real Estate', icon: Package },
     { id: 'fleet', label: 'Car Rental', icon: Car },
-    { id: 'maintenance', label: 'Maintenance', icon: Wrench },
   ];
 
   return (
@@ -200,7 +199,7 @@ export default function AriaKnowledgeBase() {
       {activeTab === 'sources' && <InventorySourcesTab />}
       {activeTab === 'inventory' && <InventoryTab />}
       {activeTab === 'fleet' && <FleetTab />}
-      {activeTab === 'maintenance' && <MaintenanceTab />}
+      
     </div>
   );
 }
@@ -1854,6 +1853,7 @@ interface VehicleItem {
   rentalEndDate: string | null;
   securityDeposit: string | null;
   rentalAmount: string | null;
+  rentalType: string | null;
   clientId: string | null;
   assignedUserId: string | null;
   clientName: string | null;
@@ -1968,12 +1968,33 @@ function FleetTab() {
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [assignModal, setAssignModal] = useState<VehicleItem | null>(null);
   const [addModal, setAddModal] = useState(false);
-  const [assignForm, setAssignForm] = useState({
+  const [assignForm, setAssignForm] = useState<{
+    clientId: string; clientName: string; clientPhone: string;
+    periodType: 'days' | 'weeks' | 'months' | 'year';
+    duration: string; rate: string; startDate: string;
+    depositPaid: boolean; securityDeposit: string; notes: string;
+  }>({
     clientId: '', clientName: '', clientPhone: '',
-    rentalStartDate: '', rentalEndDate: '',
-    dailyRate: '', monthlyRate: '',
-    securityDeposit: '', rentalAmount: '', notes: '',
+    periodType: 'days', duration: '1', rate: '',
+    startDate: new Date().toISOString().substring(0, 10),
+    depositPaid: false, securityDeposit: '', notes: '',
   });
+  const [showMaintenanceLog, setShowMaintenanceLog] = useState(false);
+
+  const PERIOD_DAYS: Record<string, number> = { days: 1, weeks: 7, months: 30, year: 365 };
+  const PERIOD_LABEL: Record<string, string> = { days: 'Day', weeks: 'Week', months: 'Month', year: 'Year' };
+  const RENTAL_TYPE_MAP: Record<string, string> = { days: 'daily_rental', weeks: 'daily_rental', months: 'monthly_rental', year: 'long_term_lease' };
+
+  const calcEndDate = (start: string, period: string, dur: string) => {
+    if (!start || !dur) return '';
+    const d = new Date(start);
+    d.setDate(d.getDate() + Math.round(parseFloat(dur) * (PERIOD_DAYS[period] || 1)));
+    return d.toISOString().substring(0, 10);
+  };
+  const rentalSubtotal = parseFloat(assignForm.rate || '0') * parseFloat(assignForm.duration || '0');
+  const rentalVat = rentalSubtotal * 0.05;
+  const rentalTotal = rentalSubtotal + rentalVat;
+  const rentalEndDate = calcEndDate(assignForm.startDate, assignForm.periodType, assignForm.duration);
   const [addForm, setAddForm] = useState({
     make: '', model: '', year: '', color: '', plateNumber: '', chassisNumber: '',
     category: 'economy', status: 'available', dailyRate: '', weeklyRate: '', monthlyRate: '',
@@ -2053,17 +2074,20 @@ function FleetTab() {
   });
 
   const openAssign = (v: VehicleItem) => {
+    const periodType: 'days' | 'weeks' | 'months' | 'year' =
+      v.rentalType === 'monthly_rental' ? 'months' :
+      v.rentalType === 'long_term_lease' ? 'year' : 'days';
     setAssignForm({
       clientId: v.clientId || '',
       clientName: v.currentRenterName || '',
       clientPhone: v.currentRenterPhone || '',
-      rentalStartDate: v.rentalStartDate ? v.rentalStartDate.substring(0, 10) : '',
-      rentalEndDate:   v.rentalEndDate   ? v.rentalEndDate.substring(0, 10)   : '',
-      dailyRate:       v.dailyRate       || '',
-      monthlyRate:     v.monthlyRate     || '',
+      periodType,
+      duration: '1',
+      rate: (periodType === 'months' ? v.monthlyRate : v.dailyRate) || '',
+      startDate: v.rentalStartDate ? v.rentalStartDate.substring(0, 10) : new Date().toISOString().substring(0, 10),
+      depositPaid: false,
       securityDeposit: v.securityDeposit || '',
-      rentalAmount:    v.rentalAmount    || '',
-      notes:           v.notes           || '',
+      notes: v.notes || '',
     });
     setAssignModal(v);
   };
@@ -2071,20 +2095,25 @@ function FleetTab() {
   const handleAssignSave = () => {
     if (!assignModal) return;
     const selClient = clientsList.find((c: any) => c.id === assignForm.clientId);
+    const sub = parseFloat(assignForm.rate || '0') * parseFloat(assignForm.duration || '0');
+    const totalWithVat = sub + sub * 0.05;
+    const endDate = calcEndDate(assignForm.startDate, assignForm.periodType, assignForm.duration);
+    const rentalType = RENTAL_TYPE_MAP[assignForm.periodType] || 'daily_rental';
     updateMut.mutate({
       id: assignModal.id,
       status: 'rented',
-      clientId:        assignForm.clientId || null,
-      assignedUserId:  selClient?.assignedUserId || null,
-      currentRenterName:  assignForm.clientName  || selClient?.name  || null,
+      clientId:           assignForm.clientId || null,
+      assignedUserId:     selClient?.assignedUserId || null,
+      currentRenterName:  assignForm.clientName || selClient?.name || null,
       currentRenterPhone: assignForm.clientPhone || selClient?.phone || null,
-      rentalStartDate: assignForm.rentalStartDate || null,
-      rentalEndDate:   assignForm.rentalEndDate   || null,
-      dailyRate:        assignForm.dailyRate       || null,
-      monthlyRate:      assignForm.monthlyRate     || null,
-      securityDeposit:  assignForm.securityDeposit || null,
-      rentalAmount:     assignForm.rentalAmount    || null,
-      notes:            assignForm.notes           || null,
+      rentalStartDate:    assignForm.startDate || null,
+      rentalEndDate:      endDate || null,
+      dailyRate:          assignForm.periodType === 'days' || assignForm.periodType === 'weeks' ? assignForm.rate || null : null,
+      monthlyRate:        assignForm.periodType === 'months' ? assignForm.rate || null : null,
+      securityDeposit:    assignForm.securityDeposit || null,
+      rentalAmount:       totalWithVat > 0 ? String(totalWithVat.toFixed(2)) : null,
+      rentalType,
+      notes:              assignForm.notes || null,
     });
   };
 
@@ -2154,26 +2183,40 @@ function FleetTab() {
           </select>
           <span className="text-xs text-[var(--theme-text-muted)]">{filtered.length} of {total}</span>
           <div className="flex-1" />
+          {/* Maintenance log toggle */}
+          <button
+            onClick={() => setShowMaintenanceLog(v => !v)}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors"
+            style={{
+              backgroundColor: showMaintenanceLog ? 'rgba(234,179,8,0.15)' : 'rgba(255,255,255,0.06)',
+              color: showMaintenanceLog ? '#eab308' : 'var(--theme-text-muted)',
+              border: `1px solid ${showMaintenanceLog ? 'rgba(234,179,8,0.3)' : 'rgba(255,255,255,0.08)'}`,
+            }}>
+            <Wrench className="w-3.5 h-3.5" />
+            Maintenance Log
+          </button>
           {/* View toggle */}
-          <div className="flex rounded-lg overflow-hidden border border-white/[0.08]">
-            <button
-              onClick={() => setViewMode('table')}
-              className="px-2.5 py-1.5 transition-colors"
-              style={{ backgroundColor: viewMode === 'table' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'table' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
-              title="Table view"
-            >
-              <List className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => setViewMode('grid')}
-              className="px-2.5 py-1.5 transition-colors"
-              style={{ backgroundColor: viewMode === 'grid' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'grid' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
-              title="Grid view"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          {isAdmin && (
+          {!showMaintenanceLog && (
+            <div className="flex rounded-lg overflow-hidden border border-white/[0.08]">
+              <button
+                onClick={() => setViewMode('table')}
+                className="px-2.5 py-1.5 transition-colors"
+                style={{ backgroundColor: viewMode === 'table' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'table' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
+                title="Table view"
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => setViewMode('grid')}
+                className="px-2.5 py-1.5 transition-colors"
+                style={{ backgroundColor: viewMode === 'grid' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'grid' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
+                title="Grid view"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+          {isAdmin && !showMaintenanceLog && (
             <button onClick={() => setAddModal(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors">
               <Plus className="w-4 h-4" />Add Vehicle
@@ -2182,8 +2225,17 @@ function FleetTab() {
         </div>
       </div>
 
+      {/* ── Maintenance Log (inline toggle) ── */}
+      {showMaintenanceLog && (
+        <div className="px-6 py-5">
+          <div className="max-w-6xl mx-auto">
+            <MaintenanceTab />
+          </div>
+        </div>
+      )}
+
       {/* ── Table / Grid ── */}
-      <div className="px-6 py-5">
+      {!showMaintenanceLog && <div className="px-6 py-5">
         <div className="max-w-6xl mx-auto">
           {isLoading ? (
             <div className="flex items-center justify-center h-48">
@@ -2477,7 +2529,7 @@ function FleetTab() {
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       {/* ── Rent Out / Edit Rental Modal ── */}
       {assignModal && (
@@ -2496,9 +2548,10 @@ function FleetTab() {
                 <X className="w-4 h-4 text-[var(--theme-text-muted)]" />
               </button>
             </div>
-            <div className="px-5 py-4 space-y-3">
+            <div className="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto">
+              {/* CRM client */}
               <div>
-                <label className={lbl}>Link to CRM Client (auto-fills Sales Rep)</label>
+                <label className={lbl}>Link to CRM Client</label>
                 <select value={assignForm.clientId}
                   onChange={e => {
                     const c = clientsList.find((x: any) => x.id === e.target.value);
@@ -2519,30 +2572,105 @@ function FleetTab() {
                   ) : null;
                 })()}
               </div>
+
+              {/* Renter name + phone */}
               <div className="grid grid-cols-2 gap-3">
                 <div><label className={lbl}>Renter Name</label>
                   <input value={assignForm.clientName} onChange={e => setAssignForm(f => ({ ...f, clientName: e.target.value }))} placeholder="Name" className={inp} /></div>
                 <div><label className={lbl}>Renter Phone</label>
                   <input value={assignForm.clientPhone} onChange={e => setAssignForm(f => ({ ...f, clientPhone: e.target.value }))} placeholder="+971…" className={inp} /></div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className={lbl}>Start Date</label>
-                  <input type="date" value={assignForm.rentalStartDate} onChange={e => setAssignForm(f => ({ ...f, rentalStartDate: e.target.value }))} className={inp} /></div>
-                <div><label className={lbl}>Return Date</label>
-                  <input type="date" value={assignForm.rentalEndDate} onChange={e => setAssignForm(f => ({ ...f, rentalEndDate: e.target.value }))} className={inp} /></div>
+
+              {/* Period type selector */}
+              <div>
+                <label className={lbl}>Rental Period</label>
+                <div className="flex gap-1.5 mb-3">
+                  {(['days', 'weeks', 'months', 'year'] as const).map(p => (
+                    <button key={p} type="button"
+                      onClick={() => setAssignForm(f => ({ ...f, periodType: p }))}
+                      className="flex-1 py-1.5 text-xs font-medium rounded-lg capitalize transition-colors"
+                      style={{
+                        backgroundColor: assignForm.periodType === p ? 'var(--theme-accent)' : 'rgba(255,255,255,0.06)',
+                        color: assignForm.periodType === p ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)',
+                        border: assignForm.periodType === p ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                      }}>
+                      {p.charAt(0).toUpperCase() + p.slice(1)}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={lbl}>Number of {PERIOD_LABEL[assignForm.periodType]}s</label>
+                    <input type="number" min="1" value={assignForm.duration}
+                      onChange={e => setAssignForm(f => ({ ...f, duration: e.target.value }))}
+                      placeholder="1" className={inp} />
+                  </div>
+                  <div>
+                    <label className={lbl}>Rate per {PERIOD_LABEL[assignForm.periodType]} (AED)</label>
+                    <input type="number" value={assignForm.rate}
+                      onChange={e => setAssignForm(f => ({ ...f, rate: e.target.value }))}
+                      placeholder="0" className={inp} />
+                  </div>
+                </div>
               </div>
+
+              {/* Start date + auto end date */}
               <div className="grid grid-cols-2 gap-3">
-                <div><label className={lbl}>Daily Rate (AED)</label>
-                  <input type="number" value={assignForm.dailyRate} onChange={e => setAssignForm(f => ({ ...f, dailyRate: e.target.value }))} placeholder="0" className={inp} /></div>
-                <div><label className={lbl}>Monthly Rate (AED)</label>
-                  <input type="number" value={assignForm.monthlyRate} onChange={e => setAssignForm(f => ({ ...f, monthlyRate: e.target.value }))} placeholder="0" className={inp} /></div>
+                <div>
+                  <label className={lbl}>Start Date</label>
+                  <input type="date" value={assignForm.startDate}
+                    onChange={e => setAssignForm(f => ({ ...f, startDate: e.target.value }))}
+                    className={inp} />
+                </div>
+                <div>
+                  <label className={lbl}>Return Date (auto)</label>
+                  <input type="text" value={rentalEndDate} readOnly
+                    className={`${inp} opacity-60 cursor-not-allowed`} placeholder="—" />
+                </div>
               </div>
+
+              {/* Auto-calculated summary */}
+              {rentalSubtotal > 0 && (
+                <div className="rounded-lg p-3 space-y-1.5" style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)' }}>
+                  <div className="flex justify-between text-xs text-[var(--theme-text-muted)]">
+                    <span>{assignForm.duration} {assignForm.periodType} × AED {parseFloat(assignForm.rate || '0').toLocaleString()}</span>
+                    <span>AED {rentalSubtotal.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-[var(--theme-text-muted)]">
+                    <span>VAT (5%)</span>
+                    <span>AED {rentalVat.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm font-semibold text-[var(--theme-text-primary)] pt-1.5" style={{ borderTop: '1px solid rgba(59,130,246,0.25)' }}>
+                    <span>Total incl. VAT</span>
+                    <span className="text-[#8ab4f8]">AED {rentalTotal.toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Security deposit + paid toggle */}
               <div className="grid grid-cols-2 gap-3">
-                <div><label className={lbl}>Security Deposit (AED)</label>
-                  <input type="number" value={assignForm.securityDeposit} onChange={e => setAssignForm(f => ({ ...f, securityDeposit: e.target.value }))} placeholder="0" className={inp} /></div>
-                <div><label className={lbl}>Total Rental Amount (AED)</label>
-                  <input type="number" value={assignForm.rentalAmount} onChange={e => setAssignForm(f => ({ ...f, rentalAmount: e.target.value }))} placeholder="0" className={inp} /></div>
+                <div>
+                  <label className={lbl}>Security Deposit (AED)</label>
+                  <input type="number" value={assignForm.securityDeposit}
+                    onChange={e => setAssignForm(f => ({ ...f, securityDeposit: e.target.value }))}
+                    placeholder="0" className={inp} />
+                </div>
+                <div className="flex flex-col justify-end pb-0.5">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <div
+                      onClick={() => setAssignForm(f => ({ ...f, depositPaid: !f.depositPaid }))}
+                      className="relative w-9 h-5 rounded-full transition-colors cursor-pointer flex-shrink-0"
+                      style={{ backgroundColor: assignForm.depositPaid ? '#10b981' : 'rgba(255,255,255,0.12)' }}>
+                      <div className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all"
+                        style={{ left: assignForm.depositPaid ? '1.25rem' : '0.125rem' }} />
+                    </div>
+                    <span className="text-sm" style={{ color: assignForm.depositPaid ? '#10b981' : 'var(--theme-text-muted)' }}>
+                      {assignForm.depositPaid ? 'Deposit Paid' : 'Not Paid'}
+                    </span>
+                  </label>
+                </div>
               </div>
+
               <div><label className={lbl}>Notes</label>
                 <textarea value={assignForm.notes} onChange={e => setAssignForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={`${inp} resize-none`} /></div>
             </div>
