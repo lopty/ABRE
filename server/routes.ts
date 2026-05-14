@@ -12906,9 +12906,9 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       const user = (req as any).user;
       const { id: _id, organizationId: _org, createdAt: _c, ...updateData } = req.body;
 
-      const canMarkPaid = ['Admin', 'Organization Owner', 'Finance Manager'].includes(user.role);
-      if (updateData.status === 'paid' && !canMarkPaid) {
-        return res.status(403).json({ message: 'Only Finance Manager or Admin can mark a commission as Paid.' });
+      const canFinance = ['Admin', 'Organization Owner', 'Finance Manager'].includes(user.role);
+      if (['processing', 'paid'].includes(updateData.status) && !canFinance) {
+        return res.status(403).json({ message: 'Only Finance Manager or Admin can update commission to Processing or Paid.' });
       }
 
       const shareValidation = validateCommissionShares(updateData.companyShare, updateData.agentShare, updateData.referralShare);

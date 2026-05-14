@@ -576,35 +576,27 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
               <p className="text-xs text-[var(--theme-text-dim)]">No commissions recorded.</p>
             )}
             {dealCommissions.map(c => {
-              const canMarkPaid = ['Admin','Organization Owner','Finance Manager'].includes(currentUser?.role ?? '');
-              const statusColor = c.status === 'paid' ? 'bg-emerald-500/10 text-emerald-400' : c.status === 'invoiced' ? 'bg-amber-500/10 text-amber-400' : 'bg-white/[0.05] text-[var(--theme-text-muted)]';
+              const statusColor =
+                c.status === 'paid'       ? 'bg-emerald-500/10 text-emerald-400' :
+                c.status === 'processing' ? 'bg-blue-500/10 text-blue-400' :
+                                            'bg-white/[0.05] text-[var(--theme-text-muted)]';
+              const statusLabel =
+                c.status === 'paid'       ? '✓ Paid' :
+                c.status === 'processing' ? '⏳ Processing' :
+                                            'Expected';
               return (
                 <div key={c.id} className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] mb-2">
                   <div className="flex justify-between items-center">
                     <span className="text-sm font-medium text-[var(--theme-text-primary)]">AED {parseFloat(c.totalCommission).toLocaleString()}</span>
-                    {canMarkPaid ? (
-                      <select
-                        className={`text-xs px-2 py-0.5 rounded-full border-0 cursor-pointer font-medium ${statusColor} bg-transparent`}
-                        value={c.status}
-                        onChange={e => {
-                          const newStatus = e.target.value;
-                          const body: any = { status: newStatus };
-                          if (newStatus === 'paid') body.paymentDate = new Date().toISOString();
-                          apiRequest(`/api/commissions/${c.id}`, { method: 'PUT', body: JSON.stringify(body) })
-                            .then(() => queryClient.invalidateQueries({ queryKey: ['/api/commissions'] }))
-                            .catch(() => toast.error('Failed to update status'));
-                        }}
-                      >
-                        <option value="expected">Expected</option>
-                        <option value="invoiced">Invoiced</option>
-                        <option value="paid">Paid ✓</option>
-                      </select>
-                    ) : (
-                      <span className={`text-xs px-2 py-0.5 rounded-full ${statusColor}`}>{c.status}</span>
-                    )}
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColor}`}>{statusLabel}</span>
                   </div>
-                  {c.agentShare && <p className="text-xs text-[var(--theme-text-dim)] mt-1">Agent: {c.agentShare}% · Company: {c.companyShare ?? '—'}%</p>}
+                  {(c.agentShare || c.companyShare) && (
+                    <p className="text-xs text-[var(--theme-text-dim)] mt-1">
+                      {c.agentShare ? `Agent: ${c.agentShare}%` : ''}{c.agentShare && c.companyShare ? ' · ' : ''}{c.companyShare ? `Company: ${c.companyShare}%` : ''}
+                    </p>
+                  )}
                   {c.notes && <p className="text-xs text-[var(--theme-text-dim)] mt-0.5">{c.notes}</p>}
+                  {c.status !== 'paid' && <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">Managed from Finance dashboard</p>}
                 </div>
               );
             })}

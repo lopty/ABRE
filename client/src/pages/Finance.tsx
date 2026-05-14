@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
-import { TrendingUp, TrendingDown, Clock, Plus, Edit, Trash2, X, DollarSign, Trophy, Users, Wallet, AlertCircle } from 'lucide-react';
+import { TrendingUp, TrendingDown, Clock, Plus, Edit, Trash2, X, DollarSign, Trophy, Users, Wallet, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { INDUSTRY_CONFIG, INDUSTRY_ORDER, type IndustryKey } from '@shared/schema';
 
@@ -146,7 +146,7 @@ const Finance: React.FC = () => {
   const wonDeals       = allDeals.filter(d => WON_STAGES.has(d.stage)).length;
 
   const commPaid        = commissionsList.filter(c => c.status === 'paid').reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0);
-  const commOutstanding = commissionsList.filter(c => ['expected','invoiced'].includes(c.status)).reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0);
+  const commOutstanding = commissionsList.filter(c => ['expected','processing'].includes(c.status)).reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0);
 
   const userMap   = useMemo(() => Object.fromEntries(usersList.map((u: any) => [u.id, u])),   [usersList]);
   const clientMap = useMemo(() => Object.fromEntries(clientsList.map((c: any) => [c.id, c])), [clientsList]);
@@ -196,6 +196,22 @@ const Finance: React.FC = () => {
     mutationFn: (id: string) => fetch(`/api/expenses/${id}`, { method: 'DELETE', headers }).then(r => r.json()),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/expenses'] }); toast.success('Expense deleted'); },
     onError: () => toast.error('Failed to delete expense'),
+  });
+
+  const updateCommStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => {
+      const body: any = { status };
+      if (status === 'paid') body.paymentDate = new Date().toISOString();
+      return fetch(`/api/commissions/${id}`, { method: 'PUT', headers, body: JSON.stringify(body) }).then(async r => {
+        if (!r.ok) { const e = await r.json(); throw new Error(e.message); }
+        return r.json();
+      });
+    },
+    onSuccess: (_d, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/commissions'] });
+      toast.success(vars.status === 'paid' ? 'Commission marked as Paid ✓' : 'Commission moved to Processing');
+    },
+    onError: (e: Error) => toast.error(e.message || 'Failed to update commission'),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -447,54 +463,54 @@ const Finance: React.FC = () => {
                 )}
               </div>
 
-              {/* Commission Pipeline + Expenses stacked */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', padding: '20px' }}>
-                  <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: '16px' }}>Commission Pipeline</h3>
-                  {[
-                    { label: 'Expected', value: commissionsList.filter(c=>c.status==='expected').reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0), color:'#f59e0b', count: commissionsList.filter(c=>c.status==='expected').length },
-                    { label: 'Invoiced', value: commissionsList.filter(c=>c.status==='invoiced').reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0), color:'#3b82f6', count: commissionsList.filter(c=>c.status==='invoiced').length },
-                    { label: 'Paid',     value: commPaid, color:'#22c55e', count: commissionsList.filter(c=>c.status==='paid').length },
-                  ].map(row => {
-                    const total = commissionsList.reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0);
-                    return (
-                      <div key={row.label} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: row.color, flexShrink: 0 }} />
-                        <span style={{ fontSize: '12px', color: 'var(--theme-text-muted)', width: '60px' }}>{row.label}</span>
-                        <div style={{ flex: 1, height: '6px', borderRadius: '3px', backgroundColor: 'var(--theme-border)', overflow: 'hidden' }}>
-                          <div style={{ height: '100%', backgroundColor: row.color, borderRadius: '3px', width: `${total > 0 ? (row.value/total)*100 : 0}%`, transition: 'width 0.4s' }} />
-                        </div>
-                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-text-primary)', width: '110px', textAlign: 'right' }}>{fmt(row.value)}</span>
-                        <span style={{ fontSize: '11px', color: 'var(--theme-text-dim)', width: '20px', textAlign: 'right' }}>{row.count}</span>
+              {/* Expenses by Category (right column) */}
+              <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', padding: '20px' }}>
+                <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: '16px' }}>Expenses by Category</h3>
+                {EXPENSE_CATEGORIES.map(cat => {
+                  const total = expensesList.filter(e=>e.category===cat.value).reduce((s,e)=>s+parseFloat(e.amount||'0'),0);
+                  if (total === 0) return null;
+                  const allTotal = expensesList.reduce((s,e)=>s+parseFloat(e.amount||'0'),0);
+                  return (
+                    <div key={cat.value} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                      <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: cat.color, flexShrink: 0 }} />
+                      <span style={{ fontSize: '12px', color: 'var(--theme-text-muted)', width: '100px' }}>{cat.label}</span>
+                      <div style={{ flex: 1, height: '6px', borderRadius: '3px', backgroundColor: 'var(--theme-border)', overflow: 'hidden' }}>
+                        <div style={{ height: '100%', backgroundColor: cat.color, borderRadius: '3px', width: `${allTotal > 0 ? (total/allTotal)*100 : 0}%` }} />
                       </div>
-                    );
-                  })}
-                  {commissionsList.length === 0 && (
-                    <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)', textAlign: 'center', padding: '8px 0' }}>No commission records yet.</p>
-                  )}
-                </div>
-
-                <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', padding: '20px' }}>
-                  <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: '16px' }}>Expenses by Category</h3>
-                  {EXPENSE_CATEGORIES.map(cat => {
-                    const total = expensesList.filter(e=>e.category===cat.value).reduce((s,e)=>s+parseFloat(e.amount||'0'),0);
-                    if (total === 0) return null;
-                    const allTotal = expensesList.reduce((s,e)=>s+parseFloat(e.amount||'0'),0);
-                    return (
-                      <div key={cat.value} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: cat.color, flexShrink: 0 }} />
-                        <span style={{ fontSize: '12px', color: 'var(--theme-text-muted)', width: '100px' }}>{cat.label}</span>
-                        <div style={{ flex: 1, height: '6px', borderRadius: '3px', backgroundColor: 'var(--theme-border)', overflow: 'hidden' }}>
-                          <div style={{ height: '100%', backgroundColor: cat.color, borderRadius: '3px', width: `${allTotal > 0 ? (total/allTotal)*100 : 0}%` }} />
-                        </div>
-                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-text-primary)', width: '110px', textAlign: 'right' }}>{fmt(total)}</span>
-                      </div>
-                    );
-                  })}
-                  {expensesList.length === 0 && <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)', textAlign: 'center', padding: '8px 0' }}>No expenses recorded yet.</p>}
-                </div>
+                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-text-primary)', width: '110px', textAlign: 'right' }}>{fmt(total)}</span>
+                    </div>
+                  );
+                })}
+                {expensesList.length === 0 && <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)', textAlign: 'center', padding: '8px 0' }}>No expenses recorded yet.</p>}
               </div>
             </div>
+
+            {/* ── Commission Management ── */}
+            {(() => {
+              const expectedComms   = commissionsList.filter((c: any) => c.status === 'expected');
+              const processingComms = commissionsList.filter((c: any) => c.status === 'processing');
+              const paidComms       = commissionsList.filter((c: any) => c.status === 'paid');
+              const COMM_TABS = [
+                { key: 'expected',   label: 'Expected',   count: expectedComms.length,   color: '#f59e0b', bg: '#f59e0b15' },
+                { key: 'processing', label: 'Processing', count: processingComms.length, color: '#3b82f6', bg: '#3b82f615' },
+                { key: 'paid',       label: 'Paid',       count: paidComms.length,       color: '#22c55e', bg: '#22c55e15' },
+              ];
+              return (
+                <CommissionManagement
+                  commissionsList={commissionsList}
+                  allDeals={allDeals}
+                  userMap={userMap}
+                  clientMap={clientMap}
+                  canManage={canManage}
+                  expectedComms={expectedComms}
+                  processingComms={processingComms}
+                  paidComms={paidComms}
+                  commTabs={COMM_TABS}
+                  updateCommStatus={updateCommStatus}
+                  fmt={fmt}
+                />
+              );
+            })()}
 
             {/* ── Revenue by Business Unit ── */}
             <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', overflow: 'hidden' }}>
@@ -667,7 +683,7 @@ const Finance: React.FC = () => {
                     <tbody>
                       {industryCommissions.map(c => {
                         const deal = allDeals.find(d => d.id === c.dealId);
-                        const st = c.status === 'paid' ? '#22c55e' : c.status === 'invoiced' ? '#3b82f6' : '#f59e0b';
+                        const st = c.status === 'paid' ? '#22c55e' : c.status === 'processing' ? '#3b82f6' : '#f59e0b';
                         return (
                           <tr key={c.id} style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}
                             onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)')}
@@ -831,5 +847,132 @@ const Finance: React.FC = () => {
     </div>
   );
 };
+
+// ─── Commission Management Panel ─────────────────────────────────────────────
+function CommissionManagement({ commissionsList, allDeals, userMap, clientMap, canManage, expectedComms, processingComms, paidComms, commTabs, updateCommStatus, fmt }: any) {
+  const [activeCommTab, setActiveCommTab] = useState<'expected' | 'processing' | 'paid'>('expected');
+
+  const displayList = activeCommTab === 'expected' ? expectedComms : activeCommTab === 'processing' ? processingComms : paidComms;
+
+  const tabStyle = (key: string) => ({
+    padding: '6px 14px', fontSize: '12px', fontWeight: 600, borderRadius: '6px',
+    border: 'none', cursor: 'pointer', transition: 'all 0.15s',
+    background: activeCommTab === key ? (commTabs.find((t: any) => t.key === key)?.bg ?? 'var(--theme-bg-hover)') : 'transparent',
+    color: activeCommTab === key ? (commTabs.find((t: any) => t.key === key)?.color ?? 'var(--theme-text-primary)') : 'var(--theme-text-muted)',
+  });
+
+  return (
+    <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', overflow: 'hidden' }}>
+      {/* Header */}
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--theme-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Wallet size={14} color="var(--theme-accent)" />
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)' }}>Commission Management</span>
+          {!canManage && <span style={{ fontSize: '11px', color: 'var(--theme-text-dim)', marginLeft: '8px' }}>Read-only — Finance Manager or Admin can update statuses</span>}
+        </div>
+        {/* Status tabs */}
+        <div style={{ display: 'flex', gap: '4px', padding: '3px', borderRadius: '8px', backgroundColor: 'var(--theme-bg-secondary)', border: '1px solid var(--theme-border)' }}>
+          {commTabs.map((tab: any) => (
+            <button key={tab.key} onClick={() => setActiveCommTab(tab.key)} style={tabStyle(tab.key)}>
+              {tab.label}
+              <span style={{ marginLeft: '5px', fontSize: '10px', fontWeight: 700, padding: '1px 5px', borderRadius: '8px', backgroundColor: activeCommTab === tab.key ? `${tab.color}30` : 'var(--theme-border)', color: activeCommTab === tab.key ? tab.color : 'var(--theme-text-dim)' }}>
+                {tab.count}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Summary strip */}
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--theme-border)' }}>
+        {commTabs.map((tab: any, i: number) => {
+          const list = tab.key === 'expected' ? expectedComms : tab.key === 'processing' ? processingComms : paidComms;
+          const total = list.reduce((s: number, c: any) => s + parseFloat(c.totalCommission || '0'), 0);
+          return (
+            <div key={tab.key} style={{ flex: 1, padding: '10px 20px', borderRight: i < commTabs.length - 1 ? '1px solid var(--theme-border)' : 'none', backgroundColor: `${tab.color}06` }}>
+              <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: tab.color, marginBottom: '4px' }}>{tab.label}</div>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--theme-text-primary)' }}>{fmt(total)}</div>
+              <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)' }}>{list.length} record{list.length !== 1 ? 's' : ''}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Commission rows */}
+      {displayList.length === 0 ? (
+        <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--theme-text-muted)', fontSize: '13px' }}>
+          No {activeCommTab} commissions.
+        </div>
+      ) : (
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--theme-border)' }}>
+              {['Deal', 'Client', 'Agent / Rep', 'Total Commission', 'Company %', 'Agent %', 'Notes', ...(canManage && activeCommTab !== 'paid' ? ['Action'] : [])].map(h => (
+                <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--theme-text-dim)', whiteSpace: 'nowrap' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {displayList.map((c: any) => {
+              const deal   = allDeals.find((d: any) => d.id === c.dealId);
+              const agent  = deal?.assignedUserId ? userMap[deal.assignedUserId] : null;
+              const client = deal?.clientId ? clientMap[deal.clientId] : null;
+              const agentName  = agent  ? `${agent.firstName ?? ''} ${agent.lastName ?? ''}`.trim() || agent.email : '—';
+              const clientName = client ? `${client.firstName ?? ''} ${client.lastName ?? ''}`.trim() || client.email : '—';
+              const isPending = updateCommStatus.isPending && updateCommStatus.variables?.id === c.id;
+              return (
+                <tr key={c.id} style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}
+                  onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)')}
+                  onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}>
+                  <td style={{ padding: '12px 16px', fontWeight: 500, color: 'var(--theme-text-primary)', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{deal?.title ?? '—'}</td>
+                  <td style={{ padding: '12px 16px', color: 'var(--theme-text-muted)', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{clientName}</td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: 'var(--theme-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 700, color: '#fff', flexShrink: 0 }}>
+                        {agentName !== '—' ? agentName.charAt(0).toUpperCase() : '?'}
+                      </div>
+                      <span style={{ color: 'var(--theme-text-primary)', fontWeight: 500 }}>{agentName}</span>
+                    </div>
+                  </td>
+                  <td style={{ padding: '12px 16px', fontWeight: 700, color: 'var(--theme-text-primary)' }}>{fmt(parseFloat(c.totalCommission || '0'))}</td>
+                  <td style={{ padding: '12px 16px', color: 'var(--theme-text-muted)' }}>{c.companyShare ? `${c.companyShare}%` : '—'}</td>
+                  <td style={{ padding: '12px 16px', color: 'var(--theme-text-muted)' }}>{c.agentShare ? `${c.agentShare}%` : '—'}</td>
+                  <td style={{ padding: '12px 16px', color: 'var(--theme-text-dim)', fontSize: '12px', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.notes || '—'}</td>
+                  {canManage && activeCommTab !== 'paid' && (
+                    <td style={{ padding: '12px 16px' }}>
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        {activeCommTab === 'expected' && (
+                          <button
+                            disabled={isPending}
+                            onClick={() => updateCommStatus.mutate({ id: c.id, status: 'processing' })}
+                            style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '4px 10px', fontSize: '11px', fontWeight: 600, borderRadius: '6px', border: '1px solid #3b82f630', backgroundColor: '#3b82f610', color: '#3b82f6', cursor: isPending ? 'wait' : 'pointer', opacity: isPending ? 0.6 : 1, whiteSpace: 'nowrap' }}>
+                            {isPending ? <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} /> : <Loader2 size={10} />}
+                            Mark Processing
+                          </button>
+                        )}
+                        {(activeCommTab === 'expected' || activeCommTab === 'processing') && (
+                          <button
+                            disabled={isPending}
+                            onClick={() => updateCommStatus.mutate({ id: c.id, status: 'paid' })}
+                            style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '4px 10px', fontSize: '11px', fontWeight: 600, borderRadius: '6px', border: '1px solid #22c55e30', backgroundColor: '#22c55e10', color: '#22c55e', cursor: isPending ? 'wait' : 'pointer', opacity: isPending ? 0.6 : 1, whiteSpace: 'nowrap' }}>
+                            <CheckCircle2 size={10} />
+                            Mark Paid
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
+                  {activeCommTab === 'paid' && (
+                    <td />
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
 
 export default Finance;
