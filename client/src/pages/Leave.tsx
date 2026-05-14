@@ -45,7 +45,24 @@ const Leave: React.FC = () => {
   const [rejectReason, setRejectReason] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const isManager = ['Admin', 'Administrator', 'Branch Manager', 'HR Manager'].includes(user?.role || '');
+  const role = user?.role || '';
+  const isAdmin = ['Admin', 'Organization Owner'].includes(role);
+  const isHR = role === 'HR Manager';
+  // Admins approve Branch Managers, HR Managers, and other Admins
+  // HR Managers approve Employees and Coordinators
+  const canApproveFor = (requesterRole: string): boolean => {
+    if (isAdmin) return true; // admins see all, server enforces no self-approval
+    if (isHR) return !['Admin', 'Organization Owner', 'Branch Manager', 'HR Manager'].includes(requesterRole);
+    return false;
+  };
+  const isManager = isAdmin || isHR;
+
+  // Label shown in the submit modal: "Your request will be reviewed by…"
+  const reviewerLabel = (() => {
+    if (['Admin', 'Organization Owner', 'Branch Manager', 'HR Manager'].includes(role)) return 'an Admin';
+    return 'the HR Manager';
+  })();
+
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
   const { data: requests = [], isLoading } = useQuery<LeaveRequest[]>({
@@ -53,13 +70,14 @@ const Leave: React.FC = () => {
     queryFn: () => fetch('/api/time-off-requests', { headers }).then(r => r.json()),
   });
 
-  const { data: users = [] } = useQuery<any[]>({
+  const { data: allUsers = [] } = useQuery<any[]>({
     queryKey: ['/api/users'],
     queryFn: () => fetch('/api/users', { headers }).then(r => r.json()),
     enabled: isManager,
   });
 
-  const getUserName = (userId: string) => users.find((u: any) => u.id === userId)?.name || 'Unknown';
+  const getUserName = (userId: string) => allUsers.find((u: any) => u.id === userId)?.name || 'Unknown';
+  const getUserRole = (userId: string) => allUsers.find((u: any) => u.id === userId)?.role || '';
 
   const createMutation = useMutation({
     mutationFn: (data: any) => fetch('/api/time-off-requests', { method: 'POST', headers, body: JSON.stringify(data) }).then(r => r.json()),
@@ -220,7 +238,7 @@ const Leave: React.FC = () => {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
-                            {isManager && r.status === 'pending' && (
+                            {r.status === 'pending' && canApproveFor(getUserRole(r.userId)) && r.userId !== user?.id && (
                               <>
                                 <button onClick={() => statusMutation.mutate({ id: r.id, status: 'approved' })}
                                   className="p-1.5 hover:bg-green-600/20 rounded transition-colors text-gray-400 hover:text-green-400" title="Approve">
@@ -290,6 +308,10 @@ const Leave: React.FC = () => {
                 <textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} rows={3}
                   className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
                   placeholder="Brief reason for leave..." />
+              </div>
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-700/40 border border-gray-600/40">
+                <AlertCircle className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                <span className="text-xs text-gray-400">Your request will be sent to <span className="text-gray-300 font-medium">{reviewerLabel}</span> for approval.</span>
               </div>
               <div className="flex gap-2 pt-1">
                 <button type="submit" disabled={createMutation.isPending}

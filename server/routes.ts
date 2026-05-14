@@ -14271,14 +14271,68 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   // TIME-OFF / LEAVE REQUEST ROUTES
   // =====================================================
 
+  // ── Leave approval routing ────────────────────────────────────────────────
+  // Rules:
+  //   Employee / Coordinator / Sales → HR Manager approves
+  //   Branch Manager / HR Manager    → Admin approves
+  //   Admin / Organization Owner     → any other Admin approves (no self-approval)
+  //
+  // Visibility:
+  //   HR Manager → sees requests from Employee / Coordinator roles
+  //   Admin      → sees requests from Branch Manager, HR Manager, other Admins
+  //   Everyone   → always sees their own requests
+
+  function getLeaveApproverRole(requesterRole: string): string {
+    if (['Admin', 'Organization Owner'].includes(requesterRole)) return 'Admin';
+    if (['Branch Manager', 'HR Manager'].includes(requesterRole)) return 'Admin';
+    return 'HR Manager'; // Employee, Coordinator, etc.
+  }
+
+  function canApproveLeave(approver: any, request: any, requester: any): boolean {
+    const requesterRole: string = requester?.role || '';
+    const approverRole: string = approver.role || '';
+    // No self-approval
+    if (approver.id === requester?.id) return false;
+    // Admins can approve anyone except themselves
+    if (['Admin', 'Organization Owner'].includes(approverRole)) return true;
+    // HR Manager can approve Employees and Coordinators
+    if (approverRole === 'HR Manager') {
+      return !['Admin', 'Organization Owner', 'Branch Manager', 'HR Manager'].includes(requesterRole);
+    }
+    return false;
+  }
+
   app.get('/api/time-off-requests', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const isManager = ['Admin', 'Administrator', 'Branch Manager', 'HR Manager'].includes(user.role);
-      const items = isManager
-        ? await db.select().from(timeOffRequests).where(eq(timeOffRequests.organizationId, user.organizationId)).orderBy(desc(timeOffRequests.createdAt))
-        : await db.select().from(timeOffRequests).where(and(eq(timeOffRequests.organizationId, user.organizationId), eq(timeOffRequests.userId, user.id))).orderBy(desc(timeOffRequests.createdAt));
-      res.json(items);
+      const role = user.role as string;
+      const allOrgRequests = await db.select().from(timeOffRequests)
+        .where(eq(timeOffRequests.organizationId, user.organizationId))
+        .orderBy(desc(timeOffRequests.createdAt));
+
+      // Fetch all org users once for role lookup
+      const orgUsers = await db.select({ id: users.id, role: users.role })
+        .from(users).where(eq(users.organizationId, user.organizationId));
+      const userRoleMap: Record<string, string> = {};
+      orgUsers.forEach(u => { userRoleMap[u.id] = u.role; });
+
+      let visible: typeof allOrgRequests;
+      if (['Admin', 'Organization Owner'].includes(role)) {
+        // Admins see everyone's requests
+        visible = allOrgRequests;
+      } else if (role === 'HR Manager') {
+        // HR sees own + requests from non-admin/non-manager roles
+        const hrManagedRoles = ['Employee', 'Coordinator'];
+        visible = allOrgRequests.filter(r =>
+          r.userId === user.id ||
+          hrManagedRoles.includes(userRoleMap[r.userId] || '')
+        );
+      } else {
+        // Everyone else sees only their own
+        visible = allOrgRequests.filter(r => r.userId === user.id);
+      }
+
+      res.json(visible);
     } catch (error) {
       console.error('Get time-off requests error:', error);
       res.status(500).json({ message: 'Failed to fetch leave requests' });
@@ -14300,6 +14354,34 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         reason,
         status: 'pending',
       }).returning();
+
+      // Notify the correct approver(s)
+      try {
+        const approverRole = getLeaveApproverRole(user.role);
+        const approvers = await db.select().from(users).where(
+          and(
+            eq(users.organizationId, user.organizationId),
+            eq(users.role, approverRole),
+            eq(users.isActive, true)
+          )
+        );
+        const leaveTypeLabel = type.charAt(0).toUpperCase() + type.slice(1);
+        for (const approver of approvers) {
+          if (approver.id === user.id) continue; // skip self
+          notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
+            userId: approver.id,
+            organizationId: user.organizationId,
+            title: 'New Leave Request',
+            message: `${user.name} has submitted a ${leaveTypeLabel} leave request for ${totalDays} day(s). Review and approve or reject.`,
+            type: 'leave',
+            actionUrl: '/leave',
+            metadata: { requestId: item.id, requesterId: user.id },
+          });
+        }
+      } catch (notifErr) {
+        console.error('Leave notification error:', notifErr);
+      }
+
       res.status(201).json(item);
     } catch (error) {
       console.error('Create time-off request error:', error);
@@ -14309,18 +14391,45 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
 
   app.put('/api/time-off-requests/:id/status', authenticateToken, async (req, res) => {
     try {
-      const user = (req as any).user;
-      const isManager = ['Admin', 'Administrator', 'Branch Manager', 'HR Manager'].includes(user.role);
-      if (!isManager) return res.status(403).json({ message: 'Not authorized to approve/reject leave requests' });
+      const approver = (req as any).user;
       const { status, rejectionReason } = req.body;
       if (!['approved', 'rejected', 'cancelled'].includes(status)) return res.status(400).json({ message: 'Invalid status' });
+
+      // Fetch the request to check the requester's role
+      const [existing] = await db.select().from(timeOffRequests)
+        .where(and(eq(timeOffRequests.id, req.params.id), eq(timeOffRequests.organizationId, approver.organizationId)));
+      if (!existing) return res.status(404).json({ message: 'Leave request not found' });
+
+      const [requester] = await db.select().from(users).where(eq(users.id, existing.userId));
+
+      if (!canApproveLeave(approver, existing, requester)) {
+        return res.status(403).json({ message: 'You are not authorised to approve this leave request' });
+      }
+
       const updateData: any = { status, updatedAt: new Date() };
-      if (status === 'approved') { updateData.approvedBy = user.id; updateData.approvedAt = new Date(); }
+      if (status === 'approved') { updateData.approvedBy = approver.id; updateData.approvedAt = new Date(); }
       if (status === 'rejected' && rejectionReason) updateData.rejectionReason = rejectionReason;
+
       const [item] = await db.update(timeOffRequests).set(updateData)
-        .where(and(eq(timeOffRequests.id, req.params.id), eq(timeOffRequests.organizationId, user.organizationId)))
+        .where(eq(timeOffRequests.id, req.params.id))
         .returning();
-      if (!item) return res.status(404).json({ message: 'Leave request not found' });
+
+      // Notify the requester of the decision
+      try {
+        const outcome = status === 'approved' ? 'approved ✅' : status === 'rejected' ? 'rejected ❌' : 'cancelled';
+        notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
+          userId: existing.userId,
+          organizationId: approver.organizationId,
+          title: `Leave Request ${status.charAt(0).toUpperCase() + status.slice(1)}`,
+          message: `Your leave request has been ${outcome} by ${approver.name}.${rejectionReason ? ' Reason: ' + rejectionReason : ''}`,
+          type: 'leave',
+          actionUrl: '/leave',
+          metadata: { requestId: item.id },
+        });
+      } catch (notifErr) {
+        console.error('Leave decision notification error:', notifErr);
+      }
+
       res.json(item);
     } catch (error) {
       console.error('Update time-off request error:', error);
