@@ -244,7 +244,7 @@ function App() {
 
                           
                           <Route path="/organization" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'Manager', 'Coordinator']}>
+                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'Manager', 'Coordinator', 'HR Manager']}>
                               <NewAppLayout><OrgStructureCanvas /></NewAppLayout>
                             </ProtectedRoute>
                           } />
