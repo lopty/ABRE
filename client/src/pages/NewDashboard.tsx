@@ -1,23 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useApiOptimized as useApi } from '../hooks/useApiOptimized';
-import { Link, useNavigate } from 'react-router-dom';
-import { 
-  ChevronRight, Gamepad2, 
-  Users, Video,
-  CheckSquare, ShoppingBag, Wrench,
-  Sparkles, Heart, TrendingUp, Target,
-  X, Calendar, User, Flag, Clock,
-  Mail, CalendarDays, Megaphone, Puzzle, ExternalLink,
-  Plus, Maximize2, Minimize2, MessageSquare,
-  SendHorizontal
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { X, Clock, Flag, Video, User, Calendar, ArrowRight } from 'lucide-react';
 import { AriaInput } from '@/components/Layout/AriaInput';
 import MemoryGame from '@/components/games/MemoryGame';
 import TypingTest from '@/components/games/TypingTest';
 import PuzzleGame from '@/components/games/PuzzleGame';
 import QuizGame from '@/components/games/QuizGame';
 
+// ─── interfaces ─────────────────────────────────────────────────
 interface Task {
   id: string;
   title: string;
@@ -27,13 +19,6 @@ interface Task {
   assigneeId?: string;
   assignee?: { name: string };
 }
-
-interface User {
-  id: number;
-  name: string;
-  role: string;
-}
-
 interface Meeting {
   id: string;
   title: string;
@@ -45,229 +30,245 @@ interface Meeting {
   status?: string;
 }
 
-interface CRMClient {
-  id: string;
-  name: string;
-  company?: string;
-  status: string;
-  revenue?: string;
-  value?: string;
+// ─── dept meta config ────────────────────────────────────────────
+const DEPT_META: Record<string, { title: string; subtitle: string; badge: string }> = {
+  admin:      { title: 'Overview',        subtitle: 'Organisation-wide snapshot.',    badge: 'ALL DIVISIONS' },
+  sales:      { title: 'Sales & CRM',     subtitle: 'Pipeline and lead management.',  badge: 'SALES' },
+  finance:    { title: 'Finance',         subtitle: 'Revenue, commissions & costs.',  badge: 'FINANCE' },
+  hr:         { title: 'Human Resources', subtitle: 'Team and compliance view.',      badge: 'HR' },
+  operations: { title: 'Operations',      subtitle: 'Tasks and schedule view.',       badge: 'OPS' },
+};
+
+// ─── dept-aware chip suggestions ────────────────────────────────
+const DEPT_CHIPS: Record<string, { label: string; command: string }[]> = {
+  admin: [
+    { label: 'Pipeline report',   command: 'Generate my CRM pipeline report showing lead stages and conversion rates' },
+    { label: 'Revenue report',    command: 'Generate revenue report for this month with deal values and closed leads' },
+    { label: 'Needs attention',   command: 'What leads and deals need my attention today?' },
+    { label: 'Schedule meeting',  command: 'Schedule a new meeting' },
+    { label: 'Bulk outreach',     command: 'Send personalised emails to all my cold leads' },
+  ],
+  sales: [
+    { label: 'My pipeline',       command: 'Show me my leads pipeline with status breakdown' },
+    { label: 'Hot leads',         command: 'List all my hot leads and suggested next actions' },
+    { label: 'Email a lead',      command: 'Send a follow-up email to a lead' },
+    { label: 'Schedule meeting',  command: 'Schedule a new meeting with a client' },
+    { label: 'Needs attention',   command: 'Which of my leads need attention today?' },
+  ],
+  finance: [
+    { label: 'Revenue report',    command: 'Generate revenue report for this month with deal values and commissions' },
+    { label: 'Commission status', command: 'Show me the status of all pending commissions' },
+    { label: 'Expense summary',   command: 'Summarise our expenses for this month by category' },
+    { label: 'Net profit',        command: 'Calculate net profit for this month: revenue minus expenses' },
+  ],
+  hr: [
+    { label: 'Team overview',     command: 'Give me a summary of the team: headcount, roles, and departments' },
+    { label: 'Leave requests',    command: 'Show me any pending leave requests' },
+    { label: 'Compliance alerts', command: 'Are there any RERA or document expiry alerts I should know about?' },
+    { label: 'Performance',       command: 'Give me a performance overview of the team this month' },
+  ],
+  operations: [
+    { label: 'My tasks today',    command: 'What tasks are due for me today? List them with priority' },
+    { label: 'Overdue tasks',     command: 'What tasks are overdue for me?' },
+    { label: 'Upcoming meetings', command: 'What are my upcoming meetings this week?' },
+    { label: 'My performance',    command: 'Generate my performance report for this month' },
+  ],
+};
+
+// ─── helpers ─────────────────────────────────────────────────────
+const fmtAED = (n: number) =>
+  n >= 1_000_000 ? `AED ${(n / 1_000_000).toFixed(1)}M`
+  : n >= 1_000   ? `AED ${(n / 1_000).toFixed(0)}K`
+  : `AED ${Math.round(n).toLocaleString()}`;
+
+const fmtDate = (d?: string) => {
+  if (!d) return '';
+  const dt = new Date(d);
+  const today = new Date();
+  if (isNaN(dt.getTime())) return '';
+  if (dt.toDateString() === today.toDateString()) return 'Today';
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
+const tempColor  = (t?: string) => t === 'hot' ? '#ef4444' : t === 'warm' ? '#f59e0b' : '#6b7280';
+const prioColor  = (p?: string) => p?.toLowerCase() === 'high' ? '#ef4444' : p?.toLowerCase() === 'medium' ? '#f59e0b' : '#6b7280';
+const statusDot  = (s: string) => {
+  const c = s?.toLowerCase() === 'completed' ? '#22c55e' : s?.toLowerCase() === 'in progress' ? '#3b82f6' : '#f59e0b';
+  return <span style={{ display:'inline-block', width:6, height:6, borderRadius:'50%', backgroundColor:c, marginRight:6, flexShrink:0 }} />;
+};
+
+// ─── table style constants ────────────────────────────────────────
+const TH: React.CSSProperties = {
+  padding: '8px 12px', fontSize: '9px', fontWeight: 700, textTransform: 'uppercase',
+  letterSpacing: '0.08em', color: 'var(--theme-text-dim)', textAlign: 'left',
+  borderBottom: '1px solid var(--theme-border-subtle)', whiteSpace: 'nowrap',
+};
+const TD: React.CSSProperties = {
+  padding: '10px 12px', fontSize: '13px', color: 'var(--theme-text-primary)',
+  borderBottom: '1px solid var(--theme-border-subtle)', whiteSpace: 'nowrap',
+  overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '220px',
+};
+const TDm: React.CSSProperties = { ...TD, color: 'var(--theme-text-muted)', fontSize: '12px' };
+
+// ─── section header ───────────────────────────────────────────────
+function SectionHeader({ label, to }: { label: string; to: string }) {
+  return (
+    <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'12px' }}>
+      <span style={{ fontSize:'11px', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', color:'var(--theme-text-muted)' }}>
+        {label}
+      </span>
+      <Link to={to} style={{ fontSize:'11px', color:'#818cf8', textDecoration:'none', display:'flex', alignItems:'center', gap:'4px' }}>
+        View all <ArrowRight size={11} />
+      </Link>
+    </div>
+  );
 }
 
-type TabType = 'home' | 'tasks' | 'leads' | 'meetings' | 'addons' | 'games' | 'workspaces' | 'announcements';
-
-interface Broadcast {
-  id: string;
-  content: string;
-  read: boolean;
-  senderName?: string;
-  createdAt: string;
+function EmptyRow({ msg }: { msg: string }) {
+  return <p style={{ fontSize:'13px', color:'var(--theme-text-dim)', textAlign:'center', padding:'24px 0', margin:0 }}>{msg}</p>;
 }
 
-interface IntegrationStatus {
-  provider: string;
-  isConnected: boolean;
-  accountEmail?: string;
-  accountName?: string;
-}
-
-const WORKSPACE_INTEGRATIONS = [
-  { id: 'google-calendar', name: 'Google Calendar', icon: CalendarDays, color: '#4285F4', description: 'Sync your Google Calendar', isOAuth: true },
-  { id: 'outlook', name: 'Microsoft Outlook', icon: Mail, color: '#0078D4', description: 'Connect Outlook email & calendar', isOAuth: true },
-  { id: 'asana', name: 'Asana', icon: CheckSquare, color: '#F06A6A', description: 'Sync tasks with Asana', isOAuth: true },
-  { id: 'business-email', name: 'Business Email (IMAP)', icon: Mail, color: '#8B5CF6', description: 'Connect your work email via IMAP', settingsPath: '/profile?tab=apps#business-email' },
-  { id: 'telegram-bot', name: 'Telegram', icon: MessageSquare, color: '#0088CC', description: 'Get notifications via Telegram', settingsPath: '/profile?tab=apps#telegram' },
-];
-
-interface InstalledTool {
-  id: string;
-  name: string;
-  description: string;
-  color: string;
-  icon: any;
-}
-
-const AVAILABLE_TOOLS: InstalledTool[] = [
-  { id: 'daily-inspiration', name: 'Daily Inspiration', description: 'Motivational quotes & verses', color: '#f59e6b', icon: Sparkles },
-  { id: 'pulse-tracker', name: 'Team Mood Tracker', description: 'Monitor team morale', color: '#5bb98b', icon: Heart },
-  { id: 'unified-shoutouts', name: 'Shoutouts & Celebrations', description: 'Recognition & celebrations', color: '#eab86c', icon: TrendingUp },
-  { id: 'performance-gps', name: 'Performance GPS', description: 'Real-time team progress', color: '#6ba3e8', icon: Target },
-];
-
+// ════════════════════════════════════════════════════════════════
+// DASHBOARD COMPONENT
+// ════════════════════════════════════════════════════════════════
 export default function NewDashboard() {
   const { user, token } = useAuth();
-  const navigate = useNavigate();
-  const { data: tasks } = useApi<Task[]>('/api/tasks');
-  const { data: users } = useApi<User[]>('/api/users');
-  const { data: crmClients } = useApi<CRMClient[]>('/api/crm/clients');
-  const { data: meetings } = useApi<any[]>('/api/meetings');
-  const { data: teamInstallations } = useApi<any[]>('/api/team-addons/installations');
-  
-  const [installedPersonalTools, setInstalledPersonalTools] = useState<string[]>([]);
-  const [connectedIntegrations, setConnectedIntegrations] = useState<IntegrationStatus[]>([]);
-  const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
-  const [isVisible, setIsVisible] = useState(false);
-  const [isMobile] = useState(() => window.innerWidth < 768);
-  
-  const isManager = ['Admin', 'Administrator', 'Branch Manager', 'Organization Owner', 'Coordinator'].includes(user?.role || '');
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIsVisible(true), 50);
-    return () => clearTimeout(timer);
-  }, []);
-  
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  const [selectedLead, setSelectedLead] = useState<(CRMClient & { numericValue: number }) | null>(null);
-  const [selectedGame, setSelectedGame] = useState<string | null>(null);
+  // ── data fetches ──────────────────────────────────────────────
+  const { data: tasks }            = useApi<Task[]>('/api/tasks');
+  const { data: users }            = useApi<any[]>('/api/users');
+  const { data: crmClients }       = useApi<any[]>('/api/crm/clients');
+  const { data: meetings }         = useApi<any[]>('/api/meetings');
+  const { data: departments }      = useApi<any[]>('/api/departments');
+  const { data: leads }            = useApi<any[]>('/api/leads');
+  const { data: deals }            = useApi<any[]>('/api/deals');
+  const { data: commissionSummary }= useApi<any>('/api/commissions/summary');
+  const { data: commissions }      = useApi<any[]>('/api/commissions');
+  const { data: expenses }         = useApi<any[]>('/api/expenses');
+
+  // ── state ─────────────────────────────────────────────────────
+  const [isVisible, setIsVisible]         = useState(false);
+  const [amaniCommand, setAmaniCommand]   = useState<string | null>(null);
+  const [selectedTask, setSelectedTask]   = useState<Task | null>(null);
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
+  const [selectedGame, setSelectedGame]   = useState<string | null>(null);
+  const [isMobile] = useState(() => window.innerWidth < 768);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('installedPersonalTools');
-      if (stored) {
-        setInstalledPersonalTools(JSON.parse(stored));
-      }
-    } catch {}
+    const t = setTimeout(() => setIsVisible(true), 50);
+    return () => clearTimeout(t);
   }, []);
-  
-  useEffect(() => {
-    const fetchIntegrations = async () => {
-      if (!token) return;
-      try {
-        const response = await fetch('/api/integrations/status', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setConnectedIntegrations(data.filter((i: IntegrationStatus) => i.isConnected));
-        }
-      } catch (err) {
-        console.error('Failed to fetch integrations:', err);
-      }
-    };
-    fetchIntegrations();
-  }, [token]);
-  
-  useEffect(() => {
-    const fetchBroadcasts = async () => {
-      if (!token || isManager) return;
-      try {
-        const response = await fetch('/api/aria360/broadcasts', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setBroadcasts(data.filter((b: Broadcast) => !b.read));
-        }
-      } catch (err) {
-        console.error('Failed to fetch broadcasts:', err);
-      }
-    };
-    fetchBroadcasts();
-  }, [token, isManager]);
 
-  const installedTeamToolIds = Array.isArray(teamInstallations) 
-    ? teamInstallations.map((inst: any) => inst.addonId) 
-    : [];
-  const allInstalledToolIds = Array.from(new Set([...installedPersonalTools, ...installedTeamToolIds]));
-  const installedTools = AVAILABLE_TOOLS.filter(tool => allInstalledToolIds.includes(tool.id));
-  
-  const safeTasks = Array.isArray(tasks) ? tasks : [];
-  const safeUsers = Array.isArray(users) ? users : [];
-  const safeCRMClients = Array.isArray(crmClients) ? crmClients : [];
-  const safeMeetings = Array.isArray(meetings) ? meetings : [];
+  // ── safe arrays ───────────────────────────────────────────────
+  const safeTasks    = Array.isArray(tasks)       ? tasks       : [];
+  const safeUsers    = Array.isArray(users)       ? users       : [];
+  const safeMeetings = Array.isArray(meetings)    ? meetings    : [];
+  const safeLeads    = Array.isArray(leads)       ? leads       : [];
+  const safeDeals    = Array.isArray(deals)       ? deals       : [];
+  const safeComms    = Array.isArray(commissions) ? commissions : [];
+  const safeExp      = Array.isArray(expenses)    ? expenses    : [];
+  const safeClients  = Array.isArray(crmClients)  ? crmClients  : [];
 
-  const now = new Date();
-  const upcomingMeetings = safeMeetings
-    .filter((meeting: any) => {
-      const dateField = meeting.startTime || meeting.date || meeting.scheduledDate;
-      if (!dateField) return false;
-      const meetingDate = new Date(dateField);
-      return meetingDate >= now;
-    })
-    .sort((a: any, b: any) => {
-      const dateA = new Date(a.startTime || a.date || a.scheduledDate);
-      const dateB = new Date(b.startTime || b.date || b.scheduledDate);
-      return dateA.getTime() - dateB.getTime();
-    })
-    .slice(0, 4);
-
-  const highValueLeads = safeCRMClients
-    .map((client: CRMClient) => ({
-      ...client,
-      numericValue: parseFloat((client.revenue || client.value || '0').replace(/[^0-9.]/g, '')) || 0
-    }))
-    .sort((a, b) => b.numericValue - a.numericValue)
-    .slice(0, 4);
-
-  const myTasks = safeTasks.filter((task) => 
-    String(task.assigneeId) === String(user?.id)
+  // ── dept detection ────────────────────────────────────────────
+  const isAdminRole = ['Admin', 'Organization Owner', 'Super Admin'].includes(user?.role || '');
+  const userDept    = useMemo(
+    () => (departments || []).find((d: any) => d.id === user?.departmentId),
+    [departments, user?.departmentId],
   );
+  const deptFunctions: string[] = useMemo(
+    () => isAdminRole ? ['sales','finance','hr','operations'] : (userDept?.functions || []),
+    [isAdminRole, userDept],
+  );
+  const primaryFunc = isAdminRole ? 'admin' : (deptFunctions[0] || 'operations');
+  const deptMeta    = DEPT_META[primaryFunc] || DEPT_META.operations;
+  const chips       = DEPT_CHIPS[primaryFunc] || DEPT_CHIPS.operations;
+  const firstName   = user?.name?.split(' ')[0] || 'there';
 
-  const firstName = user?.name?.split(' ')[0] || user?.role || 'User';
+  // ── stat computations ─────────────────────────────────────────
+  const today        = new Date();
+  const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
-  const formatDueDate = (dateStr: string) => {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    
-    if (date.toDateString() === today.toDateString()) return 'Today';
-    if (date.toDateString() === tomorrow.toDateString()) return 'Tomorrow';
-    if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-
-  const getPriorityBadge = (priority: string) => {
-    switch (priority?.toLowerCase()) {
-      case 'high': return { bg: 'bg-rose-100 dark:bg-rose-900/30', text: 'text-rose-600 dark:text-rose-400', label: 'High' };
-      case 'medium': return { bg: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600 dark:text-amber-400', label: 'Medium' };
-      case 'low': return { bg: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600 dark:text-emerald-400', label: 'Low' };
-      default: return { bg: 'bg-gray-800', text: 'text-gray-400', label: priority || 'Normal' };
+  const stats = useMemo(() => {
+    if (primaryFunc === 'admin') {
+      const active = safeDeals.filter(d => !['closed_won','closed_lost','closed'].includes(d.stage || '')).length;
+      const dueToday = safeTasks.filter(t => t.dueDate && new Date(t.dueDate).toDateString() === today.toDateString() && t.status !== 'Completed').length;
+      return [
+        { label: 'TOTAL LEADS',    value: safeLeads.length, accent: null },
+        { label: 'ACTIVE DEALS',   value: active,           accent: null },
+        { label: 'TEAM MEMBERS',   value: safeUsers.length, accent: null },
+        { label: 'TASKS TODAY',    value: dueToday,         accent: dueToday > 0 ? '#f59e0b' : null },
+      ];
     }
-  };
-
-  const getStatusIndicator = (status: string) => {
-    switch (status?.toLowerCase()) {
-      case 'completed': return { color: 'bg-emerald-400', label: 'Completed' };
-      case 'in progress': return { color: 'bg-blue-400', label: 'In Progress' };
-      case 'pending': return { color: 'bg-amber-400', label: 'Pending' };
-      default: return { color: 'bg-gray-400', label: status || 'Unknown' };
+    if (primaryFunc === 'sales') {
+      const hot  = safeLeads.filter(l => l.temperature === 'hot').length;
+      const open = safeDeals.filter(d => !['closed_won','closed_lost','closed'].includes(d.stage || '')).length;
+      const mtg  = safeMeetings.filter(m => new Date(m.startTime || m.date || '') >= today).length;
+      return [
+        { label: 'TOTAL LEADS',  value: safeLeads.length, accent: null },
+        { label: 'HOT LEADS',    value: hot,  accent: hot  > 0 ? '#ef4444' : null },
+        { label: 'OPEN DEALS',   value: open, accent: null },
+        { label: 'MEETINGS',     value: mtg,  accent: null },
+      ];
     }
-  };
-
-  const getAssigneeName = (task: Task) => {
-    if (task.assignee?.name) return task.assignee.name;
-    if (task.assigneeId) {
-      const assignee = safeUsers.find(u => u.id === Number(task.assigneeId));
-      return assignee?.name || 'Unassigned';
+    if (primaryFunc === 'finance') {
+      const paid    = commissionSummary?.totalPaid    || 0;
+      const pending = (commissionSummary?.totalExpected || 0) + (commissionSummary?.totalInvoiced || 0);
+      const expMTD  = safeExp
+        .filter(e => new Date(e.date || e.createdAt) >= startOfMonth)
+        .reduce((s, e) => s + parseFloat(e.amount || '0'), 0);
+      const net = paid - expMTD;
+      return [
+        { label: 'REVENUE COLLECTED',   value: fmtAED(paid),    accent: '#22c55e' },
+        { label: 'PENDING COMMISSIONS', value: fmtAED(pending), accent: '#f59e0b' },
+        { label: 'EXPENSES MTD',        value: fmtAED(expMTD),  accent: '#ef4444' },
+        { label: 'NET PROFIT',          value: fmtAED(net),     accent: net >= 0 ? '#22c55e' : '#ef4444' },
+      ];
     }
-    return 'Unassigned';
-  };
+    if (primaryFunc === 'hr') {
+      const active   = safeUsers.filter(u => u.status !== 'inactive').length;
+      const newMonth = safeUsers.filter(u => new Date(u.createdAt || '') >= startOfMonth).length;
+      return [
+        { label: 'HEADCOUNT',      value: safeUsers.length,        accent: null },
+        { label: 'ACTIVE MEMBERS', value: active,                  accent: null },
+        { label: 'DEPARTMENTS',    value: (departments || []).length, accent: null },
+        { label: 'NEW THIS MONTH', value: newMonth,                accent: null },
+      ];
+    }
+    // operations
+    const mine    = safeTasks.filter(t => String(t.assigneeId) === String(user?.id));
+    const due     = mine.filter(t => t.dueDate && new Date(t.dueDate).toDateString() === today.toDateString() && t.status !== 'Completed').length;
+    const total   = mine.filter(t => t.status !== 'Completed').length;
+    const overdue = mine.filter(t => t.dueDate && new Date(t.dueDate) < today && t.status !== 'Completed').length;
+    const mtg     = safeMeetings.filter(m => new Date(m.startTime || m.date || '') >= today).length;
+    return [
+      { label: 'DUE TODAY', value: due,     accent: due     > 0 ? '#f59e0b' : null },
+      { label: 'MY TASKS',  value: total,   accent: null },
+      { label: 'OVERDUE',   value: overdue, accent: overdue > 0 ? '#ef4444' : null },
+      { label: 'MEETINGS',  value: mtg,     accent: null },
+    ];
+  }, [primaryFunc, safeLeads, safeDeals, safeTasks, safeUsers, safeMeetings, safeExp, commissionSummary, departments, user?.id]);
 
-  const [amaniCommand, setAmaniCommand] = useState<string | null>(null);
+  // ── derived lists ─────────────────────────────────────────────
+  const recentLeads = safeLeads
+    .slice().sort((a, b) => new Date(b.createdAt || '').getTime() - new Date(a.createdAt || '').getTime())
+    .slice(0, 8)
+    .map(l => ({ ...l, clientName: safeClients.find(c => c.id === l.clientId)?.name || l.contactName || 'Unknown' }));
 
-  const managerChips = [
-    { label: 'Pipeline report', command: 'Generate my CRM pipeline report showing lead stages and conversion rates' },
-    { label: 'Bulk outreach', command: 'Send personalized emails to all my cold leads' },
-    { label: 'Revenue report', command: 'Generate revenue report for this month with deal values and closed leads' },
-    { label: 'Schedule meeting', command: 'Schedule a new meeting' },
-    { label: 'Needs attention', command: 'What leads and deals need my attention today? Show stale leads, overdue follow-ups, and expiring deals' },
-  ];
+  const openDeals = safeDeals
+    .filter(d => !['closed_won','closed_lost','closed'].includes(d.stage || ''))
+    .slice(0, 8);
 
-  const employeeChips = [
-    { label: 'Pipeline report', command: 'Generate my leads pipeline report showing status breakdown' },
-    { label: 'Email a lead', command: 'Send a follow-up email to a lead' },
-    { label: 'My performance', command: 'Generate my performance report for this month' },
-    { label: 'Upcoming meetings', command: 'What are my upcoming meetings this week?' },
-  ];
+  const myOpenTasks = safeTasks
+    .filter(t => String(t.assigneeId) === String(user?.id) && t.status !== 'Completed')
+    .sort((a, b) => (!a.dueDate ? 1 : !b.dueDate ? -1 : new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()))
+    .slice(0, 8);
 
-  const chips = isManager ? managerChips : employeeChips;
+  const upcomingMeetings = safeMeetings
+    .filter(m => new Date(m.startTime || m.date || '') >= today)
+    .sort((a, b) => new Date(a.startTime || a.date || '').getTime() - new Date(b.startTime || b.date || '').getTime())
+    .slice(0, 8);
 
-
+  // ── mobile ────────────────────────────────────────────────────
   if (isMobile) {
     return (
       <div className="min-h-full" style={{ backgroundColor: 'var(--theme-bg-secondary)' }}>
@@ -276,90 +277,382 @@ export default function NewDashboard() {
     );
   }
 
+  // ─────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-full flex flex-col items-center px-6 relative" style={{ backgroundColor: 'var(--theme-bg-secondary)' }}>
-      <div className={`w-full max-w-[680px] flex flex-col transition-all duration-700 ease-out ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`} style={{ marginTop: '20vh' }}>
-        <span className="text-[22px] font-normal mb-2" style={{ color: 'var(--theme-text-secondary)' }}>
-          Hi, {firstName}
-        </span>
+    <div style={{ display:'flex', height:'100%', minHeight:'100vh', backgroundColor:'var(--theme-bg-secondary)', overflow:'hidden' }}>
 
-        <h1 className="text-[40px] md:text-[44px] font-normal leading-tight mb-8" style={{ color: 'var(--theme-text-primary)' }}>
-          What can Amani help you with?
-        </h1>
+      {/* ═══════════════ LEFT — Amani panel (sticky) ═══════════════ */}
+      <div style={{
+        width: '440px', flexShrink: 0,
+        display: 'flex', flexDirection: 'column', justifyContent: 'center',
+        padding: '0 44px',
+        position: 'sticky', top: 0, height: '100vh',
+        borderRight: '1px solid var(--theme-border-subtle)',
+        overflowY: 'hidden',
+      }}>
+        <div className={`transition-all duration-700 ease-out ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
 
-        <div className="w-full mb-6">
-          <AriaInput defaultExpanded={false} initialCommand={amaniCommand} />
-        </div>
+          <span style={{ display:'block', fontSize:'20px', fontWeight:400, color:'var(--theme-text-secondary)', marginBottom:'8px' }}>
+            Hi, {firstName}
+          </span>
 
-        <div className="flex items-center gap-3 overflow-x-auto whitespace-nowrap no-scrollbar pr-6">
-          {chips.map((chip) => (
-            <button
-              key={chip.label}
-              onClick={() => setAmaniCommand(chip.command + '|' + Date.now())}
-              className="flex-shrink-0 rounded-full px-5 py-3 text-sm font-normal transition-all duration-200"
-              style={{
-                backgroundColor: 'var(--theme-bg-tertiary)',
-                border: '1px solid var(--theme-border)',
-                color: 'var(--theme-text-secondary)',
-              }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--theme-bg-hover)';
-                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--theme-border-strong)';
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--theme-bg-tertiary)';
-                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--theme-border)';
-              }}
-            >
-              {chip.label}
-            </button>
-          ))}
+          <h1 style={{ fontSize:'34px', fontWeight:400, lineHeight:1.25, color:'var(--theme-text-primary)', marginBottom:'28px', margin:'0 0 28px 0' }}>
+            What can Amani help you with?
+          </h1>
+
+          <div style={{ marginBottom:'20px' }}>
+            <AriaInput defaultExpanded={false} initialCommand={amaniCommand} />
+          </div>
+
+          <div style={{ display:'flex', gap:'8px', overflowX:'auto', whiteSpace:'nowrap', paddingBottom:'2px' }} className="no-scrollbar">
+            {chips.map(chip => (
+              <button
+                key={chip.label}
+                onClick={() => setAmaniCommand(chip.command + '|' + Date.now())}
+                style={{
+                  flexShrink: 0, padding: '7px 14px', borderRadius: '4px', fontSize: '12px',
+                  fontWeight: 400, cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s',
+                  backgroundColor: 'var(--theme-bg-tertiary)',
+                  border: '1px solid var(--theme-border)',
+                  color: 'var(--theme-text-secondary)',
+                }}
+                onMouseEnter={e => {
+                  (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)';
+                  (e.currentTarget as HTMLElement).style.borderColor = 'var(--theme-border-strong)';
+                }}
+                onMouseLeave={e => {
+                  (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-tertiary)';
+                  (e.currentTarget as HTMLElement).style.borderColor = 'var(--theme-border)';
+                }}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
+      {/* ═══════════════ RIGHT — Dept data panel ═══════════════════ */}
+      <div style={{ flex:1, overflowY:'auto', display:'flex', flexDirection:'column' }}>
+
+        {/* Header */}
+        <header style={{ padding:'24px 32px 16px', borderBottom:'1px solid var(--theme-border-subtle)', flexShrink:0 }}>
+          <div style={{ display:'flex', alignItems:'center', gap:'14px' }}>
+            <h2 style={{ fontSize:'20px', fontWeight:700, color:'var(--theme-text-primary)', margin:0 }}>
+              {deptMeta.title}
+            </h2>
+            <div style={{ padding:'2px 6px', borderRadius:'4px', backgroundColor:'rgba(129,140,248,0.1)', border:'1px solid rgba(129,140,248,0.2)' }}>
+              <span style={{ fontSize:'7px', fontWeight:700, color:'#818cf8', textTransform:'uppercase', letterSpacing:'0.1em' }}>
+                {deptMeta.badge}
+              </span>
+            </div>
+            <p style={{ fontSize:'10px', color:'var(--theme-text-dim)', fontWeight:500, margin:0 }}>
+              {deptMeta.subtitle}
+            </p>
+          </div>
+        </header>
+
+        {/* Stat strip */}
+        <div style={{ display:'flex', borderBottom:'1px solid var(--theme-border-subtle)', flexShrink:0 }}>
+          {stats.map((s, i) => (
+            <div key={s.label} style={{ flex:1, padding:'16px 20px', borderRight: i < stats.length - 1 ? '1px solid var(--theme-border-subtle)' : 'none' }}>
+              <div style={{ fontSize:'9px', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', color:'var(--theme-text-dim)' }}>
+                {s.label}
+              </div>
+              <div style={{ fontSize:'22px', fontWeight:700, color: s.accent || 'var(--theme-text-primary)', marginTop:'4px', lineHeight:1 }}>
+                {s.value}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* ── Data widgets ─────────────────────────────────────── */}
+        <div style={{ flex:1, padding:'28px 32px', display:'flex', flexDirection:'column', gap:'32px' }}>
+
+          {/* ADMIN / SALES: Recent Leads + Open Deals */}
+          {(primaryFunc === 'admin' || primaryFunc === 'sales') && (
+            <>
+              <div>
+                <SectionHeader label="Recent Leads" to="/leads" />
+                {recentLeads.length === 0 ? <EmptyRow msg="No leads yet." /> : (
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead><tr>
+                      <th style={TH}>Contact</th>
+                      <th style={TH}>Stage</th>
+                      <th style={TH}>Temperature</th>
+                      <th style={TH}>Source</th>
+                      <th style={TH}>Added</th>
+                    </tr></thead>
+                    <tbody>
+                      {recentLeads.map(lead => (
+                        <tr key={lead.id}
+                          style={{ cursor:'pointer' }}
+                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                        >
+                          <td style={{ ...TD, fontWeight:600 }}>{lead.clientName}</td>
+                          <td style={TD}>
+                            <span style={{ fontSize:'11px', padding:'2px 6px', borderRadius:'3px', backgroundColor:'var(--theme-bg-tertiary)', color:'var(--theme-text-muted)', textTransform:'capitalize' }}>
+                              {(lead.stage || 'new').replace(/_/g,' ')}
+                            </span>
+                          </td>
+                          <td style={TD}>
+                            <span style={{ fontSize:'11px', fontWeight:600, color: tempColor(lead.temperature), textTransform:'capitalize' }}>
+                              {lead.temperature || '—'}
+                            </span>
+                          </td>
+                          <td style={TDm}>{lead.source || '—'}</td>
+                          <td style={TDm}>{fmtDate(lead.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div>
+                <SectionHeader label="Open Deals" to="/deals" />
+                {openDeals.length === 0 ? <EmptyRow msg="No open deals." /> : (
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead><tr>
+                      <th style={TH}>Deal</th>
+                      <th style={TH}>Type</th>
+                      <th style={TH}>Stage</th>
+                      <th style={TH}>Value</th>
+                    </tr></thead>
+                    <tbody>
+                      {openDeals.map(deal => (
+                        <tr key={deal.id}
+                          style={{ cursor:'pointer' }}
+                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                        >
+                          <td style={{ ...TD, fontWeight:600 }}>{deal.title || 'Untitled'}</td>
+                          <td style={TDm}>{deal.type ? deal.type.replace(/_/g,' ') : '—'}</td>
+                          <td style={TD}>
+                            <span style={{ fontSize:'11px', padding:'2px 6px', borderRadius:'3px', backgroundColor:'var(--theme-bg-tertiary)', color:'var(--theme-text-muted)', textTransform:'capitalize' }}>
+                              {(deal.stage || '').replace(/_/g,' ') || '—'}
+                            </span>
+                          </td>
+                          <td style={{ ...TD, color:'#22c55e', fontWeight:600 }}>
+                            {deal.value ? `AED ${parseFloat(deal.value).toLocaleString()}` : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* FINANCE: Commissions + Expenses */}
+          {primaryFunc === 'finance' && (
+            <>
+              <div>
+                <SectionHeader label="Commissions" to="/finance" />
+                {safeComms.length === 0 ? <EmptyRow msg="No commissions recorded." /> : (
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead><tr>
+                      <th style={TH}>Amount</th>
+                      <th style={TH}>Company Share</th>
+                      <th style={TH}>Agent Share</th>
+                      <th style={TH}>Status</th>
+                      <th style={TH}>Expected</th>
+                    </tr></thead>
+                    <tbody>
+                      {safeComms.slice(0,8).map(c => (
+                        <tr key={c.id}
+                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                        >
+                          <td style={{ ...TD, fontWeight:600, color:'#22c55e' }}>AED {parseFloat(c.totalCommission||'0').toLocaleString()}</td>
+                          <td style={TDm}>{c.companyShare ? `AED ${parseFloat(c.companyShare).toLocaleString()}` : '—'}</td>
+                          <td style={TDm}>{c.agentShare   ? `AED ${parseFloat(c.agentShare).toLocaleString()}`   : '—'}</td>
+                          <td style={TD}>
+                            <span style={{
+                              fontSize:'11px', padding:'2px 6px', borderRadius:'3px', textTransform:'capitalize',
+                              backgroundColor: c.status==='paid' ? 'rgba(34,197,94,0.1)' : c.status==='invoiced' ? 'rgba(59,130,246,0.1)' : 'rgba(245,158,11,0.1)',
+                              color:           c.status==='paid' ? '#22c55e'             : c.status==='invoiced' ? '#3b82f6'              : '#f59e0b',
+                            }}>
+                              {c.status || 'expected'}
+                            </span>
+                          </td>
+                          <td style={TDm}>{c.expectedDate ? fmtDate(c.expectedDate) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div>
+                <SectionHeader label="Recent Expenses" to="/finance" />
+                {safeExp.length === 0 ? <EmptyRow msg="No expenses recorded." /> : (
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead><tr>
+                      <th style={TH}>Title</th>
+                      <th style={TH}>Category</th>
+                      <th style={TH}>Amount</th>
+                      <th style={TH}>Status</th>
+                      <th style={TH}>Date</th>
+                    </tr></thead>
+                    <tbody>
+                      {safeExp.slice(0,8).map(e => (
+                        <tr key={e.id}
+                          onMouseEnter={ev => (ev.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                          onMouseLeave={ev => (ev.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                        >
+                          <td style={{ ...TD, fontWeight:600 }}>{e.title}</td>
+                          <td style={TDm}>{e.category ? e.category.replace(/_/g,' ') : '—'}</td>
+                          <td style={{ ...TD, color:'#ef4444', fontWeight:600 }}>AED {parseFloat(e.amount||'0').toLocaleString()}</td>
+                          <td style={TD}>
+                            <span style={{
+                              fontSize:'11px', padding:'2px 6px', borderRadius:'3px', textTransform:'capitalize',
+                              backgroundColor: e.status==='paid' ? 'rgba(34,197,94,0.1)' : 'rgba(245,158,11,0.1)',
+                              color:           e.status==='paid' ? '#22c55e' : '#f59e0b',
+                            }}>
+                              {e.status || 'pending'}
+                            </span>
+                          </td>
+                          <td style={TDm}>{fmtDate(e.date || e.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* HR: Team Members */}
+          {primaryFunc === 'hr' && (
+            <div>
+              <SectionHeader label="Team Members" to="/team" />
+              {safeUsers.length === 0 ? <EmptyRow msg="No team members." /> : (
+                <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                  <thead><tr>
+                    <th style={TH}>Name</th>
+                    <th style={TH}>Role</th>
+                    <th style={TH}>Email</th>
+                    <th style={TH}>Status</th>
+                  </tr></thead>
+                  <tbody>
+                    {safeUsers.slice(0,12).map(u => (
+                      <tr key={u.id}
+                        onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                        onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                      >
+                        <td style={{ ...TD, fontWeight:600 }}>{u.name}</td>
+                        <td style={TDm}>{u.role}</td>
+                        <td style={TDm}>{u.email}</td>
+                        <td style={TD}>
+                          <span style={{ display:'inline-flex', alignItems:'center', gap:'5px', fontSize:'11px', color: u.status==='inactive' ? '#6b7280' : '#22c55e' }}>
+                            <span style={{ width:5, height:5, borderRadius:'50%', backgroundColor: u.status==='inactive' ? '#6b7280' : '#22c55e', display:'inline-block', flexShrink:0 }} />
+                            {u.status === 'inactive' ? 'Inactive' : 'Active'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {/* OPERATIONS: My Tasks + Upcoming Meetings */}
+          {primaryFunc === 'operations' && (
+            <>
+              <div>
+                <SectionHeader label="My Open Tasks" to="/tasks" />
+                {myOpenTasks.length === 0 ? <EmptyRow msg="No open tasks." /> : (
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead><tr>
+                      <th style={TH}>Task</th>
+                      <th style={TH}>Status</th>
+                      <th style={TH}>Priority</th>
+                      <th style={TH}>Due</th>
+                    </tr></thead>
+                    <tbody>
+                      {myOpenTasks.map(t => (
+                        <tr key={t.id}
+                          style={{ cursor:'pointer' }}
+                          onClick={() => setSelectedTask(t)}
+                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                        >
+                          <td style={{ ...TD, fontWeight:500 }}><span style={{ display:'inline-flex', alignItems:'center' }}>{statusDot(t.status)}{t.title}</span></td>
+                          <td style={TDm}>{t.status}</td>
+                          <td style={{ ...TD, color: prioColor(t.priority), fontSize:'12px', fontWeight:600, textTransform:'capitalize' }}>{t.priority || '—'}</td>
+                          <td style={{ ...TD, color: t.dueDate && new Date(t.dueDate) < today ? '#ef4444' : 'var(--theme-text-muted)' }}>{fmtDate(t.dueDate)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div>
+                <SectionHeader label="Upcoming Meetings" to="/calendar" />
+                {upcomingMeetings.length === 0 ? <EmptyRow msg="No upcoming meetings." /> : (
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead><tr>
+                      <th style={TH}>Meeting</th>
+                      <th style={TH}>Type</th>
+                      <th style={TH}>Date</th>
+                      <th style={TH}>Location</th>
+                    </tr></thead>
+                    <tbody>
+                      {upcomingMeetings.map(m => (
+                        <tr key={m.id}
+                          style={{ cursor:'pointer' }}
+                          onClick={() => setSelectedMeeting(m)}
+                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                        >
+                          <td style={{ ...TD, fontWeight:500 }}>{m.title}</td>
+                          <td style={TDm}>{m.type || 'Meeting'}</td>
+                          <td style={TDm}>{fmtDate(m.startTime || (m as any).date)}</td>
+                          <td style={TDm}>{m.location || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </>
+          )}
+
+        </div>
+      </div>
+
+      {/* ═══ TASK MODAL ═══════════════════════════════════════════ */}
       {selectedTask && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setSelectedTask(null)}>
-          <div 
-            className="bg-[#1a1a1a] rounded-xl max-w-lg w-full shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-4 border-b border-[#2a2a2a]">
-              <h3 className="text-lg font-medium text-white">Task Details</h3>
-              <button
-                onClick={() => setSelectedTask(null)}
-                className="p-2 hover:bg-[#2a2a2a] rounded-lg transition-colors"
-              >
-                <X size={18} className="text-gray-500" />
+          <div className="rounded-xl max-w-lg w-full shadow-2xl" style={{ backgroundColor:'var(--theme-bg-tertiary)' }} onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4" style={{ borderBottom:'1px solid var(--theme-border)' }}>
+              <h3 style={{ fontSize:'16px', fontWeight:600, color:'var(--theme-text-primary)', margin:0 }}>Task Details</h3>
+              <button onClick={() => setSelectedTask(null)} className="p-2 rounded transition-colors" style={{ color:'var(--theme-text-muted)' }}>
+                <X size={16} />
               </button>
             </div>
-            <div className="p-4 space-y-4">
-              <div>
-                <h4 className="text-xl font-semibold text-white mb-2">{selectedTask.title}</h4>
-                <div className="flex flex-wrap gap-2">
-                  <span className={`px-2 py-1 rounded text-xs font-bold ${getPriorityBadge(selectedTask.priority).bg} ${getPriorityBadge(selectedTask.priority).text}`}>
-                    {getPriorityBadge(selectedTask.priority).label}
-                  </span>
-                  <span className={`px-2 py-1 rounded text-xs font-bold flex items-center gap-1 bg-[#2a2a2a] text-gray-300`}>
-                    <div className={`w-2 h-2 rounded-full ${getStatusIndicator(selectedTask.status).color}`}></div>
-                    {getStatusIndicator(selectedTask.status).label}
-                  </span>
-                </div>
+            <div className="p-5 space-y-4">
+              <h4 style={{ fontSize:'18px', fontWeight:600, color:'var(--theme-text-primary)', margin:0 }}>{selectedTask.title}</h4>
+              <div style={{ display:'flex', gap:'8px', flexWrap:'wrap' }}>
+                <span style={{ padding:'3px 8px', borderRadius:'3px', fontSize:'11px', fontWeight:700, backgroundColor:'var(--theme-bg-secondary)', color: prioColor(selectedTask.priority), textTransform:'capitalize' }}>
+                  {selectedTask.priority || 'Normal'}
+                </span>
+                <span style={{ padding:'3px 8px', borderRadius:'3px', fontSize:'11px', backgroundColor:'var(--theme-bg-secondary)', color:'var(--theme-text-muted)', display:'flex', alignItems:'center', gap:'4px' }}>
+                  {statusDot(selectedTask.status)}{selectedTask.status}
+                </span>
               </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div className="flex items-center gap-2 text-gray-400">
-                  <User size={16} />
-                  <span>{getAssigneeName(selectedTask)}</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-400">
-                  <Calendar size={16} />
-                  <span>{formatDueDate(selectedTask.dueDate)}</span>
-                </div>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'12px', fontSize:'13px', color:'var(--theme-text-muted)' }}>
+                <div style={{ display:'flex', alignItems:'center', gap:'6px' }}><User size={14} />{selectedTask.assignee?.name || 'Unassigned'}</div>
+                <div style={{ display:'flex', alignItems:'center', gap:'6px' }}><Calendar size={14} />{fmtDate(selectedTask.dueDate) || 'No due date'}</div>
               </div>
-              <div className="pt-4 border-t border-[#2a2a2a]">
-                <Link 
-                  to={`/tasks?id=${selectedTask.id}`}
-                  className="w-full block text-center px-4 py-2 rounded-lg bg-purple-600 text-white text-sm font-medium hover:bg-purple-700 transition-colors"
-                >
+              <div style={{ paddingTop:'12px', borderTop:'1px solid var(--theme-border)' }}>
+                <Link to={`/tasks?id=${selectedTask.id}`} onClick={() => setSelectedTask(null)}
+                  style={{ display:'block', textAlign:'center', padding:'8px 16px', borderRadius:'4px', backgroundColor:'#818cf8', color:'#fff', fontSize:'13px', fontWeight:600, textDecoration:'none' }}>
                   Open Full Task
                 </Link>
               </div>
@@ -368,117 +661,32 @@ export default function NewDashboard() {
         </div>
       )}
 
-      {selectedLead && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setSelectedLead(null)}>
-          <div 
-            className="bg-[#1a1a1a] rounded-xl max-w-lg w-full shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-4 border-b border-[#2a2a2a]">
-              <h3 className="text-lg font-medium text-white">Lead Details</h3>
-              <button
-                onClick={() => setSelectedLead(null)}
-                className="p-2 hover:bg-[#2a2a2a] rounded-lg transition-colors"
-              >
-                <X size={18} className="text-gray-500" />
-              </button>
-            </div>
-            <div className="p-4 space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold text-xl">
-                  {selectedLead.name?.charAt(0) || 'L'}
-                </div>
-                <div>
-                  <h4 className="text-xl font-semibold text-white">{selectedLead.name}</h4>
-                  <p className="text-sm text-gray-400">{selectedLead.company || 'No company'}</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-3 bg-[#252525] rounded-lg">
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Status</p>
-                  <p className="text-sm font-medium text-white">{selectedLead.status}</p>
-                </div>
-                {selectedLead.numericValue > 0 && (
-                  <div className="p-3 bg-[#252525] rounded-lg">
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Value</p>
-                    <p className="text-sm font-medium text-green-600 dark:text-green-400">
-                      ${selectedLead.numericValue.toLocaleString()}
-                    </p>
-                  </div>
-                )}
-              </div>
-              <div className="pt-4 border-t border-[#2a2a2a]">
-                <Link 
-                  to={`/crm?id=${selectedLead.id}`}
-                  className="w-full block text-center px-4 py-2 rounded-lg bg-purple-600 text-white text-sm font-medium hover:bg-purple-700 transition-colors"
-                >
-                  Open Full Lead
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
+      {/* ═══ MEETING MODAL ════════════════════════════════════════ */}
       {selectedMeeting && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setSelectedMeeting(null)}>
-          <div 
-            className="bg-[#1a1a1a] rounded-xl max-w-lg w-full shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-4 border-b border-[#2a2a2a]">
-              <h3 className="text-lg font-medium text-white">Meeting Details</h3>
-              <button
-                onClick={() => setSelectedMeeting(null)}
-                className="p-2 hover:bg-[#2a2a2a] rounded-lg transition-colors"
-              >
-                <X size={18} className="text-gray-500" />
+          <div className="rounded-xl max-w-lg w-full shadow-2xl" style={{ backgroundColor:'var(--theme-bg-tertiary)' }} onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4" style={{ borderBottom:'1px solid var(--theme-border)' }}>
+              <h3 style={{ fontSize:'16px', fontWeight:600, color:'var(--theme-text-primary)', margin:0 }}>Meeting Details</h3>
+              <button onClick={() => setSelectedMeeting(null)} className="p-2 rounded transition-colors" style={{ color:'var(--theme-text-muted)' }}>
+                <X size={16} />
               </button>
             </div>
-            <div className="p-4 space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-lg bg-blue-600 flex items-center justify-center">
-                  <Video size={20} className="text-white" />
+            <div className="p-5 space-y-3">
+              <h4 style={{ fontSize:'18px', fontWeight:600, color:'var(--theme-text-primary)', margin:0 }}>{selectedMeeting.title}</h4>
+              <span style={{ display:'inline-block', padding:'3px 8px', borderRadius:'3px', fontSize:'11px', backgroundColor:'rgba(59,130,246,0.1)', color:'#3b82f6' }}>
+                {selectedMeeting.type || 'Meeting'}
+              </span>
+              <div style={{ display:'flex', flexDirection:'column', gap:'8px', fontSize:'13px', color:'var(--theme-text-muted)' }}>
+                <div style={{ display:'flex', alignItems:'center', gap:'6px' }}>
+                  <Clock size={14} />
+                  {new Date(selectedMeeting.startTime || (selectedMeeting as any).date || '').toLocaleString('en-US', { weekday:'long', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })}
                 </div>
-                <div>
-                  <h4 className="text-xl font-semibold text-white">{selectedMeeting.title}</h4>
-                  <span className="text-xs px-2 py-1 rounded-full bg-blue-900/50 text-blue-700 dark:text-blue-300">
-                    {selectedMeeting.type || 'Meeting'}
-                  </span>
-                </div>
+                {selectedMeeting.location && <div style={{ display:'flex', alignItems:'center', gap:'6px' }}><Flag size={14} />{selectedMeeting.location}</div>}
+                {selectedMeeting.description && <p style={{ margin:0, fontSize:'13px' }}>{selectedMeeting.description}</p>}
               </div>
-              <div className="space-y-3">
-                <div className="flex items-center gap-3 text-gray-400">
-                  <Clock size={16} />
-                  <span className="text-sm">
-                    {(() => {
-                      const dateField = selectedMeeting.startTime || (selectedMeeting as any).date || (selectedMeeting as any).scheduledDate;
-                      if (!dateField) return 'No date set';
-                      return new Date(dateField).toLocaleString('en-US', {
-                        weekday: 'long',
-                        month: 'short',
-                        day: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit'
-                      });
-                    })()}
-                  </span>
-                </div>
-                {selectedMeeting.description && (
-                  <p className="text-sm text-gray-400">{selectedMeeting.description}</p>
-                )}
-                {selectedMeeting.location && (
-                  <div className="flex items-center gap-3 text-gray-400">
-                    <Flag size={16} />
-                    <span className="text-sm">{selectedMeeting.location}</span>
-                  </div>
-                )}
-              </div>
-              <div className="pt-4 border-t border-[#2a2a2a]">
-                <Link 
-                  to={`/calendar?meeting=${selectedMeeting.id}`}
-                  className="w-full block text-center px-4 py-2 rounded-lg bg-purple-600 text-white text-sm font-medium hover:bg-purple-700 transition-colors"
-                >
+              <div style={{ paddingTop:'12px', borderTop:'1px solid var(--theme-border)' }}>
+                <Link to={`/calendar?meeting=${selectedMeeting.id}`} onClick={() => setSelectedMeeting(null)}
+                  style={{ display:'block', textAlign:'center', padding:'8px 16px', borderRadius:'4px', backgroundColor:'#818cf8', color:'#fff', fontSize:'13px', fontWeight:600, textDecoration:'none' }}>
                   Open in Calendar
                 </Link>
               </div>
@@ -487,32 +695,26 @@ export default function NewDashboard() {
         </div>
       )}
 
+      {/* ═══ GAME MODAL ═══════════════════════════════════════════ */}
       {selectedGame && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={() => setSelectedGame(null)}>
-          <div className="bg-[#1a1a1a] rounded-xl max-w-4xl w-full max-h-[90vh] overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-4 border-b border-[#2a2a2a]">
-              <h3 className="text-lg font-medium text-white">
-                {selectedGame === 'memory' && 'Memory Master'}
-                {selectedGame === 'typing' && 'Speed Typer'}
-                {selectedGame === 'puzzle' && 'Logic Puzzle'}
-                {selectedGame === 'quiz' && 'Knowledge Quiz'}
+          <div className="rounded-xl max-w-4xl w-full overflow-hidden shadow-2xl" style={{ backgroundColor:'var(--theme-bg-tertiary)', maxHeight:'90vh' }} onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4" style={{ borderBottom:'1px solid var(--theme-border)' }}>
+              <h3 style={{ fontSize:'16px', fontWeight:600, color:'var(--theme-text-primary)', margin:0 }}>
+                {selectedGame === 'memory' ? 'Memory Master' : selectedGame === 'typing' ? 'Speed Typer' : selectedGame === 'puzzle' ? 'Logic Puzzle' : 'Knowledge Quiz'}
               </h3>
-              <button
-                onClick={() => setSelectedGame(null)}
-                className="p-2 hover:bg-[#2a2a2a] rounded-lg transition-colors"
-              >
-                <X size={18} className="text-gray-500" />
-              </button>
+              <button onClick={() => setSelectedGame(null)} className="p-2 rounded transition-colors" style={{ color:'var(--theme-text-muted)' }}><X size={16} /></button>
             </div>
-            <div className="p-4 overflow-auto max-h-[calc(90vh-80px)]">
-              {selectedGame === 'memory' && <MemoryGame level={1} onComplete={() => setSelectedGame(null)} />}
-              {selectedGame === 'typing' && <TypingTest level={1} onComplete={() => setSelectedGame(null)} />}
-              {selectedGame === 'puzzle' && <PuzzleGame level={1} onComplete={() => setSelectedGame(null)} />}
-              {selectedGame === 'quiz' && <QuizGame level={1} onComplete={() => setSelectedGame(null)} />}
+            <div className="p-4 overflow-auto" style={{ maxHeight:'calc(90vh - 80px)' }}>
+              {selectedGame === 'memory'  && <MemoryGame  level={1} onComplete={() => setSelectedGame(null)} />}
+              {selectedGame === 'typing'  && <TypingTest  level={1} onComplete={() => setSelectedGame(null)} />}
+              {selectedGame === 'puzzle'  && <PuzzleGame  level={1} onComplete={() => setSelectedGame(null)} />}
+              {selectedGame === 'quiz'    && <QuizGame    level={1} onComplete={() => setSelectedGame(null)} />}
             </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }
