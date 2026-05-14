@@ -11,7 +11,8 @@ import {
   Home, Building, MapPin, BedDouble, Bath, Maximize,
   DollarSign, ExternalLink, Image as ImageIcon, Filter,
   Car, User, CalendarClock, RefreshCw, ShieldAlert, RotateCcw,
-  UserCheck, Phone, ClipboardList, TriangleAlert
+  UserCheck, Phone, ClipboardList, TriangleAlert,
+  LayoutGrid, List
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -78,6 +79,12 @@ interface InventoryItem {
   sourceId?: string;
   sourceUrl?: string;
   externalId?: string;
+  assignedUserId?: string;
+  clientId?: string;
+  clientName?: string;
+  clientPhone?: string;
+  salesRepName?: string;
+  salesRepEmail?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -609,10 +616,20 @@ function InventorySourcesTab() {
   );
 }
 
+const RE_STATUS_STYLE: Record<string, { bg: string; color: string }> = {
+  available:   { bg: 'rgba(16,185,129,0.15)', color: '#10b981' },
+  reserved:    { bg: 'rgba(59,130,246,0.15)', color: '#3b82f6' },
+  sold:        { bg: 'rgba(139,92,246,0.15)', color: '#8b5cf6' },
+  rented:      { bg: 'rgba(236,72,153,0.15)', color: '#ec4899' },
+  maintenance: { bg: 'rgba(245,158,11,0.15)', color: '#f59e0b' },
+  off_market:  { bg: 'rgba(107,114,128,0.15)', color: '#6b7280' },
+};
+
 function InventoryTab() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [filters, setFilters] = useState({
     type: '',
     bedrooms: '',
@@ -620,6 +637,7 @@ function InventoryTab() {
     priceMin: '',
     priceMax: '',
     sourceId: '',
+    status: '',
   });
   const [showFilters, setShowFilters] = useState(false);
 
@@ -646,6 +664,7 @@ function InventoryTab() {
     if (filters.priceMin && parseFloat(item.price || '0') < parseFloat(filters.priceMin)) return false;
     if (filters.priceMax && parseFloat(item.price || '0') > parseFloat(filters.priceMax)) return false;
     if (filters.sourceId && item.sourceId !== filters.sourceId) return false;
+    if (filters.status && item.status !== filters.status) return false;
     return true;
   });
 
@@ -654,9 +673,10 @@ function InventoryTab() {
 
   return (
     <>
+      {/* Toolbar */}
       <div className="px-6 py-3" style={{ borderBottom: '1px solid var(--theme-border)' }}>
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => setShowFilters(!showFilters)}
               className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg transition-colors"
@@ -672,13 +692,34 @@ function InventoryTab() {
               {filteredItems.length} of {inventoryItems.length} properties
             </span>
           </div>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Add Property
-          </button>
+          <div className="flex items-center gap-2">
+            {/* View toggle */}
+            <div className="flex rounded-lg overflow-hidden border border-white/[0.08]">
+              <button
+                onClick={() => setViewMode('grid')}
+                className="px-2.5 py-1.5 transition-colors"
+                style={{ backgroundColor: viewMode === 'grid' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'grid' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
+                title="Grid view"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => setViewMode('table')}
+                className="px-2.5 py-1.5 transition-colors"
+                style={{ backgroundColor: viewMode === 'table' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'table' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
+                title="Table view"
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              Add Property
+            </button>
+          </div>
         </div>
       </div>
 
@@ -692,6 +733,16 @@ function InventoryTab() {
             >
               <option value="">All Types</option>
               {uniqueTypes.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <select
+              value={filters.status}
+              onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
+              className="appearance-none px-3 py-1.5 text-xs rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[#8ab4f8]/50"
+            >
+              <option value="">All Statuses</option>
+              {Object.entries(RE_STATUS_STYLE).map(([k]) => (
+                <option key={k} value={k}>{k.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}</option>
+              ))}
             </select>
             <select
               value={filters.bedrooms}
@@ -732,7 +783,7 @@ function InventoryTab() {
               {sources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             <button
-              onClick={() => setFilters({ type: '', bedrooms: '', area: '', priceMin: '', priceMax: '', sourceId: '' })}
+              onClick={() => setFilters({ type: '', bedrooms: '', area: '', priceMin: '', priceMax: '', sourceId: '', status: '' })}
               className="px-3 py-1.5 text-xs rounded-lg text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] hover:bg-white/[0.05] transition-colors"
             >
               Clear
@@ -760,11 +811,13 @@ function InventoryTab() {
                 Add Property
               </button>
             </div>
-          ) : (
+          ) : viewMode === 'grid' ? (
+            /* ─── GRID VIEW ─── */
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {filteredItems.map(item => {
-                const images = Array.isArray(item.images) ? item.images : [];
-                const firstImage = images.length > 0 ? images[0] : null;
+                const imgs = Array.isArray(item.images) ? item.images : [];
+                const firstImage = imgs.length > 0 ? imgs[0] : null;
+                const st = RE_STATUS_STYLE[item.status] || { bg: 'rgba(107,114,128,0.15)', color: '#6b7280' };
 
                 return (
                   <div
@@ -774,11 +827,7 @@ function InventoryTab() {
                   >
                     <div className="aspect-[16/10] bg-[var(--theme-bg-tertiary)] relative overflow-hidden">
                       {firstImage ? (
-                        <img
-                          src={firstImage as string}
-                          alt={item.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
+                        <img src={firstImage as string} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
                           <ImageIcon className="w-8 h-8 text-[var(--theme-text-dim)]" />
@@ -790,14 +839,8 @@ function InventoryTab() {
                         </span>
                       </div>
                       <div className="absolute top-2 right-2">
-                        <span
-                          className="text-[10px] font-medium px-2 py-0.5 rounded"
-                          style={{
-                            backgroundColor: item.status === 'available' ? 'rgba(52,211,153,0.9)' : 'rgba(251,191,36,0.9)',
-                            color: 'var(--theme-accent-on)',
-                          }}
-                        >
-                          {item.status}
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: st.bg, color: st.color }}>
+                          {item.status.replace('_', ' ')}
                         </span>
                       </div>
                     </div>
@@ -815,26 +858,23 @@ function InventoryTab() {
                       </p>
                       <div className="flex items-center gap-3 text-[var(--theme-text-muted)]">
                         {item.bedrooms !== undefined && item.bedrooms !== null && (
-                          <div className="flex items-center gap-1">
-                            <BedDouble className="w-3.5 h-3.5" />
-                            <span className="text-xs">{item.bedrooms}</span>
-                          </div>
+                          <div className="flex items-center gap-1"><BedDouble className="w-3.5 h-3.5" /><span className="text-xs">{item.bedrooms}</span></div>
                         )}
                         {item.bathrooms !== undefined && item.bathrooms !== null && (
-                          <div className="flex items-center gap-1">
-                            <Bath className="w-3.5 h-3.5" />
-                            <span className="text-xs">{item.bathrooms}</span>
-                          </div>
+                          <div className="flex items-center gap-1"><Bath className="w-3.5 h-3.5" /><span className="text-xs">{item.bathrooms}</span></div>
                         )}
                         {item.sizeSqft && (
-                          <div className="flex items-center gap-1">
-                            <Maximize className="w-3.5 h-3.5" />
-                            <span className="text-xs">{parseFloat(item.sizeSqft).toLocaleString()} sqft</span>
-                          </div>
+                          <div className="flex items-center gap-1"><Maximize className="w-3.5 h-3.5" /><span className="text-xs">{parseFloat(item.sizeSqft).toLocaleString()} sqft</span></div>
                         )}
                       </div>
+                      {item.clientName && (
+                        <div className="flex items-center gap-1 mt-2">
+                          <UserCheck className="w-3 h-3 text-[#3b82f6] flex-shrink-0" />
+                          <span className="text-[10px] text-[var(--theme-text-muted)] truncate">{item.clientName}</span>
+                        </div>
+                      )}
                       <div className="mt-2 pt-2 border-t border-white/[0.04] flex items-center justify-between">
-                        <span className="text-[10px] text-[var(--theme-text-muted)] capitalize">{item.type}</span>
+                        <span className="text-[10px] text-[var(--theme-text-muted)] capitalize">{item.salesRepName || item.type}</span>
                         <button
                           onClick={(e) => { e.stopPropagation(); setEditingItem(item); }}
                           className="p-1 rounded hover:bg-white/[0.08] text-[var(--theme-text-muted)] hover:text-[var(--theme-accent)] transition-colors"
@@ -847,6 +887,99 @@ function InventoryTab() {
                   </div>
                 );
               })}
+            </div>
+          ) : (
+            /* ─── TABLE VIEW ─── */
+            <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--theme-border-subtle)' }}>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr style={{ backgroundColor: 'var(--theme-bg-tertiary)', borderBottom: '1px solid var(--theme-border-subtle)' }}>
+                    {['Photo', 'Property', 'Location', 'Price', 'Specs', 'Status', 'Client', 'Agent', ''].map(h => (
+                      <th key={h} className="px-4 py-3 text-left text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredItems.map((item, i) => {
+                    const imgs = Array.isArray(item.images) ? item.images : [];
+                    const st = RE_STATUS_STYLE[item.status] || { bg: 'rgba(107,114,128,0.15)', color: '#6b7280' };
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => setSelectedItem(item)}
+                        className="cursor-pointer hover:bg-[var(--theme-bg-tertiary)] transition-colors"
+                        style={{ backgroundColor: i % 2 === 0 ? 'var(--theme-bg-secondary)' : 'var(--theme-bg-primary)', borderBottom: '1px solid var(--theme-border-subtle)' }}
+                      >
+                        <td className="px-3 py-2.5">
+                          {imgs[0] ? (
+                            <img src={imgs[0] as string} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" onError={e => { (e.target as HTMLImageElement).style.display='none'; }} />
+                          ) : (
+                            <div className="w-14 h-10 rounded-lg bg-[var(--theme-bg-tertiary)] flex items-center justify-center flex-shrink-0">
+                              <ImageIcon className="w-4 h-4 text-[var(--theme-text-dim)]" />
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 max-w-[180px]">
+                          <p className="font-medium text-[var(--theme-text-primary)] truncate text-xs">{item.title}</p>
+                          <p className="text-[10px] text-[var(--theme-text-muted)] capitalize">{item.type}{item.subType ? ` · ${item.subType}` : ''}</p>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <p className="text-xs text-[var(--theme-text-primary)] whitespace-nowrap">{item.area || '—'}</p>
+                          {item.city && <p className="text-[10px] text-[var(--theme-text-muted)]">{item.city}</p>}
+                        </td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <p className="text-sm font-semibold text-[var(--theme-accent)]">{formatPrice(item.price, item.currency)}</p>
+                          <p className="text-[10px] text-[var(--theme-text-muted)] capitalize">{item.priceType || 'sale'}</p>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-2 text-[var(--theme-text-muted)]">
+                            {item.bedrooms !== undefined && item.bedrooms !== null && (
+                              <span className="flex items-center gap-0.5 text-xs"><BedDouble className="w-3 h-3" />{item.bedrooms}</span>
+                            )}
+                            {item.bathrooms !== undefined && item.bathrooms !== null && (
+                              <span className="flex items-center gap-0.5 text-xs"><Bath className="w-3 h-3" />{item.bathrooms}</span>
+                            )}
+                            {item.sizeSqft && (
+                              <span className="text-xs">{parseFloat(item.sizeSqft).toLocaleString()} sqft</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className="text-xs px-2 py-0.5 rounded-full font-medium capitalize whitespace-nowrap"
+                            style={{ backgroundColor: st.bg, color: st.color }}>
+                            {item.status.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {item.clientName ? (
+                            <div>
+                              <p className="text-xs text-[var(--theme-text-primary)] flex items-center gap-1 whitespace-nowrap">
+                                <UserCheck className="w-3 h-3 text-[#3b82f6] flex-shrink-0" />{item.clientName}
+                              </p>
+                              {item.clientPhone && <p className="text-[10px] text-[var(--theme-text-muted)]">{item.clientPhone}</p>}
+                            </div>
+                          ) : <span className="text-xs text-[var(--theme-text-dim)]">—</span>}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {item.salesRepName ? (
+                            <p className="text-xs text-[var(--theme-text-primary)] flex items-center gap-1 whitespace-nowrap">
+                              <User className="w-3 h-3 text-[var(--theme-accent)] flex-shrink-0" />{item.salesRepName}
+                            </p>
+                          ) : <span className="text-xs text-[var(--theme-text-dim)]">—</span>}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setEditingItem(item); }}
+                            className="p-1.5 rounded hover:bg-white/[0.08] text-[var(--theme-text-muted)] hover:text-[var(--theme-accent)] transition-colors"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
@@ -1141,10 +1274,28 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
     referenceNumber: editItem?.referenceNumber || '',
     status: editItem?.status || 'available',
     notes: editItem?.notes || '',
+    clientId: editItem?.clientId || '',
+    assignedUserId: editItem?.assignedUserId || '',
   });
   const [images, setImages] = useState<string[]>(editItem?.images?.filter(Boolean) || []);
   const [imgInput, setImgInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { data: clientsList = [] } = useQuery({
+    queryKey: ['/api/crm/clients'],
+    queryFn: async () => {
+      const r = await apiRequest('/api/crm/clients');
+      return r as any[];
+    },
+  });
+
+  const { data: teamMembers = [] } = useQuery({
+    queryKey: ['/api/users/team-members'],
+    queryFn: async () => {
+      const r = await apiRequest('/api/users/team-members');
+      return r as any[];
+    },
+  });
 
   const updateField = (field: string, value: string) => {
     setForm(prev => ({ ...prev, [field]: value }));
@@ -1163,6 +1314,9 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
       if (body.bathrooms) body.bathrooms = parseInt(body.bathrooms);
       if (!body.bedrooms && body.bedrooms !== 0) delete body.bedrooms;
       if (!body.bathrooms && body.bathrooms !== 0) delete body.bathrooms;
+      // Keep clientId/assignedUserId as null when cleared so the server can unlink
+      if (body.clientId === '') body.clientId = null;
+      if (body.assignedUserId === '') body.assignedUserId = null;
       Object.keys(body).forEach(k => { if (body[k] === '') delete body[k]; });
       body.title = form.title;
       body.type = form.type || 'residential';
@@ -1323,6 +1477,33 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
             <div>
               <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Notes</label>
               <input type="text" value={form.notes} onChange={e => updateField('notes', e.target.value)} placeholder="Internal notes" className={inputClass} />
+            </div>
+          </div>
+          {/* Client + Agent */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Linked Client</label>
+              <div className="relative">
+                <select value={form.clientId} onChange={e => updateField('clientId', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
+                  <option value="">— None —</option>
+                  {clientsList.map((c: any) => (
+                    <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Assigned Agent</label>
+              <div className="relative">
+                <select value={form.assignedUserId} onChange={e => updateField('assignedUserId', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
+                  <option value="">— None —</option>
+                  {teamMembers.map((u: any) => (
+                    <option key={u.id} value={u.id}>{u.name}{u.role ? ` (${u.role})` : ''}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
+              </div>
             </div>
           </div>
           {/* Photos */}
@@ -1593,6 +1774,7 @@ interface VehicleItem {
   clientPhone: string | null;
   salesRepName: string | null;
   salesRepEmail: string | null;
+  images: string[] | null;
   createdAt: string;
 }
 
@@ -1612,6 +1794,7 @@ function FleetTab() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [assignModal, setAssignModal] = useState<VehicleItem | null>(null);
   const [addModal, setAddModal] = useState(false);
   const [assignForm, setAssignForm] = useState({
@@ -1625,6 +1808,8 @@ function FleetTab() {
     mulkiyaExpiry: '', insuranceExpiry: '', insuranceCompany: 'Gulf Insurance Group',
     salikTag: '', notes: '', fuelType: 'petrol', transmission: 'automatic', seats: '5',
   });
+  const [addVehicleImages, setAddVehicleImages] = useState<string[]>([]);
+  const [addVehicleImgInput, setAddVehicleImgInput] = useState('');
 
   const isAdmin = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
   const today = new Date();
@@ -1792,6 +1977,25 @@ function FleetTab() {
           </select>
           <span className="text-xs text-[var(--theme-text-muted)]">{filtered.length} of {total}</span>
           <div className="flex-1" />
+          {/* View toggle */}
+          <div className="flex rounded-lg overflow-hidden border border-white/[0.08]">
+            <button
+              onClick={() => setViewMode('table')}
+              className="px-2.5 py-1.5 transition-colors"
+              style={{ backgroundColor: viewMode === 'table' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'table' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
+              title="Table view"
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setViewMode('grid')}
+              className="px-2.5 py-1.5 transition-colors"
+              style={{ backgroundColor: viewMode === 'grid' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'grid' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
+              title="Grid view"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+          </div>
           {isAdmin && (
             <button onClick={() => setAddModal(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors">
@@ -1801,7 +2005,7 @@ function FleetTab() {
         </div>
       </div>
 
-      {/* ── Table ── */}
+      {/* ── Table / Grid ── */}
       <div className="px-6 py-5">
         <div className="max-w-6xl mx-auto">
           {isLoading ? (
@@ -1820,7 +2024,103 @@ function FleetTab() {
                 </button>
               )}
             </div>
+          ) : viewMode === 'grid' ? (
+            /* ─── GRID / CARD VIEW ─── */
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {filtered.map(v => {
+                const st = VSTATUS[v.status] || VSTATUS.inactive;
+                const overdue = isOverdue(v);
+                const imgs = Array.isArray(v.images) ? v.images : [];
+                const firstImg = imgs[0] || null;
+                return (
+                  <div key={v.id}
+                    className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] overflow-hidden hover:border-[#8ab4f8]/30 transition-all group">
+                    {/* Photo */}
+                    <div className="aspect-[16/10] bg-[var(--theme-bg-secondary)] relative overflow-hidden">
+                      {firstImg ? (
+                        <img src={firstImg} alt={`${v.make} ${v.model}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onError={e => { (e.target as HTMLImageElement).style.display='none'; }} />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Car className="w-10 h-10 text-[var(--theme-text-dim)]" />
+                        </div>
+                      )}
+                      <div className="absolute top-2 left-2">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full"
+                          style={{ backgroundColor: st.bg, color: st.color }}>
+                          {overdue ? '⚠ Overdue' : st.label}
+                        </span>
+                      </div>
+                      <div className="absolute top-2 right-2">
+                        <span className="text-[10px] text-[var(--theme-text-muted)] bg-black/40 px-1.5 py-0.5 rounded">
+                          {CAT_LABEL[v.category] || v.category}
+                        </span>
+                      </div>
+                    </div>
+                    {/* Info */}
+                    <div className="p-3.5">
+                      <p className="text-sm font-semibold text-[var(--theme-text-primary)] truncate">{v.year} {v.make} {v.model}</p>
+                      <div className="flex items-center justify-between mt-1 mb-2">
+                        <span className="font-mono text-xs text-[var(--theme-text-muted)]">{v.plateNumber}</span>
+                        {v.color && <span className="text-xs text-[var(--theme-text-dim)]">{v.color}</span>}
+                      </div>
+                      {v.dailyRate && (
+                        <p className="text-base font-bold text-[var(--theme-accent)] mb-2">
+                          AED {parseFloat(v.dailyRate).toLocaleString()}<span className="text-xs font-normal text-[var(--theme-text-muted)]">/day</span>
+                        </p>
+                      )}
+                      {v.status === 'rented' && (v.clientName || v.currentRenterName) && (
+                        <div className="flex items-center gap-1 mb-1">
+                          <UserCheck className="w-3 h-3 text-[#3b82f6] flex-shrink-0" />
+                          <span className="text-xs text-[var(--theme-text-muted)] truncate">{v.clientName || v.currentRenterName}</span>
+                        </div>
+                      )}
+                      {v.rentalEndDate && (
+                        <p className={`text-xs ${overdue ? 'text-red-400' : 'text-[var(--theme-text-muted)]'}`}>
+                          Return: {new Date(v.rentalEndDate).toLocaleDateString('en-GB', { day:'2-digit', month:'short' })}
+                        </p>
+                      )}
+                      {isAdmin && (
+                        <div className="mt-3 pt-2 border-t border-white/[0.04] flex items-center gap-1.5">
+                          {v.status === 'available' && (
+                            <button onClick={() => openAssign(v)}
+                              className="flex-1 px-2 py-1 rounded-lg text-xs font-medium bg-[#3b82f6]/15 text-[#3b82f6] hover:bg-[#3b82f6]/25 transition-colors text-center">
+                              Rent Out
+                            </button>
+                          )}
+                          {v.status === 'rented' && (
+                            <>
+                              <button onClick={() => openAssign(v)}
+                                className="p-1.5 rounded-lg text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] hover:bg-white/[0.05] transition-colors">
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button onClick={() => handleRelease(v)}
+                                className="flex-1 px-2 py-1 rounded-lg text-xs font-medium bg-[#10b981]/15 text-[#10b981] hover:bg-[#10b981]/25 transition-colors text-center">
+                                Release
+                              </button>
+                            </>
+                          )}
+                          {(v.status === 'maintenance' || v.status === 'inactive') && (
+                            <select value="" onChange={e => { if (e.target.value) updateMut.mutate({ id: v.id, status: e.target.value }); }}
+                              className="flex-1 appearance-none px-2 py-1 rounded-lg text-xs bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-muted)] cursor-pointer focus:outline-none">
+                              <option value="">Change status…</option>
+                              <option value="available">→ Available</option>
+                              {v.status !== 'maintenance' && <option value="maintenance">→ Maintenance</option>}
+                              {v.status !== 'inactive' && <option value="inactive">→ Inactive</option>}
+                            </select>
+                          )}
+                          <button onClick={() => { if (confirm('Delete this vehicle?')) deleteMut.mutate(v.id); }}
+                            className="p-1.5 rounded-lg text-[var(--theme-text-dim)] hover:text-red-400 hover:bg-red-400/10 transition-colors">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
+            /* ─── TABLE VIEW ─── */
             <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--theme-border-subtle)' }}>
               <table className="w-full text-sm">
                 <thead>
@@ -2104,13 +2404,40 @@ function FleetTab() {
               </div>
               <div><label className={lbl}>Notes</label>
                 <textarea value={addForm.notes} onChange={e => setAddForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={`${inp} resize-none`} /></div>
+              {/* Photos */}
+              <div>
+                <label className={lbl}>Photos (URLs)</label>
+                <div className="space-y-2">
+                  {addVehicleImages.map((url, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <img src={url} alt="" className="w-10 h-10 rounded object-cover flex-shrink-0 bg-white/5"
+                        onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                      <input value={url} onChange={e => setAddVehicleImages(imgs => imgs.map((v2, i) => i === idx ? e.target.value : v2))}
+                        placeholder="https://…" className={`${inp} flex-1`} />
+                      <button onClick={() => setAddVehicleImages(imgs => imgs.filter((_, i) => i !== idx))}
+                        className="p-1.5 rounded text-[var(--theme-text-dim)] hover:text-red-400 hover:bg-red-400/10 transition-colors flex-shrink-0">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <input value={addVehicleImgInput} onChange={e => setAddVehicleImgInput(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter' && addVehicleImgInput.trim()) { setAddVehicleImages(i => [...i, addVehicleImgInput.trim()]); setAddVehicleImgInput(''); } }}
+                      placeholder="Paste photo URL and press Enter…" className={`${inp} flex-1`} />
+                    <button onClick={() => { if (addVehicleImgInput.trim()) { setAddVehicleImages(i => [...i, addVehicleImgInput.trim()]); setAddVehicleImgInput(''); } }}
+                      className="px-3 py-2 rounded-lg bg-[var(--theme-accent)]/15 text-[var(--theme-accent)] hover:bg-[var(--theme-accent)]/25 transition-colors text-sm font-medium whitespace-nowrap">
+                      + Add
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
             <div className="flex items-center justify-end gap-2 px-5 py-4" style={{ borderTop: '1px solid var(--theme-border)' }}>
-              <button onClick={() => setAddModal(false)} className="px-4 py-2 text-sm rounded-lg text-[var(--theme-text-muted)] hover:bg-white/[0.05] transition-colors">Cancel</button>
+              <button onClick={() => { setAddModal(false); setAddVehicleImages([]); setAddVehicleImgInput(''); }} className="px-4 py-2 text-sm rounded-lg text-[var(--theme-text-muted)] hover:bg-white/[0.05] transition-colors">Cancel</button>
               <button
                 onClick={() => {
                   if (!addForm.make || !addForm.model || !addForm.plateNumber) { toast.error('Make, model and plate are required'); return; }
-                  createMut.mutate({ ...addForm, year: addForm.year ? parseInt(addForm.year) : null, seats: addForm.seats ? parseInt(addForm.seats) : 5 });
+                  createMut.mutate({ ...addForm, year: addForm.year ? parseInt(addForm.year) : null, seats: addForm.seats ? parseInt(addForm.seats) : 5, images: addVehicleImages.filter(Boolean) });
                 }}
                 disabled={createMut.isPending}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] disabled:opacity-50 transition-colors">

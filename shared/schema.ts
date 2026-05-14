@@ -1746,6 +1746,7 @@ export const vehicles = pgTable("vehicles", {
   insuranceCompany: text("insurance_company"),
   salikTag: text("salik_tag"),
   notes: text("notes"),
+  images: jsonb("images").default("[]"),
   currentRenterName: text("current_renter_name"),
   currentRenterPhone: text("current_renter_phone"),
   rentalStartDate: timestamp("rental_start_date"),
@@ -4311,6 +4312,7 @@ export const inventory = pgTable("inventory", {
   branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
   createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
   assignedUserId: uuid("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
+  clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
 
   title: text("title").notNull(),
   type: text("type").notNull().default("residential"),

@@ -13102,6 +13102,13 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.delete('/api/inventory-sources/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
+      // Null out sourceId on any inventory items referencing this source first
+      await db.update(inventory)
+        .set({ sourceId: null })
+        .where(and(
+          eq(inventory.organizationId, user.organizationId),
+          eq(inventory.sourceId, req.params.id)
+        ));
       const [source] = await db.delete(inventorySources)
         .where(and(
           eq(inventorySources.id, req.params.id),
@@ -13224,7 +13231,52 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       const branchCond = isBranchRestricted && user.branchId
         ? or(isNull(inventory.branchId), eq(inventory.branchId, user.branchId))
         : undefined;
-      const items = await db.select().from(inventory)
+      const items = await db.select({
+        id: inventory.id,
+        organizationId: inventory.organizationId,
+        branchId: inventory.branchId,
+        createdByUserId: inventory.createdByUserId,
+        assignedUserId: inventory.assignedUserId,
+        clientId: inventory.clientId,
+        title: inventory.title,
+        type: inventory.type,
+        subType: inventory.subType,
+        address: inventory.address,
+        city: inventory.city,
+        area: inventory.area,
+        country: inventory.country,
+        price: inventory.price,
+        currency: inventory.currency,
+        priceType: inventory.priceType,
+        bedrooms: inventory.bedrooms,
+        bathrooms: inventory.bathrooms,
+        sizeSqft: inventory.sizeSqft,
+        plotSizeSqft: inventory.plotSizeSqft,
+        description: inventory.description,
+        features: inventory.features,
+        images: inventory.images,
+        documents: inventory.documents,
+        status: inventory.status,
+        availableFrom: inventory.availableFrom,
+        developer: inventory.developer,
+        projectName: inventory.projectName,
+        referenceNumber: inventory.referenceNumber,
+        tags: inventory.tags,
+        notes: inventory.notes,
+        linkedLeadIds: inventory.linkedLeadIds,
+        sourceId: inventory.sourceId,
+        sourceUrl: inventory.sourceUrl,
+        externalId: inventory.externalId,
+        createdAt: inventory.createdAt,
+        updatedAt: inventory.updatedAt,
+        clientName: clients.name,
+        clientPhone: clients.phone,
+        salesRepName: users.name,
+        salesRepEmail: users.email,
+      })
+        .from(inventory)
+        .leftJoin(clients, eq(inventory.clientId, clients.id))
+        .leftJoin(users, eq(inventory.assignedUserId, users.id))
         .where(and(eq(inventory.organizationId, user.organizationId), branchCond))
         .orderBy(desc(inventory.createdAt));
       res.json(items);

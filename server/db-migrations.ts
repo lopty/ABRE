@@ -103,6 +103,10 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE aria_knowledge_base ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE SET NULL`);
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE SET NULL`);
 
+    // Inventory client linking + vehicle photos
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS client_id UUID REFERENCES clients(id) ON DELETE SET NULL`);
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'`);
+
     // Phase 3C: Car Rental Fleet module
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS vehicles (
