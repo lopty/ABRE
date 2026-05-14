@@ -4896,9 +4896,16 @@ BODY:
     try {
       const user = req.user;
       
-      // Only admins and branch managers can view reports
-      if (!['Admin', 'Branch Manager'].includes(user.role)) {
-        return res.status(403).json({ message: 'Access denied. Only administrators can view reports.' });
+      // Admins and branch managers always have access
+      // Coordinators with HR department function also have access
+      const isAdminOrManager = ['Admin', 'Branch Manager', 'HR Manager'].includes(user.role);
+      let isHrCoordinator = false;
+      if (!isAdminOrManager && user.departmentId) {
+        const dept = await storage.getDepartment(user.departmentId);
+        isHrCoordinator = Array.isArray(dept?.functions) && dept.functions.includes('hr');
+      }
+      if (!isAdminOrManager && !isHrCoordinator) {
+        return res.status(403).json({ message: 'Access denied. Only administrators and HR coordinators can view reports.' });
       }
 
       // Get filtering options
