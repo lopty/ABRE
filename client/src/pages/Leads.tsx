@@ -195,30 +195,30 @@ const Leads: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px', height: '100%', overflow: 'auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 600, color: 'hsl(var(--text-primary))' }}>Leads</h2>
-        <button
-          onClick={() => setShowModal(true)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 16px',
-            backgroundColor: 'hsl(var(--primary))',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 'var(--radius)',
-            fontSize: '14px',
-            fontWeight: 500,
-            cursor: 'pointer',
-          }}
-        >
-          <Plus size={16} />
-          New Lead
-        </button>
-      </div>
+    <div style={{ minHeight: '100vh', backgroundColor: '#000000' }}>
+      <header style={{ padding: '24px 32px 16px', borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <h1 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: 0 }}>Leads</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(129,140,248,0.1)', border: '1px solid rgba(129,140,248,0.2)' }}>
+              <span style={{ fontSize: '7px', fontWeight: 700, color: '#818cf8', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                {leads?.length || 0} LEADS
+              </span>
+            </div>
+            <p style={{ fontSize: '10px', color: '#52525b', fontWeight: 500, marginLeft: '8px' }}>
+              Pipeline qualification tracker.
+            </p>
+          </div>
+          <button
+            onClick={() => setShowModal(true)}
+            style={{ padding: '8px 16px', backgroundColor: '#ffffff', color: '#000000', border: 'none', borderRadius: '8px', fontSize: '8px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+          >
+            <Plus size={12} /> New Lead
+          </button>
+        </div>
+      </header>
 
+      <div style={{ padding: '20px 32px' }}>
       <div style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
         <div style={{ flex: 1, borderRadius: '12px', padding: '16px', backgroundColor: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
@@ -549,6 +549,7 @@ const Leads: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
 
       {selectedLead && (
         <LeadDetailPanel

@@ -302,7 +302,7 @@ export const NewSidebar: React.FC = () => {
   const { user } = useAuth();
   const [isExpanded, setIsExpanded] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
-    Customers: true, Work: true, People: true, Finance: true, Organization: false,
+    Customers: false, Work: false, People: false, Finance: false, Organization: false,
   });
   const navigate  = useNavigate();
   const location  = useLocation();

@@ -142,7 +142,7 @@ const Finance: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen p-4">
+    <div className="min-h-screen p-8" style={{ backgroundColor: '#000000' }}>
       <div className="max-w-[1600px] mx-auto space-y-6">
 
         {/* Header */}
@@ -174,7 +174,7 @@ const Finance: React.FC = () => {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 border-b border-gray-700">
+        <div className="flex gap-1" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
           {(['overview', 'revenue', 'expenses'] as const).map(tab => (
             <button key={tab} onClick={() => setActiveTab(tab)}
               className={`px-4 py-2.5 text-sm font-medium capitalize transition-colors border-b-2 -mb-px ${activeTab === tab ? 'border-blue-500 text-white' : 'border-transparent text-gray-400 hover:text-gray-300'}`}>
@@ -187,7 +187,7 @@ const Finance: React.FC = () => {
         {activeTab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Revenue by Status */}
-            <div className="border border-gray-700 rounded-xl p-5" style={{ backgroundColor: 'var(--card-bg-color)' }}>
+            <div className="rounded-xl p-5" style={{ border: '1px solid rgba(255,255,255,0.05)', backgroundColor: 'var(--card-bg-color)' }}>
               <h3 className="text-sm font-semibold text-white mb-4">Commission Pipeline</h3>
               {[
                 { label: 'Expected', value: commissionsList.filter(c => c.status === 'expected').reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0), color: 'bg-yellow-500', count: commissionsList.filter(c => c.status === 'expected').length },
@@ -207,7 +207,7 @@ const Finance: React.FC = () => {
             </div>
 
             {/* Expenses by Category */}
-            <div className="border border-gray-700 rounded-xl p-5" style={{ backgroundColor: 'var(--card-bg-color)' }}>
+            <div className="rounded-xl p-5" style={{ border: '1px solid rgba(255,255,255,0.05)', backgroundColor: 'var(--card-bg-color)' }}>
               <h3 className="text-sm font-semibold text-white mb-4">Expenses by Category</h3>
               {EXPENSE_CATEGORIES.map(cat => {
                 const total = expensesList.filter(e => e.category === cat.value).reduce((s, e) => s + parseFloat(e.amount || '0'), 0);

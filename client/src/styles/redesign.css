@@ -23,9 +23,9 @@
   --glass-backdrop: blur(12px);
   
   /* Borders */
-  --border: 220 10% 22%;
-  --border-subtle: 220 10% 18%;
-  --border-strong: 220 10% 28%;
+  --border: 0 0% 8%;
+  --border-subtle: 0 0% 5%;
+  --border-strong: 0 0% 12%;
   
   /* Text - HIGH CONTRAST */
   --text-primary: 0 0% 95%;
@@ -94,9 +94,9 @@
   --secondary-bg-color: hsl(220, 13%, 16%);
 
   /* Theme-aware color tokens (hex-based for inline styles) */
-  --theme-bg-primary: #131314;
-  --theme-bg-secondary: #1e1f20;
-  --theme-bg-tertiary: #282a2c;
+  --theme-bg-primary: #000000;
+  --theme-bg-secondary: #0a0a0a;
+  --theme-bg-tertiary: #111111;
   --theme-bg-hover: rgba(255,255,255,0.06);
   --theme-bg-active: rgba(255,255,255,0.08);
   --theme-text-primary: #e3e3e3;
@@ -1055,6 +1055,27 @@ button[title*="Delete"]:hover,
 button[title*="delete"]:hover,
 button[title*="Remove"]:hover {
   background-color: hsl(var(--error-subtle)) !important;
+}
+
+/* ============================================= */
+/* GLOBAL DARK MODE TAILWIND OVERRIDES          */
+/* ============================================= */
+/* Normalize Tailwind gray borders to match dark theme */
+:root .border-gray-700,
+:root .border-gray-800,
+:root .border-gray-600 {
+  border-color: rgba(255,255,255,0.06) !important;
+}
+
+/* Finance/other page progress bar track override */
+:root .bg-gray-700:not([class*="rounded-full"]) {
+  background-color: hsl(var(--surface-raised)) !important;
+}
+
+/* Normalize header section backgrounds across pages */
+:root header,
+:root .page-header {
+  background-color: transparent;
 }
 
 /* ============================================= */

@@ -9,7 +9,7 @@ interface NewAppLayoutProps {
 
 export const NewAppLayout: React.FC<NewAppLayoutProps> = ({ children }) => {
   return (
-    <div className="flex h-screen overflow-hidden" style={{ backgroundColor: 'var(--theme-bg-secondary)' }}>
+    <div className="flex h-screen overflow-hidden" style={{ backgroundColor: 'var(--theme-bg-primary)' }}>
       <div className="hidden md:flex">
         <NewSidebar />
       </div>
