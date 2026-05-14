@@ -244,11 +244,20 @@ function generateDocumentHTML(
 </html>`;
 }
 
+// Roles that can create invoices and maintenance invoices
+const FINANCE_ROLES = ['Admin', 'Organization Owner', 'Branch Manager', 'Finance Manager'];
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function Documents() {
   const { user } = useAuth();
   const qc = useQueryClient();
+
+  const isFinanceRole = FINANCE_ROLES.includes(user?.role || '');
+  // What types this user can CREATE
+  const allowedTypes: DocumentType[] = isFinanceRole
+    ? ['quotation', 'invoice', 'maintenance_invoice']
+    : ['quotation'];
 
   const [activeTab, setActiveTab] = useState<'all' | DocumentType>('all');
   const [showModal, setShowModal] = useState(false);
@@ -472,6 +481,7 @@ export default function Documents() {
           branches={branches}
           clients={clients}
           deals={deals}
+          allowedTypes={allowedTypes}
           onClose={() => { setShowModal(false); setEditDoc(null); }}
           onSaved={() => { qc.invalidateQueries({ queryKey: ['documents'] }); setShowModal(false); setEditDoc(null); }}
         />
@@ -549,6 +559,7 @@ interface BuilderProps {
   branches: Branch[];
   clients: Client[];
   deals: Deal[];
+  allowedTypes: DocumentType[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -572,7 +583,7 @@ function calcTotals(items: LineItem[]) {
   return { subtotal: sub, vatTotal: vat, grandTotal: sub + vat };
 }
 
-function DocumentBuilderModal({ doc, branches, clients, deals, onClose, onSaved }: BuilderProps) {
+function DocumentBuilderModal({ doc, branches, clients, deals, allowedTypes, onClose, onSaved }: BuilderProps) {
   const qc = useQueryClient();
   const [type, setType] = useState<DocumentType>(doc?.documentType || 'quotation');
   const [branchId, setBranchId] = useState(doc?.branchId || (branches[0]?.id || ''));
@@ -682,8 +693,8 @@ function DocumentBuilderModal({ doc, branches, clients, deals, onClose, onSaved 
             <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--theme-text-primary)' }}>
               {doc ? 'Edit' : 'New'} Document
             </span>
-            {/* Type selector */}
-            {DOCUMENT_TYPES.map(t => (
+            {/* Type selector — only show types this role can create */}
+            {allowedTypes.map(t => (
               <button key={t} onClick={() => setType(t)} style={{
                 padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', border: 'none',
                 background: type === t ? DOC_COLORS[t] : 'var(--theme-surface-elevated)',

@@ -146,6 +146,7 @@ const COORDINATOR_NAV: NavItem[] = [
       { label: 'Leave', path: '/leave' },
     ],
   },
+  { label: 'Documents', path: '/documents',                     icon: <FileDashed size={16} /> },
   { label: 'Reports',   path: '/reports',                       icon: <FileText size={16} /> },
   { label: 'Inventory', path: '/aria-knowledge?tab=inventory',  icon: <Package size={16} />  },
 ];
@@ -202,6 +203,7 @@ const EMPLOYEE_NAV: NavItem[] = [
   { label: 'Deals',     path: '/deals',                        icon: <Handshake size={16} />    },
   { label: 'Tasks',     path: '/tasks',                        icon: <CheckSquare size={16} />  },
   { label: 'Calendar',  path: '/calendar',                     icon: <CalendarBlank size={16} />},
+  { label: 'Documents', path: '/documents',                    icon: <FileDashed size={16} />   },
   { label: 'Inventory', path: '/aria-knowledge?tab=inventory',  icon: <Package size={16} />      },
   { label: 'Leave',     path: '/leave',                        icon: <Airplane size={16} />     },
 ];
@@ -252,6 +254,8 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
         { label: 'Reports',   path: '/reports'   },
       ],
     });
+  } else {
+    items.push({ label: 'Documents', path: '/documents', icon: <FileDashed size={16} /> });
   }
 
   if (hasHr) {
