@@ -1,9 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useApiOptimized as useApi } from '../hooks/useApiOptimized';
 import { Link } from 'react-router-dom';
-import { X, Clock, Flag, Video, User, Calendar, ArrowRight } from 'lucide-react';
-import { AriaInput } from '@/components/Layout/AriaInput';
+import { X, Clock, Flag, User, Calendar, ArrowRight } from 'lucide-react';
 import MemoryGame from '@/components/games/MemoryGame';
 import TypingTest from '@/components/games/TypingTest';
 import PuzzleGame from '@/components/games/PuzzleGame';
@@ -37,42 +36,6 @@ const DEPT_META: Record<string, { title: string; subtitle: string; badge: string
   finance:    { title: 'Finance',         subtitle: 'Revenue, commissions & costs.',  badge: 'FINANCE' },
   hr:         { title: 'Human Resources', subtitle: 'Team and compliance view.',      badge: 'HR' },
   operations: { title: 'Operations',      subtitle: 'Tasks and schedule view.',       badge: 'OPS' },
-};
-
-// ─── dept-aware chip suggestions ────────────────────────────────
-const DEPT_CHIPS: Record<string, { label: string; command: string }[]> = {
-  admin: [
-    { label: 'Pipeline report',   command: 'Generate my CRM pipeline report showing lead stages and conversion rates' },
-    { label: 'Revenue report',    command: 'Generate revenue report for this month with deal values and closed leads' },
-    { label: 'Needs attention',   command: 'What leads and deals need my attention today?' },
-    { label: 'Schedule meeting',  command: 'Schedule a new meeting' },
-    { label: 'Bulk outreach',     command: 'Send personalised emails to all my cold leads' },
-  ],
-  sales: [
-    { label: 'My pipeline',       command: 'Show me my leads pipeline with status breakdown' },
-    { label: 'Hot leads',         command: 'List all my hot leads and suggested next actions' },
-    { label: 'Email a lead',      command: 'Send a follow-up email to a lead' },
-    { label: 'Schedule meeting',  command: 'Schedule a new meeting with a client' },
-    { label: 'Needs attention',   command: 'Which of my leads need attention today?' },
-  ],
-  finance: [
-    { label: 'Revenue report',    command: 'Generate revenue report for this month with deal values and commissions' },
-    { label: 'Commission status', command: 'Show me the status of all pending commissions' },
-    { label: 'Expense summary',   command: 'Summarise our expenses for this month by category' },
-    { label: 'Net profit',        command: 'Calculate net profit for this month: revenue minus expenses' },
-  ],
-  hr: [
-    { label: 'Team overview',     command: 'Give me a summary of the team: headcount, roles, and departments' },
-    { label: 'Leave requests',    command: 'Show me any pending leave requests' },
-    { label: 'Compliance alerts', command: 'Are there any RERA or document expiry alerts I should know about?' },
-    { label: 'Performance',       command: 'Give me a performance overview of the team this month' },
-  ],
-  operations: [
-    { label: 'My tasks today',    command: 'What tasks are due for me today? List them with priority' },
-    { label: 'Overdue tasks',     command: 'What tasks are overdue for me?' },
-    { label: 'Upcoming meetings', command: 'What are my upcoming meetings this week?' },
-    { label: 'My performance',    command: 'Generate my performance report for this month' },
-  ],
 };
 
 // ─── helpers ─────────────────────────────────────────────────────
@@ -148,17 +111,9 @@ export default function NewDashboard() {
   const { data: expenses }         = useApi<any[]>('/api/expenses');
 
   // ── state ─────────────────────────────────────────────────────
-  const [isVisible, setIsVisible]         = useState(false);
-  const [amaniCommand, setAmaniCommand]   = useState<string | null>(null);
   const [selectedTask, setSelectedTask]   = useState<Task | null>(null);
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [selectedGame, setSelectedGame]   = useState<string | null>(null);
-  const [isMobile] = useState(() => window.innerWidth < 768);
-
-  useEffect(() => {
-    const t = setTimeout(() => setIsVisible(true), 50);
-    return () => clearTimeout(t);
-  }, []);
 
   // ── safe arrays ───────────────────────────────────────────────
   const safeTasks    = Array.isArray(tasks)       ? tasks       : [];
@@ -182,8 +137,6 @@ export default function NewDashboard() {
   );
   const primaryFunc = isAdminRole ? 'admin' : (deptFunctions[0] || 'operations');
   const deptMeta    = DEPT_META[primaryFunc] || DEPT_META.operations;
-  const chips       = DEPT_CHIPS[primaryFunc] || DEPT_CHIPS.operations;
-  const firstName   = user?.name?.split(' ')[0] || 'there';
 
   // ── stat computations ─────────────────────────────────────────
   const today        = new Date();
@@ -270,71 +223,11 @@ export default function NewDashboard() {
     .sort((a, b) => new Date(a.startTime || a.date || '').getTime() - new Date(b.startTime || b.date || '').getTime())
     .slice(0, 8);
 
-  // ── mobile ────────────────────────────────────────────────────
-  if (isMobile) {
-    return (
-      <div className="min-h-full" style={{ backgroundColor: 'var(--theme-bg-secondary)' }}>
-        <AriaInput key="mobile-amani" defaultExpanded={true} />
-      </div>
-    );
-  }
-
   // ─────────────────────────────────────────────────────────────
   return (
     <div style={{ display:'flex', height:'100%', minHeight:'100vh', backgroundColor:'var(--theme-bg-secondary)', overflow:'hidden' }}>
 
-      {/* ═══════════════ LEFT — Amani panel (sticky) ═══════════════ */}
-      <div style={{
-        width: '440px', flexShrink: 0,
-        display: 'flex', flexDirection: 'column', justifyContent: 'center',
-        padding: '0 44px',
-        position: 'sticky', top: 0, height: '100vh',
-        borderRight: '1px solid var(--theme-border-subtle)',
-        overflowY: 'hidden',
-      }}>
-        <div className={`transition-all duration-700 ease-out ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
-
-          <span style={{ display:'block', fontSize:'20px', fontWeight:400, color:'var(--theme-text-secondary)', marginBottom:'8px' }}>
-            Hi, {firstName}
-          </span>
-
-          <h1 style={{ fontSize:'34px', fontWeight:400, lineHeight:1.25, color:'var(--theme-text-primary)', marginBottom:'28px', margin:'0 0 28px 0' }}>
-            What can Amani help you with?
-          </h1>
-
-          <div style={{ marginBottom:'20px' }}>
-            <AriaInput defaultExpanded={false} initialCommand={amaniCommand} />
-          </div>
-
-          <div style={{ display:'flex', gap:'8px', overflowX:'auto', whiteSpace:'nowrap', paddingBottom:'2px' }} className="no-scrollbar">
-            {chips.map(chip => (
-              <button
-                key={chip.label}
-                onClick={() => setAmaniCommand(chip.command + '|' + Date.now())}
-                style={{
-                  flexShrink: 0, padding: '7px 14px', borderRadius: '4px', fontSize: '12px',
-                  fontWeight: 400, cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s',
-                  backgroundColor: 'var(--theme-bg-tertiary)',
-                  border: '1px solid var(--theme-border)',
-                  color: 'var(--theme-text-secondary)',
-                }}
-                onMouseEnter={e => {
-                  (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)';
-                  (e.currentTarget as HTMLElement).style.borderColor = 'var(--theme-border-strong)';
-                }}
-                onMouseLeave={e => {
-                  (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-tertiary)';
-                  (e.currentTarget as HTMLElement).style.borderColor = 'var(--theme-border)';
-                }}
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ═══════════════ RIGHT — Dept data panel ═══════════════════ */}
+      {/* ═══════════════ Full-width dept data panel ══════════════════ */}
       <div style={{ flex:1, overflowY:'auto', display:'flex', flexDirection:'column' }}>
 
         {/* Header */}
