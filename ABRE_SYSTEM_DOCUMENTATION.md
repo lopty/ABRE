@@ -1,24 +1,24 @@
 # ABRE — Full System Documentation
 **Al Basel Real Estate Brokers — Internal Team Management Platform**
 *Version: Phase 3 (Multi-Branch / Department-Based Access Control)*
-*Last updated: May 2026 — incorporates UAE regulatory research*
+*Last updated: May 2026 — incorporates full UAE regulatory + vertical research*
 
 ---
 
 ## 1. WHAT ABRE IS
 
-ABRE is a **private internal tool** — not a SaaS product — built exclusively for Al Basel Real Estate Brokers. It is a full-stack team management and CRM platform that handles:
+ABRE is a **private internal tool** — not a SaaS product — built exclusively for Al Basel Real Estate Brokers. It is a full-stack team management and CRM platform covering four business verticals under one group:
 
-- Client relationship management (CRM) and deal pipelines
-- Lead research and qualification
-- Team management (HR, leave, performance, complaints)
-- Financial tracking (commissions, expenses, VAT)
-- Property inventory management
-- AI-powered virtual manager (ARIA / Amani)
-- Calendar, meetings, and task management
-- Branch and department-based organizational structure
+| Division | Industry Key | What they do |
+|---|---|---|
+| **Real Estate** | `real_estate` | Secondary market sales, off-plan sales, rentals |
+| **Car Rental** | `car_rental` | Fleet-based vehicle rental (daily, weekly, monthly) |
+| **Travel & Tours** | `travel_tour` | Visa services, holiday packages, UAE inbound tours |
+| **Holding / Consultancy** | `holding` | Group HQ, consolidated P&L, business setup / PRO services |
 
-**There are no subscriptions, no public users, no public-facing features.** All subscription checks are stubbed to return "enterprise active" so the full feature set is always unlocked.
+**The core competitive advantage:** One unified CRM. A client who rents a car is a relocation lead. A property buyer from abroad needs a UAE visa. A travel client on a property tour needs a car. The system tracks every touchpoint across all four divisions under the same client record.
+
+**There are no subscriptions, no public users, no public-facing features.** All subscription checks are stubbed to return "enterprise active."
 
 **Currency:** AED only (UAE dirhams). All financial figures are in AED.
 
@@ -40,776 +40,818 @@ ABRE is a **private internal tool** — not a SaaS product — built exclusively
 | Notifications | Telegram Bot API (optional) |
 | Real-time | WebSocket (subscription sync, notifications) |
 
-**Key libraries:**
-- `drizzle-orm` — DB queries and schema
-- `@tanstack/react-query` — client-side data fetching + caching
-- `@phosphor-icons/react` — icons in sidebar/nav
-- `lucide-react` — icons in newer pages
-- `date-fns-tz` — timezone-aware dates
-- `react-hot-toast` — toast notifications
+**Key libraries:** `drizzle-orm`, `@tanstack/react-query`, `@phosphor-icons/react`, `lucide-react`, `date-fns-tz`, `react-hot-toast`
 
 ---
 
-## 3. DATABASE SCHEMA (KEY TABLES)
+## 3. DATABASE SCHEMA (KEY TABLES — CURRENT STATE)
 
 ### organizations
-Single record. Contains company name, branding (logo, primary color, email signature), AI settings (auto-reply toggle, business hours), and subscription stubs.
+Single record. Branding, email signature, AI settings, business hours.
 
 ### branches
-Physical or logical offices/divisions of the company. Each branch has:
-- `name` — e.g. "Dubai Marina Branch", "Real Estate Division"
+Each branch represents a division or office. Key fields:
+- `name` — e.g. "Dubai Marina Branch", "Car Rental Division"
 - `industry` — `real_estate | car_rental | travel_tour | holding | general`
-- `parentId` — supports nested branch hierarchies
+- `parentId` — supports nested hierarchies (e.g. a sub-branch under Holding)
 - `workSchedule` — per-day working hours JSON
 
 ### departments
-Divisions within a branch (or company-wide). Each department has:
-- `name` — e.g. "Human Resources", "Sales Team"
-- `functions` — TEXT ARRAY of: `sales | finance | hr | operations`
-- `coordinatorIds` — TEXT ARRAY of user IDs designated as department coordinators
-- `branchId` — which branch this dept belongs to. **NULL = company-wide HQ department**
-- `organizationId` — always the single org
+Divisions within a branch. Key fields:
+- `name` — e.g. "Sales Team", "Finance", "Human Resources"
+- `functions` — TEXT ARRAY: `sales | finance | hr | operations`
+- `coordinatorIds` — TEXT ARRAY of user IDs
+- `branchId` — NULL = company-wide HQ department
+- `organizationId`
 
 ### users
-All team members. Key fields:
+All team members:
 - `role` — `Admin | Organization Owner | Branch Manager | Finance Manager | HR Manager | Coordinator | Employee | Intern`
-- `branchId` — which branch they belong to
-- `departmentId` — which department they belong to
-- `jobTitle` — free text job title
-- `bio`, `skills`, `hobbies` — fed into ARIA for personalized context
-- `timezone` — IANA timezone (default: Asia/Dubai)
-- `emailVerified` — whether their email is confirmed
-- `isSynced`, `imapHost`, `imapPort`, `imapUser`, `imapPassword` — for IMAP email sync
-
-**⚠️ MISSING — RERA Compliance Fields (see Section 15):**
-- `reraCardNumber` — agent's DLD-issued broker card number
-- `reraCardExpiry` — expiry date (must renew annually)
-- `emiratesId` — Emirates ID number
-- `emiratesIdExpiry` — Emirates ID expiry date
-- `visaExpiry` — UAE residency visa expiry date
+- `branchId`, `departmentId`, `jobTitle`
+- `bio`, `skills`, `hobbies` — ARIA context
+- `timezone` — default: Asia/Dubai
+- IMAP fields for email sync
+- **⚠️ MISSING:** `reraCardNumber`, `reraCardExpiry`, `emiratesId`, `emiratesIdExpiry`, `visaExpiry`
 
 ### leads
-Sales pipeline contacts. Key fields:
+Sales pipeline contacts:
 - `stage` — `new | contacted | no_answer | follow_up | qualified | not_interested`
 - `temperature` — `hot | warm | cold`
-- `industry` — which deal type they're pursuing (`real_estate | car_rental | travel_tour`)
-- `source` — how the lead came in
-
-**⚠️ MISSING — UAE lead source picklist values:**
-Current source field is free text. Should be a controlled list: `bayut | property_finder | dubizzle | instagram | facebook | whatsapp | walk_in | referral | developer | existing_client | phone_call | email | other`
-
-- `assignedTo` — user ID of responsible agent
+- `industry` — which division the lead is for
+- `source` — **⚠️ free text currently, needs UAE picklist** (see Section 10.4)
 - `budget`, `intent`, `area`, `lifestyle` — AI-extracted qualification fields
 
 ### deals
 Active business deals. Three types with distinct stage flows:
 
-**Secondary Market (resale properties):**
+**Real Estate — Secondary Market:**
 `offer_made → negotiation → offer_accepted → contract_a_signed → mou_signed → deposit_collected → dld_transfer → commission_received`
 
-**Off-Plan (new development):**
+**Real Estate — Off-Plan:**
 `unit_reserved → booking_form_signed → oqood_issued → spa_signed → installment_tracking → handover → commission_paid`
 
-**Rental:**
+**Real Estate — Rental:**
 `viewing_scheduled → offer_submitted → offer_accepted → tenancy_contract_signed → commission_received`
 
-Closed states: `closed_won | closed_lost`
+**⚠️ MISSING:** RERA form fields, NOC, DLD transfer, Ejari, co-brokerage (see Section 10.3)
 
-**⚠️ MISSING — UAE Regulatory Deal Fields (see Section 15):**
-- `formANumber` / `formASignedDate` — Seller's listing agreement (Form A, required before marketing a property)
-- `formBNumber` / `formBSignedDate` — Buyer's representation agreement (Form B)
-- `formFNumber` / `formFSignedDate` — MOU (Memorandum of Understanding / Form F). Once signed, commission becomes a legally enforceable obligation
-- `nocStatus` — NOC (No Objection Certificate) from developer: `not_required | pending | received`
-- `dldTransferNumber` — DLD Title Deed transfer reference number
-- `ejariNumber` — Ejari registration number (rental deals only, mandatory for tenancy registration)
-- `isCoBrokerage` — boolean, whether another agency is involved (buyer's agent / listing agent split)
-- `coBrokerageAgency` — name of co-broker agency
-- `coBrokerageAgentName` — name of co-broker agent
-- `coBrokerageCommissionPct` — their commission percentage
+**Car Rental / Travel / Consultancy deals** currently use the same `deals` table with generic fields — this is the wrong data model (see Sections 12, 13, 14 for correct models).
 
 ### commissions
-Linked to deals. Tracks `totalCommission`, `companyShare`, `agentShare`, `vatApplicable`, `referralShare`, `status` (expected → invoiced → paid).
-
-**⚠️ MISSING — UAE Commission Fields (see Section 15):**
-- `vatIncluded` — boolean, is the commission amount VAT-inclusive or exclusive?
-- `vatAmount` — 5% VAT amount (AED). In UAE, real estate commissions are subject to 5% VAT
-- `commissionType` — `listing_agent | buyers_agent | co_brokerage | developer_deal`
-- `developerName` — for off-plan deals (developer pays commission, typically 2–8%)
-- `grossCommission` — pre-VAT total
-- `netCommission` — post-VAT company share
+- `totalCommission`, `companyShare`, `agentShare`, `vatApplicable`, `referralShare`, `status`
+- **⚠️ MISSING:** `vatAmount`, `grossCommission`, `netToCompany`, `commissionType`, `isCoBrokerage`, co-broker fields (see Section 10.2)
 
 ### inventory / inventory_sources
-Property listings. Each item has area, beds, price, property type, availability. Sources are real estate portal URLs (e.g. Bayut, Property Finder) scraped by the Python microservice.
-
-**⚠️ MISSING — Off-Plan Project Entity (see Section 15):**
-Off-plan is a major Dubai market segment. The current inventory table conflates resale and off-plan. Off-plan needs its own entity with:
-- Developer/project record (developer name, project name, location, expected completion)
-- Unit inventory per project (unit number, type, floor, price, availability, payment plan)
-- Payment plan schedule (milestones: booking 10%, construction 40%, handover 50%, etc.)
-- EOI (Expression of Interest) tracking
-- OQOOD number (government registration for off-plan units)
+Property listings with area, beds, price, type. Scraped from portals via Python microservice.
+**⚠️ MISSING:** Off-plan project entity (developer, project, unit, payment plan, OQOOD)
 
 ### crm_clients
-Company clients (people/companies the business works with). Has email history linked via IMAP sync.
+Unified client records across all divisions. Email history via IMAP. **This is the strategic core of ABRE.**
 
-### tasks
-Work items. Can be assigned to users, linked to leads/deals. Has priority, due date, status, subtasks, attachments, and a "sales progress" approval flow.
-
-### meetings
-Calendar entries. Has attendees, ICS attachment support, Google Calendar / Outlook sync, timezone-aware scheduling.
-
-### time_off_requests
-Leave applications. Has type (annual, sick, emergency, etc.), approval workflow, and date range.
-
-### anonymous_reports
-Employee complaints/reports. Submitted anonymously. Has category, severity, share-with (admin/branch manager), and status (pending → read → resolved).
-
-### email_messages
-Inbound emails synced via IMAP. Stores threading headers (In-Reply-To, References) for conversation grouping.
+### tasks, meetings, time_off_requests, anonymous_reports, email_messages
+Standard operational tables — well built.
 
 ---
 
 ## 4. ORGANIZATIONAL HIERARCHY
 
 ```
-Organization (Al Basel Real Estate Brokers)
+Al Basel Real Estate Brokers (Organization)
 │
-├── HQ-Level Departments (branchId = NULL — company-wide)
-│   e.g. "Corporate HR", "Group Finance"
+├── Holding & Consultancy Division   [industry: holding]   ← Group HQ
+│   ├── Dept: Group Finance          [functions: finance]
+│   └── Dept: Group HR               [functions: hr]
 │
-├── Branch A (e.g. Dubai Marina)
-│   ├── Department: Sales Team       [functions: sales]
-│   ├── Department: Finance          [functions: finance]
-│   └── Department: HR               [functions: hr]
+├── Real Estate Branch               [industry: real_estate]
+│   ├── Dept: Sales                  [functions: sales]
+│   ├── Dept: Finance                [functions: finance]
+│   └── Dept: HR / Admin             [functions: hr, operations]
 │
-├── Branch B (e.g. Abu Dhabi Office)
-│   └── Department: Operations       [functions: operations]
+├── Car Rental Branch                [industry: car_rental]
+│   ├── Dept: Fleet Operations       [functions: operations]
+│   └── Dept: Sales / Bookings       [functions: sales]
 │
-└── Branch C (e.g. Car Rental Division)  [industry: car_rental]
-    └── Department: Sales            [functions: sales]
+└── Travel & Tours Branch            [industry: travel_tour]
+    ├── Dept: Sales                  [functions: sales]
+    └── Dept: Operations / Visa      [functions: operations]
 ```
 
-### Role Hierarchy (top to bottom)
+### Role Hierarchy
 | Role | Scope |
 |---|---|
-| **Admin / Organization Owner** | Full access to everything |
-| **Branch Manager** | Their branch + departments |
-| **Finance Manager** | Finance pillar company-wide |
-| **HR Manager** | People pillar company-wide |
+| **Admin / Organization Owner** | Everything across all branches |
+| **Branch Manager** | Their branch + all departments within |
+| **Finance Manager** | Finance across all branches |
+| **HR Manager** | People pillar across all branches |
 | **Coordinator** | Their department only (nav driven by dept functions) |
-| **Employee** | Personal scope — own tasks, own clients, own leave |
-| **Intern** | Same as Employee |
+| **Employee / Intern** | Personal scope — own tasks, clients, leave |
 
-### Department Function → Access Mapping
-| Function | What they do | Pages they need |
+### Department Function → Access
+| Function | Responsibility | Key Pages |
 |---|---|---|
-| `sales` | CRM, leads, deals, inventory | Clients, Leads, Deals, Inventory, Reports (CRM pipeline) |
-| `finance` | Commissions, expenses, VAT, invoices | Clients (read), Deals (read), Finance, Reports (revenue + VAT) |
-| `hr` | Team management, leave, RERA compliance | Team, Leave, Performance, Complaints, Org Structure |
-| `operations` | Task/project management | Tasks, Calendar, Workboard |
+| `sales` | CRM, leads, deals, inventory | Clients, Leads, Deals, Inventory, Reports |
+| `finance` | Commissions, expenses, VAT, invoices | Clients(r/o), Deals(r/o), Finance, Reports |
+| `hr` | Team, leave, RERA compliance, complaints | Team, Leave, Performance, Complaints, Org |
+| `operations` | Tasks, calendar, booking operations | Tasks, Calendar, Workboard |
 
-**Universal baseline (every user, every role):**
-- Dashboard
-- Clients (CRM — for sending emails, managing contacts)
-- Tasks (assigned work)
-- Calendar (meetings, personal schedule)
-- Inventory (browse property listings)
-- Leave (manage own leave)
+**Universal baseline (all roles):** Dashboard, Clients, Tasks, Calendar, Inventory, Leave
 
 ---
 
 ## 5. NAVIGATION SYSTEM
 
-The sidebar (`client/src/components/Layout/NewSidebar.tsx`) is the single source of truth for UI navigation. It works in two modes:
+Single sidebar: `client/src/components/Layout/NewSidebar.tsx`
 
-### Role-based nav (Admin, Branch Manager, Finance Manager, HR Manager)
-These roles have hard-coded nav arrays (`ADMIN_NAV`, `BRANCH_MANAGER_NAV`, etc.) defined directly in the sidebar file.
+**Role-based nav** (Admin, Branch Manager, Finance Manager, HR Manager) — hard-coded nav arrays.
 
-### Department-function-based nav (Coordinator, Employee, Intern)
-For Coordinators: the sidebar fetches `/api/departments`, finds the user's assigned department (via `user.departmentId`), reads its `functions` array, and calls `navForDeptFunctions(fns)` to build a tailored nav. Fallback: scans all departments for `coordinatorIds` containing the user's ID.
+**Dept-function nav** (Coordinator) — reads `user.departmentId` → fetches dept `functions` → calls `navForDeptFunctions(fns)`.
 
-For Employees/Interns: static `EMPLOYEE_NAV`.
+**Employee/Intern nav** — static `EMPLOYEE_NAV` baseline.
 
-### Current nav per function (as built):
-**Sales coordinator:** Dashboard → Customers (Clients + Leads + Deals) → Work (Tasks + Calendar) → Finance (Finance + Reports) → Inventory
-
-**Finance coordinator:** Dashboard → Customers (Clients + Deals) → Work (Tasks + Calendar) → Finance (Finance + Reports) → Inventory
-
-**HR coordinator:** Dashboard → Clients → Work (Tasks + Calendar) → People (Team + Leave + Performance + Complaints) → Org Structure → Inventory
-
-**Operations coordinator:** Dashboard → Clients → Work (Tasks + Calendar) → Inventory
+Current nav per function:
+- **Sales:** Dashboard → Customers (Clients+Leads+Deals) → Work (Tasks+Calendar) → Finance → Inventory
+- **Finance:** Dashboard → Customers (Clients+Deals) → Work → Finance (Finance+Reports) → Inventory
+- **HR:** Dashboard → Clients → Work → People (Team+Leave+Performance+Complaints) → Org Structure → Inventory
+- **Operations:** Dashboard → Clients → Work (Tasks+Calendar) → Inventory
 
 ---
 
-## 6. FRONTEND PAGES (WHAT EXISTS)
+## 6. FRONTEND PAGES (CURRENT)
 
-| Route | File | What it does |
-|---|---|---|
-| `/dashboard` | `NewDashboard.tsx` | Home screen. Tabs: home, tasks, leads, meetings, addons, games. Shows ARIA chat widget. **Currently generic — NOT department-aware.** |
-| `/crm` | `CRM.tsx` | Client list. Email history, contact management. |
-| `/leads` | `Leads.tsx` | Lead pipeline with industry tabs. New lead modal, convert to deal. |
-| `/deals` | `Deals.tsx` | Deal kanban with industry tabs (Real Estate, Car Rental, Travel). Stage progression. |
-| `/tasks` | `Tasks.tsx` | Task management. Create, assign, subtasks, attachments. |
-| `/calendar` | `CalendarWorkspace.tsx` | Meeting calendar. ICS export. Google Calendar / Outlook sync. |
-| `/finance` | `Finance.tsx` | Expenses tracker + commission records. Per-category expense breakdown. |
-| `/reports` | `Reports.tsx` | Two tabs: Performance (team analytics) + CRM Pipeline (deal values by agent). |
-| `/analytics` | `Analytics.tsx` | Task distribution, anomaly detection, silent performers, user performance. |
-| `/performance` | `Performance.tsx` | Employee performance evaluations. |
-| `/users` | `Users.tsx` | Team directory. Add/edit/deactivate team members. |
-| `/leave` | `Leave.tsx` | Leave requests. Submit, approve/reject. |
-| `/all-complaints` | `AllComplaints.tsx` | Anonymous complaint/report viewer (admin + HR only). |
-| `/organization` | `OrgStructureCanvas.tsx` | Visual org chart. Branches, departments, coordinators, function badges. |
-| `/organization-settings` | `OrganizationSettings.tsx` | Branding, email signature, AI settings (admin only). |
-| `/aria-knowledge` | `AriaKnowledgeBase.tsx` | Inventory tab + AI knowledge base management. |
-| `/profile` | `Profile.tsx` | User profile, IMAP email setup, timezone, integrations. |
+| Route | File | What it does | Status |
+|---|---|---|---|
+| `/dashboard` | `NewDashboard.tsx` | Home tabs: tasks, leads, meetings, ARIA chat | ⚠️ Generic — not dept-aware |
+| `/crm` | `CRM.tsx` | Client management, email history | ✅ |
+| `/leads` | `Leads.tsx` | Lead pipeline, industry tabs | ✅ |
+| `/deals` | `Deals.tsx` | Deal kanban, 3 industry types | ✅ |
+| `/tasks` | `Tasks.tsx` | Task management, subtasks, attachments | ✅ |
+| `/calendar` | `CalendarWorkspace.tsx` | Meeting calendar, ICS, Google/Outlook sync | ✅ |
+| `/finance` | `Finance.tsx` | Expenses + commissions | ✅ |
+| `/reports` | `Reports.tsx` | Performance + CRM pipeline tabs | ⚠️ Finance needs revenue-only view |
+| `/analytics` | `Analytics.tsx` | Task analytics, anomaly detection | ✅ Admin/Manager |
+| `/performance` | `Performance.tsx` | Employee evaluations | ✅ |
+| `/users` | `Users.tsx` | Team directory | ✅ |
+| `/leave` | `Leave.tsx` | Leave requests + approval | ✅ |
+| `/all-complaints` | `AllComplaints.tsx` | Anonymous complaints viewer | ✅ HR/Admin |
+| `/organization` | `OrgStructureCanvas.tsx` | Visual org chart | ✅ |
+| `/organization-settings` | `OrganizationSettings.tsx` | Branding + AI settings | ✅ Admin |
+| `/aria-knowledge` | `AriaKnowledgeBase.tsx` | Inventory + AI knowledge base | ✅ Universal |
+| `/profile` | `Profile.tsx` | Profile, IMAP, integrations | ✅ |
 
 ---
 
 ## 7. BACKEND API — KEY ROUTE GROUPS
 
-All routes authenticated via JWT (`authenticateToken` middleware).
+All routes: JWT authenticated, org-scoped.
 
 ```
-Auth:
-  POST /api/auth/login
-  POST /api/auth/register
-  POST /api/auth/forgot-password / reset-password
-
-Organization:
-  GET  /api/organization
-  PUT  /api/organization/branding
-  GET  /api/branches
-  POST /api/branches
-  GET  /api/departments
-  POST /api/departments
-  PUT  /api/departments/:id
-
-Users/Team:
-  GET  /api/users
-  POST /api/users
-  PUT  /api/users/:id
-  GET  /api/profile
-  PUT  /api/profile
-
-CRM:
-  GET  /api/crm/clients
-  POST /api/crm/clients
-  GET  /api/crm/clients/:id
-  PUT  /api/crm/clients/:id
-  GET  /api/crm/stats
-
-Leads:
-  GET  /api/leads
-  POST /api/leads
-  PUT  /api/leads/:id
-  DELETE /api/leads/:id
-
-Deals:
-  GET  /api/deals
-  POST /api/deals
-  PUT  /api/deals/:id
-
-Commissions:
-  GET  /api/commissions
-  POST /api/commissions
-  PUT  /api/commissions/:id
-
-Finance (Expenses):
-  GET  /api/expenses
-  POST /api/expenses
-  PUT  /api/expenses/:id
-  DELETE /api/expenses/:id
-
-Tasks:
-  GET  /api/tasks
-  POST /api/tasks
-  PUT  /api/tasks/:id
-  DELETE /api/tasks/:id
-
-Meetings:
-  GET  /api/meetings
-  POST /api/meetings
-  PUT  /api/meetings/:id
-
-Leave:
-  GET  /api/time-off-requests
-  POST /api/time-off-requests
-  PUT  /api/time-off-requests/:id/status
-
-Complaints:
-  GET  /api/anonymous-reports
-  POST /api/anonymous-reports
-  PUT  /api/anonymous-reports/:id
-
-Inventory:
-  GET  /api/inventory
-  POST /api/inventory
-  PUT  /api/inventory/:id
-  DELETE /api/inventory/:id
-  GET  /api/inventory-sources
-  POST /api/inventory-sources
-
-AI / ARIA:
-  POST /api/aria360/chat
-  GET  /api/aria360/alerts
-  POST /api/aria/send-email
-  POST /api/lead-research/:id
-
-Reports:
-  GET  /api/reports/pipeline
-  GET  /api/crm/stats
+Auth:          POST /api/auth/login|register|forgot-password|reset-password
+Organization:  GET/PUT /api/organization, /api/branches, /api/departments
+Users/Team:    GET/POST/PUT /api/users, /api/profile
+CRM:           GET/POST/PUT /api/crm/clients/:id, GET /api/crm/stats
+Leads:         GET/POST/PUT/DELETE /api/leads
+Deals:         GET/POST/PUT /api/deals
+Commissions:   GET/POST/PUT /api/commissions
+Finance:       GET/POST/PUT/DELETE /api/expenses
+Tasks:         GET/POST/PUT/DELETE /api/tasks, /api/subtasks
+Meetings:      GET/POST/PUT /api/meetings
+Leave:         GET/POST /api/time-off-requests, PUT /:id/status
+Complaints:    GET/POST/PUT /api/anonymous-reports
+Inventory:     GET/POST/PUT/DELETE /api/inventory, /api/inventory-sources
+AI/ARIA:       POST /api/aria360/chat, POST /api/aria/send-email
+               POST /api/lead-research/:id
+Reports:       GET /api/reports/pipeline, /api/crm/stats
 ```
 
 ---
 
 ## 8. AI SYSTEM — HOW IT WORKS
 
-ABRE has two AI personas that are the same underlying system:
-- **ARIA** — the backend/system name
-- **Amani** — the name shown to users in the UI
+**Amani** (UI name) / **ARIA** (system name) — powered by OpenAI GPT-4o-mini.
 
-Both use **OpenAI GPT-4o-mini**.
+### 8.1 ARIA 360 — Virtual Manager
+Core engine: `server/aria360Service.ts`
 
-### 8.1 ARIA 360 — The Virtual Manager
+**Intent Classification:**
+1. User sends message in chat widget
+2. OpenAI classifies: `create_task | send_email | query_lead_info | query_email_history | schedule_meeting | search_inventory | generate_report | general_question | ...`
+3. Keyword fallback if OpenAI fails
 
-`server/aria360Service.ts` is the core intelligence engine.
+**Context injected per conversation:**
+User profile (role, dept, bio, skills) + org info + recent tasks + upcoming meetings + hot leads + email threads + active deals + team info
 
-**Intent Classification (AI-first):**
-1. User sends a message via chat widget
-2. OpenAI classifies intent: `create_task | send_email | query_lead_info | query_email_history | schedule_meeting | get_complaints | generate_report | search_inventory | general_question | ...`
-3. Keywords serve as fallback if OpenAI call fails
-
-**Context injected into every conversation:**
-- User profile (name, role, department, bio, skills)
-- Organization info
-- Recent tasks (due soon, overdue)
-- Upcoming meetings
-- Recent leads (hot ones)
-- Recent email threads
-- Active deals
-- Team info (if manager/coordinator)
-
-**Tool functions available to ARIA:**
-- `create_task` — creates and assigns a task
-- `send_email` — drafts and sends an email via Mailgun
-- `schedule_meeting` — creates a calendar meeting
-- `get_complaints` — retrieves HR complaints (managers only)
-- `query_lead_info` — looks up a lead's full profile + history
-- `query_email_history` — summarizes email threads with a specific person
-- `search_inventory` — finds matching properties
-- `generate_report` — produces pipeline/revenue summaries
+**Tool functions:**
+`create_task`, `send_email`, `schedule_meeting`, `get_complaints`, `query_lead_info`, `query_email_history`, `search_inventory`, `generate_report`
 
 ### 8.2 Lead Research Engine
-
-`/api/lead-research/:id` → Python microservice (port 8099)
-
-1. Gets lead's name, email, phone from CRM
-2. Sends search queries to **Tavily API**
-3. Scrapes top result pages with **BeautifulSoup**
-4. GPT-4o-mini verifies identity and extracts structured data
-5. Returns: professional background, social profiles, news mentions
+`/api/lead-research/:id` → Python scraper (port 8099) → Tavily search → BeautifulSoup scrape → GPT-4o-mini identity verification → structured profile output
 
 ### 8.3 AI Property Matching
+Scores inventory against lead's budget/area/beds preferences (0–100). Used by ARIA in email drafting.
 
-When a lead has budget/area/beds preferences, ARIA scores all inventory:
-- Budget fit (is listing price within range)
-- Area match
-- Bed count match
-- Property type match
-
-Produces ranked list (score 0–100). Used by ARIA when composing outreach emails.
-
-### 8.4 Email Intelligence (ARIA Auto-Reply)
-
-When enabled, ARIA monitors inbound emails (synced via IMAP every 5 min):
-1. Checks for unanswered emails past configured threshold
-2. Gathers full context: CRM profile, deal history, email thread, matched properties
-3. Sends GPT-4o-mini generated reply via Mailgun
-4. Detects intent changes (new preferences, sentiment) and updates lead qualification
+### 8.4 Email Auto-Reply (ARIA)
+Monitors IMAP every 5 min. Unanswered emails past threshold → GPT-4o-mini reply using full client context + matched properties. Detects preference changes, updates lead qualification.
 
 ---
 
-## 9. CURRENT DEPARTMENT ACCESS CONTROL STATE
-
-### Route Protection (ProtectedRoute in App.tsx)
+## 9. CURRENT ROUTE PROTECTION
 
 | Route | Allowed Roles |
 |---|---|
-| `/finance` | Admin, Manager, Branch Manager, Finance Manager, **Coordinator** |
+| `/finance` | Admin, Manager, Branch Manager, Finance Manager, Coordinator |
 | `/reports` | Admin, Manager, Branch Manager, Coordinator, Finance Manager |
-| `/analytics` | Admin, Manager, Branch Manager, Coordinator, Finance Manager |
-| `/organization` | Admin, Organization Owner, Branch Manager, Manager, **Coordinator** |
+| `/organization` | Admin, Organization Owner, Branch Manager, Manager, Coordinator |
 | `/users` | Admin, Manager, Branch Manager, Coordinator, HR Manager |
 | `/all-complaints` | Admin, Branch Manager, Coordinator, Organization Owner, HR Manager |
-| `/aria-knowledge` | **All authenticated users** (universal) |
-| `/deals`, `/leads`, `/crm`, `/tasks`, `/calendar`, `/leave` | All authenticated users |
+| `/aria-knowledge` | All authenticated users |
+| All others | All authenticated users |
 
-### Known Gap
-The ProtectedRoute only checks `role`, not `dept.functions`. A Sales coordinator with URL knowledge could visit `/finance` directly. This is acceptable for now (internal trusted team) but flagged for Phase 4 hardening.
+**Known gap:** ProtectedRoute checks `role` only, not `dept.functions`. Acceptable for now (internal trusted staff). Phase 4: backend dept-function scoping.
 
 ---
 
-## 10. UAE REGULATORY GAPS — CRITICAL FOR DUBAI OPERATIONS
+## 10. REAL ESTATE DIVISION — UAE REGULATORY GAPS
 
-*Based on expert analysis of UAE DLD / RERA / Dubai real estate law.*
+### 10.1 RERA Agent Compliance (CRITICAL)
+Every Dubai agent must hold a valid RERA broker card (DLD-issued). If expired at time of deal closure, commission is legally unenforceable.
 
-### 10.1 RERA Agent Compliance (Priority: CRITICAL)
-
-Every licensed agent in Dubai must hold a RERA broker card issued by the DLD. This card:
-- Expires annually and must be renewed
-- Must be valid at the time of deal closure — if expired, the commission is **legally unenforceable**
-- Is linked to a specific brokerage
-
-**What the system needs to store per agent (user):**
+**Fields to add to `users` table:**
 ```
-reraCardNumber       TEXT        — agent's DLD broker card ID
-reraCardExpiry       DATE        — annual renewal date
+reraCardNumber       TEXT        — DLD broker card ID
+reraCardExpiry       DATE        — annual renewal deadline
 emiratesId           TEXT        — Emirates ID number
 emiratesIdExpiry     DATE        — Emirates ID expiry
 visaExpiry           DATE        — UAE residency visa expiry
 ```
+**Alert system:** Dashboard card for HR coordinators. 60/30/7-day reminders. ARIA awareness.
 
-**RERA alert system required:**
-- Dashboard warning card for HR coordinators showing agents with expiring credentials
-- 60-day, 30-day, 7-day reminder notifications
-- ARIA/Amani should be able to surface "Ahmed's RERA card expires in 12 days"
+### 10.2 Commission VAT + Co-Brokerage (HIGH)
+UAE commissions subject to 5% VAT. Common structure: buyer pays 2% to buyer's agent, seller pays 2% to listing agent.
 
-### 10.2 Commission Structure (Priority: HIGH)
-
-Dubai real estate commissions are subject to **5% VAT**. The current commission model has `vatApplicable` as a boolean but no VAT amount field or gross/net split.
-
-**Standard Dubai commission structures:**
-- **Buyer's agent**: 2% of purchase price from buyer
-- **Listing agent**: 2% of purchase price from seller
-- **Co-brokerage**: Deal split between two agencies (buyer side + seller side)
-- **Off-plan / developer deal**: 2–8% paid by developer (no buyer commission)
-- **Rental**: Typically 5% of annual rent from landlord, 5% from tenant (or negotiated)
-
-**Fields to add to commissions table:**
+**Fields to add to `commissions` table:**
 ```
 vatAmount            DECIMAL     — 5% VAT in AED
 grossCommission      DECIMAL     — pre-VAT total
-netToCompany         DECIMAL     — after VAT, after agent split
+netToCompany         DECIMAL     — after VAT + splits
 commissionType       TEXT        — listing_agent | buyers_agent | co_brokerage | developer_deal | rental
-isCoBrokerage        BOOLEAN     — whether co-broker is involved
-coBrokerAgency       TEXT        — other agency name
-coBrokerAgentName    TEXT        — other agent name
-coBrokerPct          DECIMAL     — their split percentage
-developerName        TEXT        — for off-plan developer deals
+isCoBrokerage        BOOLEAN
+coBrokerAgency       TEXT
+coBrokerAgentName    TEXT
+coBrokerPct          DECIMAL     — their split %
+developerName        TEXT        — for off-plan
 ```
 
-### 10.3 RERA Legal Forms on Deal Records (Priority: HIGH)
-
-Dubai has mandatory forms that must be signed at specific deal stages. These are legally binding:
-
-| Form | What it is | When required |
+### 10.3 RERA Legal Forms on Deals (HIGH)
+| Form | What it is | Legally binding at |
 |---|---|---|
-| **Form A** | Seller's listing agreement | Before marketing a property — agent is authorized to sell |
-| **Form B** | Buyer's buyer-agency agreement | Before showing properties on behalf of a buyer |
-| **Form F** | MOU (Memorandum of Understanding) | Signed when offer is accepted. Explicitly states commission — legally enforceable upon successful transfer |
-| **NOC** | No Objection Certificate | From developer to allow title transfer (secondary market) |
-| **DLD Transfer** | Title deed transfer | Final step — DLD reference number confirms ownership change |
-| **Ejari** | Tenancy registration | Mandatory for all rental contracts in Dubai |
+| **Form A** | Seller's listing agreement | Before marketing |
+| **Form B** | Buyer's representation agreement | Before showing property |
+| **Form F** | MOU — commission obligation triggers here | Offer accepted |
+| **NOC** | Developer's no-objection for transfer | Before DLD |
+| **DLD Transfer** | Title deed transfer reference | Deal completion |
+| **Ejari** | Tenancy registration | Rental only, mandatory |
 
-**Fields to add to deals table (Secondary Market):**
+**Fields to add to `deals` table:**
 ```
-formANumber          TEXT
-formADate            DATE
-formBNumber          TEXT
-formBDate            DATE
-formFNumber          TEXT
-formFDate            DATE
+formANumber, formADate
+formBNumber, formBDate
+formFNumber, formFDate
 nocStatus            TEXT        — not_required | pending | received
 nocDate              DATE
 dldTransferNumber    TEXT
 dldTransferDate      DATE
-```
-
-**Fields for Rental deals:**
-```
-ejariNumber          TEXT
+ejariNumber          TEXT        — rental only
 ejariDate            DATE
 ```
 
-### 10.4 Lead Source Picklist Expansion (Priority: MEDIUM)
+### 10.4 Lead Source Picklist (MEDIUM)
+Replace free-text `source` with controlled dropdown:
+`bayut | property_finder | dubizzle | instagram | facebook | whatsapp | walk_in | referral | developer | existing_client | phone_call | email | tiktok | google_ads | other`
 
-Current `source` field is free text. UAE real estate leads come from specific channels that should be a controlled dropdown:
+### 10.5 Off-Plan Project Entity (MEDIUM)
+Needs separate tables from resale inventory:
 
-```
-bayut               — Bayut.com portal listing
-property_finder     — PropertyFinder.ae portal listing
-dubizzle            — Dubizzle.com listing
-instagram           — Instagram DM / ad
-facebook            — Facebook lead ad
-whatsapp            — WhatsApp inquiry (number or broadcast)
-walk_in             — Walked into office
-referral            — Referred by existing client
-developer           — Developer referral / event
-existing_client     — Previous buyer/tenant returning
-phone_call          — Cold call inbound
-email               — Email inquiry
-tiktok              — TikTok lead
-google_ads          — Google Ads / Search
-other               — Anything else
-```
+**`developers` table:** `id, name, country, website, contactEmail`
 
-### 10.5 Off-Plan Project Entity (Priority: MEDIUM)
+**`projects` table:** `id, developerId, name, location, area, completionDate, totalUnits, availableUnits, priceFrom, priceTo, commissionPct (2–8%), paymentPlan (JSONB milestones), brochureUrl`
 
-Off-plan is a massive segment of the Dubai market. Developer deals need their own entity:
-
-**New table: `developers`**
-```
-id, name, country, website, contactEmail, organizationId
-```
-
-**New table: `projects`** (off-plan developments)
-```
-id, developerId, name, location, area, completionDate,
-totalUnits, availableUnits, priceFrom, priceTo,
-commissionPct,        — developer's offered commission (2–8%)
-paymentPlan,          — JSONB: [{milestone, percentage, date}]
-brochureUrl, organizationId
-```
-
-**New table: `project_units`**
-```
-id, projectId, unitNumber, floor, type (1BR/2BR/studio/etc),
-size (sqft), price (AED), status (available/reserved/sold),
-oqoodNumber,          — OQOOD government registration number
-buyerName, dealId, organizationId
-```
-
-### 10.6 WhatsApp Integration (Priority: HIGH IMPACT, LARGER BUILD)
-
-WhatsApp is the **primary** communication channel for UAE real estate agents. Deals are closed, viewings are scheduled, and brochures are shared over WhatsApp. Currently the system only syncs email (IMAP).
-
-**What's needed:**
-- WhatsApp Business API integration (Meta official API or a BSP like Twilio / 360dialog)
-- Store WhatsApp conversations per client in `crm_clients`
-- ARIA auto-reply via WhatsApp (same logic as email auto-reply)
-- Broadcast lists (send property updates to multiple leads simultaneously)
-- Message templates (approved by Meta for business messaging)
-
-**This is the single biggest real-world gap** but also requires Meta BSP setup, phone number verification, and template approval — significant external dependency. Flag as Phase 4.
+**`project_units` table:** `id, projectId, unitNumber, floor, type, sizesqft, priceAed, status (available/reserved/sold), oqoodNumber, buyerName, dealId`
 
 ---
 
-## 11. DEPARTMENT DASHBOARD SPECIFICATIONS
+## 11. REAL ESTATE — DEPARTMENT DASHBOARDS
 
-*What each department coordinator/role should see on the dashboard home screen:*
+### Sales Dashboard
+**Cards:** My Active Leads | My Deal Pipeline Value (AED) | Hot Leads Count | Deals Closing Soon
+**Body:** Pipeline mini-kanban (last 5 deals) | Today's tasks | Upcoming viewings/meetings | Unread client emails
+**Bottom:** ARIA chat | Inventory quick search
 
-### 11.1 Admin Dashboard
-**Summary cards (top row):**
-1. Total Active Leads (hot/warm/cold breakdown subtitle)
-2. Active Deals Value (AED, weighted pipeline forecast)
-3. Team Headcount (active members, by branch)
-4. Monthly Revenue (commissions received this month, AED)
+### Finance Dashboard
+**Cards:** Revenue MTD (commissions received, AED) | Pending Commissions (AED) | VAT Liability MTD (AED) | Expenses MTD (AED)
+**Body:** Commission pipeline table (deal + agent + amount + status) | Recent expenses | Deals missing Form F or DLD number ⚠️
+**Bottom:** ARIA chat | Quick: Add commission / Add expense
 
-**Middle section:**
-- Agents with expiring RERA cards / Emirates ID / Visa (⚠️ compliance alerts)
-- Recent deal stage movements (last 5 deals updated)
-- Upcoming meetings (next 48 hours)
-- Pending leave requests (count + quick approve/reject)
+### HR Dashboard
+**Cards:** Total Headcount | Pending Leave Requests | Open Complaints | Compliance Alerts (expiring RERA/ID/Visa)
+**Body:** Expiry table (Agent | RERA expiry | Emirates ID expiry | Visa expiry) — color-coded red/amber | Leave calendar | Recent complaints (anonymized)
+**Bottom:** ARIA chat | Quick: View team / Add member
 
-**Bottom section:**
-- ARIA/Amani chat widget
-- Quick stats: tasks overdue, open complaints
+### Operations Dashboard
+**Cards:** Tasks Due Today | Overdue Tasks | Meetings Today | Completed This Week
+**Body:** Today's task list with assignee + priority | Upcoming meetings (next 5) | Team workload summary
+**Bottom:** ARIA chat
 
----
-
-### 11.2 Sales Department Dashboard
-**Summary cards:**
-1. My Active Leads (personal — leads assigned to me)
-2. My Active Deals (total AED value in my deal pipeline)
-3. Hot Leads (temperature = hot, assigned to me or my team)
-4. Deals Closing Soon (stage = mou_signed / offer_accepted / deposit_collected)
-
-**Middle section:**
-- My pipeline kanban mini-view (last 5 deals and their current stage)
-- Today's tasks (due today, assigned to me)
-- Upcoming viewings / meetings (next 3)
-- Recent client emails (unread, from IMAP sync)
-
-**Bottom section:**
-- ARIA/Amani chat widget
-- Inventory quick search (search property by budget/area)
+### Employee Dashboard
+**Cards:** My Tasks Due Today | Upcoming Meetings (3 days) | Leave Balance | My Active Clients
+**Body:** Today's task list | Recent client emails | Next meeting
+**Bottom:** ARIA chat
 
 ---
 
-### 11.3 Finance Department Dashboard
-**Summary cards:**
-1. Revenue MTD (total commissions with status = received/paid, this month, AED)
-2. Pending Commissions (expected + invoiced, AED)
-3. VAT Liability MTD (5% of all commissions received this month, AED)
-4. Expenses MTD (total expenses this month, AED)
+## 12. CAR RENTAL DIVISION — FULL SPECIFICATION
 
-**Middle section:**
-- Commissions pipeline: table of deals with commission amounts and current status
-- Recent expense entries (last 5)
-- Deals with missing Form F or DLD Transfer Number (compliance flag)
+### 12.1 What's Different
+Car rental is **fleet-based, not listing-based**. A deal ties a specific customer to a specific vehicle for a date range. Availability is real-time. The current deals table is the wrong model.
 
-**Bottom section:**
-- ARIA/Amani chat widget
-- Quick link: Add commission / Add expense
+### 12.2 New Data Model
+
+**`vehicles` table (replaces inventory for car rental):**
+```
+id, branchId, organizationId
+make                 TEXT        — Toyota, Nissan, etc.
+model                TEXT        — Camry, Patrol, etc.
+year                 INTEGER
+color                TEXT
+plateNumber          TEXT        — UAE plate, unique per vehicle
+chassisNumber        TEXT        — VIN
+engineNumber         TEXT
+category             TEXT        — economy | standard | suv | luxury | van
+dailyRate            DECIMAL     — AED per day
+weeklyRate           DECIMAL     — AED per 7 days
+monthlyRate          DECIMAL     — AED per 30 days
+status               TEXT        — available | rented | maintenance | reserved
+mulkiyaNumber        TEXT        — UAE vehicle registration card number
+mulkiyaExpiry        DATE        — annual renewal
+insuranceProvider    TEXT
+insurancePolicyNo    TEXT
+insuranceExpiry      DATE
+lastServiceDate      DATE
+nextServiceDate      DATE
+odometerKm           INTEGER     — current odometer reading
+notes                TEXT
+createdAt, updatedAt
+```
+
+**`car_bookings` table (replaces deals for car rental):**
+```
+id, branchId, organizationId
+crmClientId          UUID        — links to unified CRM client
+vehicleId            UUID        — specific vehicle reserved
+assignedAgentId      UUID        — who took the booking
+
+bookingReference     TEXT        — unique booking code
+status               TEXT        — inquiry | confirmed | active | returned | cancelled | no_show
+
+startDate            DATE
+endDate              DATE
+actualReturnDate     DATE        — may differ from endDate
+pickupLocation       TEXT
+dropoffLocation      TEXT
+purpose              TEXT        — tourism | long_term | corporate | replacement
+
+dailyRateApplied     DECIMAL     — rate locked at booking time
+totalDays            INTEGER
+baseAmount           DECIMAL     — AED (days × rate)
+depositAmount        DECIMAL     — security deposit collected
+depositReturned      BOOLEAN
+depositReturnDate    DATE
+
+-- UAE-specific charges
+salikCharges         DECIMAL     — Salik toll accumulated during rental
+trafficFines         DECIMAL     — traffic fines issued during rental period
+fuelChargeAed        DECIMAL     — if returned below agreed fuel level
+additionalKmCharge   DECIMAL     — if mileage limit exceeded
+damageCharge         DECIMAL     — assessed at return
+
+totalAmount          DECIMAL     — final total including all charges
+vatAmount            DECIMAL     — 5% VAT
+paidAmount           DECIMAL
+paymentMethod        TEXT        — cash | card | transfer | corporate
+
+-- Vehicle condition at handover
+pickupConditionNotes TEXT
+returnConditionNotes TEXT
+pickupOdometerKm     INTEGER
+returnOdometerKm     INTEGER
+pickupPhotosJson     JSONB       — array of photo URLs
+returnPhotosJson     JSONB
+
+-- Document tracking (UAE mandatory)
+drivingLicenceNo     TEXT        — customer's UAE or international licence
+drivingLicenceExpiry DATE
+passportNumber       TEXT        — for tourists
+emiratesIdNumber     TEXT        — for residents
+
+source               TEXT        — walk_in | website | whatsapp | phone | corporate | referral
+notes                TEXT
+createdAt, updatedAt, createdByUserId
+```
+
+**`vehicle_traffic_fines` table:**
+```
+id, vehicleId, bookingId, organizationId
+fineReference        TEXT        — RTA/police fine reference number
+fineDate             DATE
+fineAmount           DECIMAL
+fineReason           TEXT        — speeding | parking | red_light | etc.
+status               TEXT        — pending_assignment | assigned_to_client | paid | disputed
+assignedToClientId   UUID        — the renter at time of fine
+paidDate             DATE
+notes                TEXT
+```
+
+**`vehicle_maintenance_log` table:**
+```
+id, vehicleId, organizationId
+type                 TEXT        — service | repair | tyre | inspection | mulkiya_renewal | insurance_renewal
+date                 DATE
+odometerKm           INTEGER
+cost                 DECIMAL
+serviceProvider      TEXT
+description          TEXT
+nextServiceKm        INTEGER
+nextServiceDate      DATE
+```
+
+### 12.3 Car Rental Deal Pipeline
+```
+inquiry → quote_sent → confirmed → active (keys handed over) → returned → completed
+```
+With parallel states: `cancelled`, `no_show`, `overdue_return`
+
+### 12.4 Car Rental Dashboard (Operations/Sales Coordinator)
+**Cards:** Fleet Available Now | Active Rentals | Returning Today | Revenue MTD (AED)
+**Body:**
+- Fleet status board: visual grid of all vehicles (green=available, amber=returning today, red=rented, grey=maintenance)
+- Bookings timeline: today's pickups + returns
+- Overdue returns (vehicle not returned on time) — highlighted red
+- Upcoming Mulkiya/insurance expiry alerts
+**Bottom:** ARIA chat | Quick: New booking / Check availability
+
+### 12.5 UAE-Specific Car Rental Compliance
+- **Mulkiya (registration card):** Must be renewed annually. Alert 30 days before expiry.
+- **Insurance:** Must be valid throughout rental period. Alert 30 days before vehicle insurance expiry.
+- **Salik:** Dubai's road toll system. Charges accumulate per trip through toll gates. Must be assigned to the active booking and reconciled at return.
+- **Traffic fines:** Linked to plate number + date. System should support assigning fines to the renter who had the vehicle at time of fine.
+- **Minimum driver age:** 21 (standard), 25 (luxury) — validate at booking.
 
 ---
 
-### 11.4 HR Department Dashboard
-**Summary cards:**
-1. Total Headcount (active users in org)
-2. Pending Leave Requests (needs approval)
-3. Open Complaints (anonymous reports, unresolved)
-4. Compliance Alerts (agents with RERA/Emirates ID/Visa expiring in 60 days)
+## 13. TRAVEL & TOURS DIVISION — FULL SPECIFICATION
 
-**Middle section:**
-- Expiry table: Agent name | RERA card expiry | Emirates ID expiry | Visa expiry (color-coded: red = expired/this month, amber = next 60 days)
-- Leave calendar: visual view of team leave this month
-- Recent complaints (anonymized, show category + severity)
+### 13.1 What's Different
+Travel has three completely different deal types that need separate pipelines. The critical missing piece is **supplier cost vs selling price** — a travel agency buys at wholesale and sells at markup. Without both numbers, there's no margin visibility.
 
-**Bottom section:**
-- ARIA/Amani chat widget
-- Quick link: View team / Add team member
+### 13.2 Three Deal Types
+
+**Type A — Visa Services (document-driven):**
+The outcome is a visa approval number (ICA approval, UAE visa, etc.). No flights/hotels involved.
+```
+inquiry → documents_collected → application_submitted → processing → approved | rejected
+```
+
+**Type B — Holiday Packages (component-based):**
+The most complex type. A package is built from components (flights, hotels, transfers, activities) each with a supplier cost and a selling price. Margin = sum(selling) - sum(cost).
+```
+inquiry → itinerary_sent → deposit_paid → booking_confirmed → balance_due → travel_completed → feedback
+```
+
+**Type C — Inbound UAE Tours (high-volume, same-day):**
+Simple, fast bookings. Client arriving in Dubai needs city tour, desert safari, dhow cruise, etc. Often same-day.
+```
+inquiry → confirmed → completed → reviewed
+```
+
+### 13.3 New Data Model
+
+**`travel_bookings` table:**
+```
+id, branchId, organizationId
+crmClientId          UUID        — unified CRM client
+assignedAgentId      UUID
+bookingReference     TEXT
+
+bookingType          TEXT        — visa_service | holiday_package | inbound_tour
+
+status               TEXT        — (varies by type, see pipelines above)
+travelDateFrom       DATE
+travelDateTo         DATE
+adultsCount          INTEGER
+childrenCount        INTEGER
+infantsCount         INTEGER
+
+-- Financials
+totalSellingPrice    DECIMAL     — what client pays (AED)
+totalCostPrice       DECIMAL     — what agency paid suppliers (AED)
+grossMargin          DECIMAL     — sellingPrice - costPrice
+vatAmount            DECIMAL     — 5% on service fee component
+depositPaid          DECIMAL
+balanceDue           DECIMAL
+paymentStatus        TEXT        — unpaid | partial | paid
+
+source               TEXT        — walk_in | whatsapp | instagram | referral | corporate | hotel | etc.
+notes                TEXT
+specialRequests      TEXT
+createdAt, updatedAt, createdByUserId
+```
+
+**`booking_components` table (for holiday packages):**
+```
+id, bookingId, organizationId
+componentType        TEXT        — flight | hotel | transfer | tour | visa | insurance | other
+description          TEXT        — e.g. "Emirates EK001 DXB-LHR 12 Jun", "Marriott Dubai 3 nights"
+supplierId           UUID
+supplierReference    TEXT        — supplier's booking reference
+supplierCostAed      DECIMAL     — what we paid the supplier
+sellingPriceAed      DECIMAL     — what we charge the client
+marginAed            DECIMAL     — computed: selling - cost
+checkInDate          DATE
+checkOutDate         DATE
+status               TEXT        — pending | confirmed | cancelled | amended
+confirmationNumber   TEXT        — supplier's confirmation number
+notes                TEXT
+```
+
+**`suppliers` table:**
+```
+id, organizationId
+name                 TEXT        — hotel name, airline, tour operator
+category             TEXT        — hotel | airline | transfer | tour_operator | insurance | visa_agent
+contactName          TEXT
+contactEmail         TEXT
+contactPhone         TEXT
+website              TEXT
+defaultPaymentTerms  TEXT
+notes                TEXT
+```
+
+**`visa_applications` table (for Type A bookings):**
+```
+id, bookingId, organizationId, crmClientId
+visaType             TEXT        — tourist | transit | work | student | family
+destinationCountry   TEXT
+passportNumber       TEXT
+passportExpiry       DATE
+applicationDate      DATE
+submittedDate        DATE
+expectedDecisionDate DATE
+status               TEXT        — collecting_docs | submitted | processing | approved | rejected | cancelled
+icaApplicationNumber TEXT        — UAE ICA reference (for UAE visas)
+visaNumber           TEXT        — issued visa number
+visaExpiry           DATE
+documentsJson        JSONB       — list of required/received docs
+rejectionReason      TEXT
+notes                TEXT
+```
+
+### 13.4 Travel Dashboard (Sales Coordinator)
+**Cards:** Active Bookings | Revenue MTD (AED) | Gross Margin MTD (AED) | Pending Visa Applications
+**Body:**
+- Upcoming departures (next 7 days) — client name, destination, type, pax count
+- Pending supplier confirmations (bookings awaiting confirmation from suppliers)
+- Visa applications in processing — days elapsed + expected decision date
+- Low-margin alerts (packages where margin < threshold)
+**Bottom:** ARIA chat | Quick: New booking / New visa application
 
 ---
 
-### 11.5 Operations Department Dashboard
-**Summary cards:**
-1. Tasks Due Today (assigned to anyone in their team)
-2. Overdue Tasks (past due date)
-3. Meetings Today
-4. Completed Tasks This Week
+## 14. HOLDING & CONSULTANCY DIVISION — FULL SPECIFICATION
 
-**Middle section:**
-- Task list: today's tasks with assignee, priority, status
-- Upcoming meetings (next 5)
-- Team workload (simple: tasks count per person this week)
+### 14.1 Two Functions in One Division
 
-**Bottom section:**
-- ARIA/Amani chat widget
+**Internal — Group HQ:**
+The holding company sees consolidated performance across all three operating divisions. Finance, HR, and compliance roll up here.
+- Consolidated P&L view (revenue + expenses + VAT across real estate, car rental, travel)
+- Group headcount and org structure
+- RERA compliance across all agents
+- Cross-division client intelligence (a client who appears in multiple divisions)
+
+**External — Business Setup / PRO Services:**
+A natural UAE adjacency to real estate brokerage. Clients buying property from abroad often need:
+- UAE company formation
+- Trade licence applications and renewals
+- Emirate-specific free zone registration
+- PRO services (document attestation, ministry submissions, typist services)
+- Residency visa processing for corporate clients
+
+### 14.2 Consultancy Deal Pipeline
+
+**Company Formation:**
+```
+inquiry → proposal_sent → engagement_signed → documents_collected → licence_applied → approved → delivered
+```
+
+**Trade Licence Renewal:**
+```
+inquiry → documents_collected → submitted → processed → delivered
+```
+
+**PRO Service (document processing):**
+```
+inquiry → confirmed → documents_received → submitted → completed
+```
+
+**Residency Visa (corporate):**
+```
+inquiry → documents_collected → medical_fitness → emirates_id_apply → visa_stamped → delivered
+```
+
+### 14.3 New Data Model
+
+**`consultancy_engagements` table:**
+```
+id, branchId, organizationId
+crmClientId          UUID
+assignedAgentId      UUID
+engagementReference  TEXT
+
+serviceType          TEXT        — company_formation | licence_renewal | pro_service | residency_visa | attestation | other
+status               TEXT        — (varies by type, pipeline above)
+
+companyName          TEXT        — the business being set up/served (may differ from client name)
+licenceType          TEXT        — mainland | freezone | offshore
+freeZoneName         TEXT        — if applicable (DMCC, JAFZA, etc.)
+activityDescription  TEXT        — business activity for licence
+
+-- Financials
+serviceFeaAed        DECIMAL     — our professional fee
+governmentFeesAed    DECIMAL     — DED/freezone/ministry fees paid on client's behalf
+totalChargedAed      DECIMAL     — total invoiced to client
+vatAmount            DECIMAL
+paidAmount           DECIMAL
+paymentStatus        TEXT        — unpaid | partial | paid
+
+-- Key dates
+startDate            DATE
+targetCompletionDate DATE
+actualCompletionDate DATE
+
+-- Regulatory outputs
+licenceNumber        TEXT        — issued trade licence number
+licenceExpiry        DATE
+establishmentCard    TEXT
+immigrationFileNo    TEXT        — for visa-related engagements
+
+documentsJson        JSONB       — checklist of required/received documents
+notes                TEXT
+createdAt, updatedAt, createdByUserId
+```
+
+### 14.4 Holding Dashboard (Admin / Group Level)
+**Cards:** Group Revenue MTD (sum across all divisions) | Group VAT Liability MTD | Active Engagements | Headcount (all branches)
+**Body:**
+- Division revenue breakdown: Real Estate | Car Rental | Travel & Tours | Consultancy — bar/pie comparison
+- Cross-division client flags: clients active in 2+ divisions (cross-sell opportunities)
+- Group compliance alerts: RERA cards + visa expiries across ALL agents
+- Active consultancy engagements (service type + status + client name)
+**Bottom:** ARIA chat
+
+### 14.5 Cross-Division Intelligence (The Strategic Differentiator)
+Because all divisions share one CRM:
+
+| Client signal | Cross-sell opportunity |
+|---|---|
+| Car rental client — long-term (>30 days) | Likely relocating → Real estate lead |
+| Real estate buyer (from abroad) | Needs UAE visa + residency → Consultancy lead |
+| Travel client visiting for property tour | Needs car during stay → Car rental lead |
+| Company formation client | Needs office space → Real estate lead |
+| Property tenant (repeat) | May want to buy → Real estate sales lead |
+
+**Implementation:** `crm_clients` needs a `divisionActivity` computed view showing which divisions have deals/bookings for each client. Dashboard for Admin/Holding shows clients with activity in 2+ divisions.
 
 ---
 
-### 11.6 Employee Dashboard (no department / base role)
-**Summary cards:**
-1. My Tasks Due Today
-2. Upcoming Meetings (next 3 days)
-3. Leave Balance (remaining annual leave days)
-4. My Active Clients (leads assigned to me)
+## 15. UNIFIED CRM — THE CORE
 
-**Middle section:**
-- Today's task list (my tasks only)
-- Recent client emails
-- Upcoming meetings
+**This is what makes ABRE different from four separate tools.**
 
-**Bottom section:**
-- ARIA/Amani chat widget
+Every booking, deal, lead, and engagement across all four divisions must link back to a `crm_clients` record. The client profile page should show:
+
+```
+[Client Name]
+──────────────────────────────────────────
+📋 CRM Profile       email, phone, nationality, notes
+──────────────────────────────────────────
+🏠 Real Estate       [2 deals] [1 active lead]   → link to deals
+🚗 Car Rental        [1 active booking]           → link to booking
+✈️  Travel & Tours    [Past: Package Oct 2024]    → link to booking
+🏢 Consultancy       [Company formation - done]   → link to engagement
+──────────────────────────────────────────
+📧 Email History     [last 5 emails]
+📅 Meetings          [next meeting: 20 May]
+📝 Tasks             [follow up on Form F]
+```
+
+ARIA/Amani must have full cross-division context when discussing any client. If asked "tell me about Ahmed Al Mansouri", ARIA should summarise their real estate deal AND their car rental AND flag the consultancy cross-sell opportunity.
 
 ---
 
-## 12. BUILD PRIORITY ORDER
+## 16. BUILD PRIORITY ORDER
 
-*Based on UAE regulatory analysis and operational impact:*
+### Phase 3A — Department Dashboards (NOW)
+- [ ] Dept-aware Dashboard (different cards per dept function)
+- All data already exists in backend APIs — pure frontend work
 
-### Phase 3A — Immediate (already in progress)
-- [x] Multi-branch org structure
-- [x] Department-function nav routing
-- [x] Route guards fixed for Coordinators
-- [ ] **Department-specific dashboards** — different cards per dept function (highest visibility change, all data already exists in backend)
+### Phase 3B — UAE Compliance (Real Estate Priority)
+- [ ] RERA fields on user profiles + expiry alerts
+- [ ] RERA form fields on deal records (Form A/B/F, NOC, DLD, Ejari)
+- [ ] Lead source picklist (UAE channels)
+- [ ] VAT + co-brokerage on commission engine
 
-### Phase 3B — UAE Compliance (do next)
-- [ ] **RERA compliance fields** on user profiles — card number, expiry dates
-- [ ] **RERA expiry alerts** — dashboard card, notifications, ARIA awareness
-- [ ] **RERA form fields on deals** — Form A, Form B, Form F, NOC, DLD transfer, Ejari
-- [ ] **Lead source picklist** — replace free text with UAE-specific dropdown
+### Phase 3C — Car Rental Module
+- [ ] `vehicles` table + fleet management page
+- [ ] `car_bookings` table + booking flow
+- [ ] Fleet status dashboard (visual availability board)
+- [ ] Salik/fine tracking
+- [ ] Mulkiya/insurance expiry alerts
 
-### Phase 3C — Financial Accuracy
-- [ ] **VAT on commissions** — add VAT amount field, gross/net split
-- [ ] **Co-brokerage commission model** — split scenarios, co-broker fields
-- [ ] **Finance dashboard** — revenue MTD, VAT liability, pending commissions
+### Phase 3D — Travel & Tours Module
+- [ ] `suppliers` table
+- [ ] `travel_bookings` + `booking_components` + margin tracking
+- [ ] `visa_applications` pipeline
+- [ ] Travel dashboard
 
-### Phase 3D — Inventory Expansion
-- [ ] **Developer entity** — developer table, project table
-- [ ] **Off-plan unit inventory** — unit tracker, payment plan, OQOOD numbers
-- [ ] **EOI tracking** — expressions of interest for off-plan units
+### Phase 3E — Holding / Consultancy Module
+- [ ] `consultancy_engagements` table + pipeline
+- [ ] Group consolidated dashboard
+- [ ] Cross-division client intelligence view
+
+### Phase 3F — Off-Plan Real Estate
+- [ ] `developers` + `projects` + `project_units` tables
+- [ ] Off-plan inventory UI
 
 ### Phase 4 — Communication & Intelligence
-- [ ] **WhatsApp Business API** — client messaging, ARIA auto-reply via WhatsApp
-- [ ] **Backend department-scoped data filtering** — coordinators only see their branch's data
-- [ ] **Leave approval routing** — auto-route to HR department coordinator
+- [ ] WhatsApp Business API (largest impact, requires Meta BSP)
+- [ ] Backend dept-function scoped data filtering
+- [ ] Leave approval routing to HR coordinator
 
 ---
 
-## 13. THE INDUSTRY SYSTEM
-
-Each branch has an `industry` field driving the deal pipeline stages:
-
-| Industry | Deal Types | Commission Source |
-|---|---|---|
-| `real_estate` | Secondary Market, Off-Plan, Rental | 2% buyer + 2% seller / Developer 2–8% / 5% rent |
-| `car_rental` | Rental | Client pays |
-| `travel_tour` | Booking | Client pays |
-
-The `INDUSTRY_CONFIG` object in `shared/schema.ts` defines all stages, labels, and colors.
-
----
-
-## 14. FILE STRUCTURE REFERENCE
+## 17. FILE STRUCTURE REFERENCE
 
 ```
 /
 ├── client/src/
-│   ├── App.tsx                        ← Route definitions + ProtectedRoute config
+│   ├── App.tsx                        ← Route definitions + ProtectedRoute
 │   ├── components/Layout/
 │   │   ├── NewSidebar.tsx             ← THE sidebar (only one)
-│   │   ├── NewAppLayout.tsx           ← Shell layout (sidebar + content)
-│   │   └── AriaInput.tsx             ← ARIA/Amani chat input component
-│   ├── contexts/
-│   │   └── AuthContext.tsx            ← useAuth() — current user, role, org
-│   ├── hooks/
-│   │   ├── useApi.ts                  ← React Query wrapper for GET requests
-│   │   └── useApiOptimized.ts         ← Optimized version with deduplication
+│   │   ├── NewAppLayout.tsx           ← Shell layout
+│   │   └── AriaInput.tsx             ← ARIA/Amani chat widget
+│   ├── contexts/AuthContext.tsx       ← useAuth() — user, role, org
+│   ├── hooks/useApiOptimized.ts       ← React Query wrapper
 │   └── pages/
-│       ├── NewDashboard.tsx           ← Main dashboard (generic, needs dept awareness)
+│       ├── NewDashboard.tsx           ← Generic dashboard → needs dept-awareness
 │       ├── Finance.tsx                ← Expenses + commissions
 │       ├── Reports.tsx                ← CRM pipeline + performance
 │       ├── Deals.tsx                  ← Industry-tabbed deal kanban
 │       ├── Leads.tsx                  ← Lead pipeline
 │       ├── CRM.tsx                    ← Client management
 │       ├── Users.tsx                  ← Team directory
-│       ├── Leave.tsx                  ← Leave requests
-│       ├── AllComplaints.tsx          ← Anonymous complaints viewer
-│       ├── Performance.tsx            ← Employee performance
+│       ├── Leave.tsx                  ← Leave management
+│       ├── AllComplaints.tsx          ← HR complaints viewer
+│       ├── Performance.tsx            ← Employee evaluations
 │       ├── OrgStructureCanvas.tsx     ← Visual org chart
 │       └── AriaKnowledgeBase.tsx      ← Inventory + AI knowledge
 │
 ├── server/
-│   ├── index.ts                       ← Server entry
-│   ├── routes.ts                      ← ALL API routes (~13,000 lines)
+│   ├── index.ts                       ← Entry point
+│   ├── routes.ts                      ← All API routes (~13,000 lines)
 │   ├── storage.ts                     ← Drizzle query layer
 │   ├── aria360Service.ts              ← Core AI engine
-│   ├── ariaAutoReplyService.ts        ← Email auto-reply scheduler
-│   ├── imapService.ts                 ← IMAP inbox sync
+│   ├── ariaAutoReplyService.ts        ← Email auto-reply
+│   ├── imapService.ts                 ← IMAP sync
 │   ├── db-migrations.ts               ← Raw SQL migrations (run on startup)
 │   └── automationEngine.ts           ← Cron task automation
 │
 ├── shared/
-│   └── schema.ts                      ← Drizzle tables + types + INDUSTRY_CONFIG
+│   └── schema.ts                      ← All Drizzle tables + types
+│                                         INDUSTRY_CONFIG, DEPT_FUNCTIONS, STAGE_PROBABILITY
 │
-└── scraper/
-    └── main.py                        ← Python FastAPI scraper (port 8099)
+└── scraper/main.py                    ← Python FastAPI scraper (port 8099)
 ```
 
 ---
 
-## 15. ADMIN CREDENTIALS (DEVELOPMENT)
+## 18. ADMIN CREDENTIALS
 
 ```
 Email:    admin@albaselrealestate.ae
 Password: Admin@123
 ```
 
-Single org, auto-seeded on first startup. No public registration.
+Single org, auto-seeded on first startup. No registration flow.
 
 ---
 
-*End of documentation — Phase 3 build reference, incorporating UAE DLD/RERA regulatory research.*
+*End of documentation. Phase 3 full-stack reference incorporating UAE regulatory + all-vertical research.*
+*Real Estate · Car Rental · Travel & Tours · Holding & Consultancy*
