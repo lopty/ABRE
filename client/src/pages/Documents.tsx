@@ -976,12 +976,12 @@ function LivePreview({ doc, branch, client, deal }: { doc: DocumentRecord; branc
             ? <tr><td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#ccc', fontStyle: 'italic', fontSize: '12px' }}>No items</td></tr>
             : items.map((item, i) => (
               <tr key={item.id} style={{ background: i % 2 ? '#f9f9f9' : '#fff', borderBottom: '1px solid #f0f0f0' }}>
-                <td style={{ padding: '7px 10px', fontSize: '12px' }}>{item.description || '—'}</td>
-                <td style={{ padding: '7px 10px', fontSize: '12px', textAlign: 'center' }}>{item.quantity}</td>
-                <td style={{ padding: '7px 10px', fontSize: '12px', textAlign: 'right' }}>{curr} {Number(item.unitPrice).toFixed(2)}</td>
-                <td style={{ padding: '7px 10px', fontSize: '12px', textAlign: 'center' }}>{item.vatRate}%</td>
-                <td style={{ padding: '7px 10px', fontSize: '12px', textAlign: 'right' }}>{curr} {Number(item.vatAmount).toFixed(2)}</td>
-                <td style={{ padding: '7px 10px', fontSize: '12px', fontWeight: 700, textAlign: 'right' }}>{curr} {Number(item.total).toFixed(2)}</td>
+                <td style={{ padding: '7px 10px', fontSize: '12px', color: '#333' }}>{item.description || '—'}</td>
+                <td style={{ padding: '7px 10px', fontSize: '12px', color: '#444', textAlign: 'center' }}>{item.quantity}</td>
+                <td style={{ padding: '7px 10px', fontSize: '12px', color: '#444', textAlign: 'right' }}>{curr} {Number(item.unitPrice).toFixed(2)}</td>
+                <td style={{ padding: '7px 10px', fontSize: '12px', color: '#444', textAlign: 'center' }}>{item.vatRate}%</td>
+                <td style={{ padding: '7px 10px', fontSize: '12px', color: '#555', textAlign: 'right' }}>{curr} {Number(item.vatAmount).toFixed(2)}</td>
+                <td style={{ padding: '7px 10px', fontSize: '12px', fontWeight: 700, color: '#111', textAlign: 'right' }}>{curr} {Number(item.total).toFixed(2)}</td>
               </tr>
             ))
           }
