@@ -1760,17 +1760,19 @@ Reply to: ${email}
 
   app.post('/api/departments', authenticateToken, async (req, res) => {
     try {
-      // Only admins/owners can create departments
       const isAdmin = ['Admin', 'Organization Owner'].includes(req.user.role);
-      if (!isAdmin) {
-        return res.status(403).json({ message: 'Admin access required to create departments' });
+      const isBranchManager = req.user.role === 'Branch Manager';
+      if (!isAdmin && !isBranchManager) {
+        return res.status(403).json({ message: 'Admin or Branch Manager access required' });
       }
-      
+
       const deptData = insertDepartmentSchema.parse({
         ...req.body,
         organizationId: req.user.organizationId,
+        functions: Array.isArray(req.body.functions) ? req.body.functions : [],
+        coordinatorIds: Array.isArray(req.body.coordinatorIds) ? req.body.coordinatorIds : [],
       });
-      
+
       const department = await storage.createDepartment(deptData);
       res.status(201).json(department);
     } catch (error) {
@@ -1782,7 +1784,11 @@ Reply to: ${email}
   app.put('/api/departments/:id', authenticateToken, async (req, res) => {
     try {
       const { id } = req.params;
-      const department = await storage.updateDepartment(id, req.body);
+      const updateData: Record<string, any> = {};
+      if (req.body.name !== undefined) updateData.name = req.body.name;
+      if (req.body.functions !== undefined) updateData.functions = Array.isArray(req.body.functions) ? req.body.functions : [];
+      if (req.body.coordinatorIds !== undefined) updateData.coordinatorIds = Array.isArray(req.body.coordinatorIds) ? req.body.coordinatorIds : [];
+      const department = await storage.updateDepartment(id, updateData);
       if (!department) {
         return res.status(404).json({ message: 'Department not found' });
       }

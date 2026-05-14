@@ -63,11 +63,43 @@ export const branches = pgTable("branches", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Department function types — what a department is responsible for
+// 'sales'   → CRM, Leads, Deals, Inventory
+// 'finance' → Commissions, Reports
+// 'hr'      → Team Members, Org Structure
+// 'operations' → Tasks, Calendar, Workboard (default / catch-all)
+export const DEPT_FUNCTIONS = ['sales', 'finance', 'hr', 'operations'] as const;
+export type DeptFunction = typeof DEPT_FUNCTIONS[number];
+
+export const DEPT_FUNCTION_LABELS: Record<DeptFunction, string> = {
+  sales: 'Sales',
+  finance: 'Finance',
+  hr: 'HR',
+  operations: 'Operations',
+};
+
+export const DEPT_FUNCTION_COLORS: Record<DeptFunction, string> = {
+  sales: '#10b981',
+  finance: '#f59e0b',
+  hr: '#6366f1',
+  operations: '#3b82f6',
+};
+
+// Pages/routes each function grants access to (used for frontend gating)
+export const DEPT_FUNCTION_PAGES: Record<DeptFunction, string[]> = {
+  sales: ['/leads', '/deals', '/crm', '/inventory', '/reports'],
+  finance: ['/commissions', '/reports', '/expenses'],
+  hr: ['/team', '/org-structure', '/time-off'],
+  operations: ['/tasks', '/calendar', '/workboard'],
+};
+
 // Departments table
 export const departments = pgTable("departments", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  type: text("type").notNull().default("operations"), // 'sales' or 'operations'
+  type: text("type").notNull().default("operations"), // legacy — kept for compatibility
+  functions: text("functions").array().default([]),   // DeptFunction[] e.g. ['sales','finance']
+  coordinatorIds: text("coordinator_ids").array().default([]), // multiple coordinators allowed
   branchId: uuid("branch_id").references(() => branches.id, { onDelete: "cascade" }).notNull(),
   organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),

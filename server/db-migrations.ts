@@ -58,6 +58,10 @@ export async function runMigrations() {
     // Industry column on inventory table
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS industry TEXT DEFAULT 'real_estate'`);
 
+    // Department functions and coordinators
+    await db.execute(sql`ALTER TABLE departments ADD COLUMN IF NOT EXISTS functions TEXT[] DEFAULT '{}'`);
+    await db.execute(sql`ALTER TABLE departments ADD COLUMN IF NOT EXISTS coordinator_ids TEXT[] DEFAULT '{}'`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

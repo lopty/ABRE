@@ -23,6 +23,7 @@ import {
 } from '@phosphor-icons/react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useApi } from '../../hooks/useApi';
 
 interface SubItem { label: string; path: string; }
 interface NavItem {
@@ -213,6 +214,72 @@ const EMPLOYEE_NAV: NavItem[] = [
 ];
 
 // ─────────────────────────────────────────────────────────────────
+//  DEPARTMENT-FUNCTION → NAV
+// ─────────────────────────────────────────────────────────────────
+
+/** Build nav from a department's function list. Used for coordinators. */
+function navForDeptFunctions(functions: string[]): NavItem[] {
+  const items: NavItem[] = [
+    { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
+  ];
+
+  if (functions.includes('sales')) {
+    items.push({
+      label: 'Customers', icon: <UsersFour size={20} />, group: true,
+      subItems: [
+        { label: 'Clients', path: '/crm'   },
+        { label: 'Leads',   path: '/leads' },
+        { label: 'Deals',   path: '/deals' },
+      ],
+    });
+    items.push({ label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> });
+  }
+
+  if (functions.includes('finance')) {
+    items.push({
+      label: 'Finance', icon: <CurrencyDollar size={20} />, group: true,
+      subItems: [
+        { label: 'Finance',   path: '/finance'   },
+        { label: 'Reports',   path: '/reports'   },
+        { label: 'Analytics', path: '/analytics' },
+      ],
+    });
+  }
+
+  if (functions.includes('hr')) {
+    items.push({
+      label: 'People', icon: <Users size={20} />, group: true,
+      subItems: [
+        { label: 'Team',        path: '/users'          },
+        { label: 'Leave',       path: '/leave'          },
+        { label: 'Performance', path: '/performance'    },
+        { label: 'Complaints',  path: '/all-complaints' },
+      ],
+    });
+    items.push({ label: 'Org Structure', path: '/organization', icon: <Buildings size={20} /> });
+  }
+
+  if (functions.includes('operations') || functions.length === 0) {
+    items.push({
+      label: 'Work', icon: <CheckSquare size={20} />, group: true,
+      subItems: [
+        { label: 'Tasks',    path: '/tasks'    },
+        { label: 'Calendar', path: '/calendar' },
+      ],
+    });
+  }
+
+  // Reports always useful for coordinators
+  if (functions.includes('sales') || functions.includes('finance')) {
+    if (!items.find(i => i.path === '/reports' || i.subItems?.find(s => s.path === '/reports'))) {
+      items.push({ label: 'Reports', path: '/reports', icon: <FileText size={20} /> });
+    }
+  }
+
+  return items;
+}
+
+// ─────────────────────────────────────────────────────────────────
 //  ROLE → NAV MAP
 // ─────────────────────────────────────────────────────────────────
 function navForRole(role: string): NavItem[] {
@@ -239,7 +306,28 @@ export const NewSidebar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const NAV_ITEMS = useMemo(() => navForRole(user?.role || 'Employee'), [user]);
+  // Fetch departments to resolve the current user's department functions
+  const { data: allDepartments } = useApi<any[]>('/api/departments');
+
+  const NAV_ITEMS = useMemo(() => {
+    const role = user?.role || 'Employee';
+    // Admin / Branch Manager / etc. always get role-based nav
+    if (['Admin', 'Organization Owner', 'Branch Manager', 'Finance Manager', 'HR Manager'].includes(role)) {
+      return navForRole(role);
+    }
+    // For Coordinator / Employee / Intern — check if they're a department coordinator
+    if (user?.departmentId && Array.isArray(allDepartments)) {
+      const dept = allDepartments.find((d: any) => d.id === user.departmentId);
+      if (dept) {
+        const isCoordinator = Array.isArray(dept.coordinatorIds) && dept.coordinatorIds.includes(user.id);
+        const fns: string[] = Array.isArray(dept.functions) ? dept.functions : [];
+        if (isCoordinator && fns.length > 0) {
+          return navForDeptFunctions(fns);
+        }
+      }
+    }
+    return navForRole(role);
+  }, [user, allDepartments]);
 
   const toggleGroup = (label: string) =>
     setExpandedGroups(prev => ({ ...prev, [label]: !prev[label] }));
