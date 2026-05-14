@@ -1352,26 +1352,29 @@ export const AriaInput: React.FC<AriaInputProps> = ({ onSendMessage, defaultExpa
     );
   };
 
-  const reportModalContent = showReportForm && (
-    <div className="fixed inset-0 bg-black/50 flex justify-center z-[110] py-8 px-4 overflow-y-auto">
-      <div className="bg-[var(--theme-card-hover)] rounded-xl p-6 w-full max-w-md h-fit border border-[var(--theme-border)]">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-[var(--theme-text-primary)]">Submit Report</h3>
+  const isGroupLevel = ['Admin', 'Organization Owner', 'HR Manager'].includes(user?.role || '');
+
+  const reportModalContent = showReportForm ? createPortal(
+    <div className="fixed inset-0 flex items-center justify-center z-[99999] px-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+      <div className="rounded-xl p-6 w-full max-w-md shadow-2xl" style={{ backgroundColor: 'var(--theme-bg-secondary)', border: '1px solid var(--theme-border)' }}>
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-lg font-semibold" style={{ color: 'var(--theme-text-primary)' }}>Submit Report</h3>
           <button
             onClick={() => setShowReportForm(false)}
-            className="p-2 hover:bg-[var(--theme-bg-hover)] rounded-lg"
+            className="p-2 rounded-lg transition-colors hover:bg-[var(--theme-bg-hover)]"
           >
-            <X size={18} className="text-gray-500" />
+            <X size={18} style={{ color: 'var(--theme-text-muted)' }} />
           </button>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-[var(--theme-text-secondary)] mb-1">Category *</label>
+            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--theme-text-secondary)' }}>Category *</label>
             <select
               value={problemDetails.category}
               onChange={(e) => setProblemDetails(prev => ({ ...prev, category: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg bg-[var(--theme-card-hover)] border border-[var(--theme-border)] text-[var(--theme-text-primary)] text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className="w-full px-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border)', color: 'var(--theme-text-primary)' }}
             >
               <option value="">Choose a category...</option>
               <option value="skills">🧠 Skills & Training</option>
@@ -1386,22 +1389,24 @@ export const AriaInput: React.FC<AriaInputProps> = ({ onSendMessage, defaultExpa
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[var(--theme-text-secondary)] mb-1">Description *</label>
+            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--theme-text-secondary)' }}>Description *</label>
             <textarea
               value={problemDetails.description}
               onChange={(e) => setProblemDetails(prev => ({ ...prev, description: e.target.value }))}
               rows={4}
-              className="w-full px-3 py-2 rounded-lg bg-[var(--theme-card-hover)] border border-[var(--theme-border)] text-[var(--theme-text-primary)] text-sm focus:ring-2 focus:ring-purple-500 resize-none"
+              className="w-full px-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 resize-none"
+              style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border)', color: 'var(--theme-text-primary)' }}
               placeholder="Describe the issue in detail..."
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[var(--theme-text-secondary)] mb-1">Urgency</label>
+            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--theme-text-secondary)' }}>Urgency</label>
             <select
               value={problemDetails.urgency}
               onChange={(e) => setProblemDetails(prev => ({ ...prev, urgency: e.target.value as any }))}
-              className="w-full px-3 py-2 rounded-lg bg-[var(--theme-card-hover)] border border-[var(--theme-border)] text-[var(--theme-text-primary)] text-sm"
+              className="w-full px-3 py-2 rounded-lg text-sm"
+              style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border)', color: 'var(--theme-text-primary)' }}
             >
               <option value="low">Low - Can wait</option>
               <option value="medium">Medium - Address soon</option>
@@ -1411,27 +1416,30 @@ export const AriaInput: React.FC<AriaInputProps> = ({ onSendMessage, defaultExpa
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[var(--theme-text-secondary)] mb-1">Share With</label>
+            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--theme-text-secondary)' }}>Share With</label>
             <select
               value={problemDetails.shareWith}
               onChange={(e) => setProblemDetails(prev => ({ ...prev, shareWith: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg bg-[var(--theme-card-hover)] border border-[var(--theme-border)] text-[var(--theme-text-primary)] text-sm"
+              className="w-full px-3 py-2 rounded-lg text-sm"
+              style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border)', color: 'var(--theme-text-primary)' }}
             >
               <option value="">Choose recipient...</option>
-              <option value="admin">🏢 Company Admins</option>
-              <option value="branch_manager">🏛️ Branch Manager</option>
+              <option value="admin">🏢 Company Admin</option>
+              {!isGroupLevel && (
+                <option value="branch_manager">🏛️ Branch Manager</option>
+              )}
             </select>
           </div>
 
           <div className="flex items-center gap-3">
             <input
               type="checkbox"
-              id="anonymousMode"
+              id="ariaAnonymousMode"
               checked={problemDetails.anonymousMode}
               onChange={(e) => setProblemDetails(prev => ({ ...prev, anonymousMode: e.target.checked }))}
               className="h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded"
             />
-            <label htmlFor="anonymousMode" className="text-sm text-[var(--theme-text-secondary)]">
+            <label htmlFor="ariaAnonymousMode" className="text-sm" style={{ color: 'var(--theme-text-secondary)' }}>
               Submit anonymously
             </label>
           </div>
@@ -1439,21 +1447,23 @@ export const AriaInput: React.FC<AriaInputProps> = ({ onSendMessage, defaultExpa
           <div className="flex gap-3 pt-2">
             <button
               onClick={() => setShowReportForm(false)}
-              className="flex-1 px-4 py-2 rounded-lg bg-[var(--theme-card-hover)] text-[var(--theme-text-secondary)] hover:bg-[var(--theme-bg-hover)] text-sm font-medium"
+              className="flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+              style={{ backgroundColor: 'var(--theme-bg-tertiary)', color: 'var(--theme-text-secondary)', border: '1px solid var(--theme-border)' }}
             >
               Cancel
             </button>
             <button
               onClick={handleReportSubmit}
-              className="flex-1 px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700 text-sm font-medium"
+              className="flex-1 px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700 text-sm font-medium transition-colors"
             >
               Submit
             </button>
           </div>
         </div>
       </div>
-    </div>
-  );
+    </div>,
+    document.body
+  ) : null;
 
   if (isFullScreen) {
     const fullScreenContent = (
