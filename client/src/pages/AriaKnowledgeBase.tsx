@@ -641,6 +641,8 @@ function InventoryTab() {
     status: '',
   });
   const [showFilters, setShowFilters] = useState(false);
+  const { user } = useAuth();
+  const isAdmin = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
 
   const deleteInvMut = useMutation({
     mutationFn: async (id: string) => {
