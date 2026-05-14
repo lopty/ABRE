@@ -1,0 +1,23 @@
+Here's my full analysis of what the system should really do, grounded in how UAE real estate brokerages actually operate.
+
+The core of what you have is right — it's the UAE-specific gaps that matter most.
+What's genuinely well-built:
+The lead pipeline, deal kanban, IMAP email sync, ARIA AI engine, inventory with AI matching, and the multi-branch org structure — these are all legitimate and solid. Most third-party UAE CRMs like PropSpace don't have half of this.
+The real gaps, in order of severity:
+1. Regulatory compliance fields are completely missing. Every licensed agent in Dubai must have a RERA broker card (issued by DLD), and it expires annually. If an agent's card expires and they close a deal, the commission is legally unenforceable. The system needs to store RERA card number, expiry date, UAE visa expiry, and Emirates ID expiry per user — and surface alerts before they lapse. This is non-negotiable for a brokerage operating in Dubai.
+2. Commission math doesn't match UAE law. Real estate commissions in Dubai are subject to 5% VAT, making it important to clarify if an agent's quote is VAT-inclusive. The current system has no VAT flag. Also, the most common structure in Dubai is a co-brokerage arrangement where the buyer pays 2% commission to their buyer's agent and the seller pays 2% to their listing agent. The system needs to handle co-brokerage splits, referral sources, and dual agency scenarios natively. KotookGaiarealty
+3. Deal pipelines are missing the actual legal documents. In the secondary market, Form F (the MOU) is mandatory and explicitly states the commission percentage to be paid to the broker — once signed, this fee becomes a legal obligation upon the successful transfer. The deal record needs Form A (seller agreement), Form B (buyer agreement), Form F (MOU), NOC status from developer, and DLD transfer number as trackable fields — not just free-text notes. 800 Homes Blogs
+4. WhatsApp is the real communication channel. Email-based IMAP is fine for formal correspondence, but WhatsApp is the primary client communication channel for UAE real estate agents. The current ARIA email auto-reply system is smart, but agents in Dubai close deals over WhatsApp, send property brochures on WhatsApp, and manage viewings over WhatsApp. This is the single biggest real-world vs. system gap. Codingclave
+5. No department-specific dashboards. Right now every user sees the same dashboard. A finance coordinator needs AED revenue MTD, VAT liability, and pending invoices — not lead counts. An HR coordinator needs headcount, RERA card expiries, leave requests, and open complaints. The widgets and data feeds are all already there in the backend; it's just about surfacing the right ones per role.
+6. Off-plan inventory is under-built. Off-plan is a massive segment of the Dubai market. For off-plan properties, the commission may vary depending on the project, developer, and brokerage agreement — typically between 2% to 8%, paid by the developer. The system needs a proper developer/project entity with unit inventory, payment plan schedules, EOI tracking, and OQOOD numbers — separate from resale inventory. Bayut
+What I'd build in this order:
+
+Department dashboards (high visibility, relatively fast to build)
+RERA compliance fields + expiry alerts on user profiles
+VAT + co-brokerage on the commission engine
+RERA form fields on deal records (Form A/B/F, NOC, Ejari)
+Lead source picklist expanded (Bayut, Property Finder, WhatsApp, walk-in, referral, developer)
+WhatsApp Business API (biggest impact but bigger build)
+Off-plan project entity with unit tracker
+
+Click any card in the blueprint above to drill into any of these areas — I can write detailed specs, database fields, UI designs, or actual code for any of them.
