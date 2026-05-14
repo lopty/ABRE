@@ -13884,7 +13884,14 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.post('/api/documents', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const data = { ...req.body, organizationId: user.organizationId, createdByUserId: user.id };
+      const body = req.body;
+      const data = {
+        ...body,
+        organizationId: user.organizationId,
+        createdByUserId: user.id,
+        validUntil: body.validUntil ? new Date(body.validUntil) : null,
+        dueDate: body.dueDate ? new Date(body.dueDate) : null,
+      };
       const [doc] = await db.insert(documents).values(data).returning();
       res.status(201).json(doc);
     } catch (err) {
@@ -13897,10 +13904,16 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.put('/api/documents/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { id, organizationId, createdByUserId, createdAt, ...data } = req.body;
+      const { id, organizationId, createdByUserId, createdAt, ...body } = req.body;
+      const data = {
+        ...body,
+        updatedAt: new Date(),
+        validUntil: body.validUntil ? new Date(body.validUntil) : null,
+        dueDate: body.dueDate ? new Date(body.dueDate) : null,
+      };
       const [doc] = await db
         .update(documents)
-        .set({ ...data, updatedAt: new Date() })
+        .set(data)
         .where(and(eq(documents.id, req.params.id), eq(documents.organizationId, user.organizationId)))
         .returning();
       if (!doc) return res.status(404).json({ message: 'Document not found' });

@@ -367,7 +367,7 @@ export default function Documents() {
             onClick={() => setActiveTab(tab)}
             style={{
               padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', border: 'none', transition: 'all 0.15s',
-              background: activeTab === tab ? (tab === 'all' ? '#2563eb' : DOC_COLORS[tab as DocumentType]) : 'var(--theme-surface-elevated)',
+              background: activeTab === tab ? (tab === 'all' ? '#2563eb' : DOC_COLORS[tab as DocumentType]) : 'var(--theme-bg-tertiary)',
               color: activeTab === tab ? '#fff' : 'var(--theme-text-muted)',
             }}
           >
@@ -384,7 +384,7 @@ export default function Documents() {
           { label: 'Sent', value: docs.filter(d => d.status === 'sent').length, icon: <Send size={18} />, color: '#3b82f6' },
           { label: 'Paid', value: docs.filter(d => d.status === 'paid').length, icon: <Check size={18} />, color: '#10b981' },
         ].map(card => (
-          <div key={card.label} style={{ background: 'var(--theme-surface)', border: '1px solid var(--theme-border)', borderRadius: '12px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div key={card.label} style={{ background: 'var(--theme-bg-secondary)', border: '1px solid var(--theme-border)', borderRadius: '12px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: `${card.color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: card.color }}>{card.icon}</div>
             <div>
               <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)' }}>{card.value}</div>
@@ -395,7 +395,7 @@ export default function Documents() {
       </div>
 
       {/* Table */}
-      <div style={{ background: 'var(--theme-surface)', border: '1px solid var(--theme-border)', borderRadius: '12px', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--theme-bg-secondary)', border: '1px solid var(--theme-border)', borderRadius: '12px', overflow: 'hidden' }}>
         {isLoading ? (
           <div style={{ padding: '60px', textAlign: 'center', color: 'var(--theme-text-muted)' }}>Loading documents…</div>
         ) : filtered.length === 0 ? (
@@ -420,7 +420,7 @@ export default function Documents() {
                 const color = DOC_COLORS[doc.documentType] || '#2563eb';
                 return (
                   <tr key={doc.id} style={{ borderBottom: '1px solid var(--theme-border)', transition: 'background 0.1s' }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--theme-surface-elevated)')}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--theme-bg-tertiary)')}
                     onMouseLeave={e => (e.currentTarget.style.background = '')}
                   >
                     <td style={{ padding: '12px 16px', fontSize: '13px', fontWeight: 600, color }}>
@@ -515,12 +515,12 @@ export default function Documents() {
       {/* Delete Confirm */}
       {deleteConfirm && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-          <div style={{ background: 'var(--theme-surface)', border: '1px solid var(--theme-border)', borderRadius: '12px', padding: '28px', width: '360px', textAlign: 'center' }}>
+          <div style={{ background: 'var(--theme-bg-secondary)', border: '1px solid var(--theme-border)', borderRadius: '12px', padding: '28px', width: '360px', textAlign: 'center' }}>
             <Trash2 size={36} style={{ color: '#ef4444', margin: '0 auto 12px' }} />
             <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--theme-text-primary)', marginBottom: '8px' }}>Delete Document?</h3>
             <p style={{ fontSize: '13px', color: 'var(--theme-text-muted)', marginBottom: '20px' }}>This action cannot be undone.</p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <button onClick={() => setDeleteConfirm(null)} style={{ padding: '8px 20px', background: 'var(--theme-surface-elevated)', color: 'var(--theme-text-primary)', border: '1px solid var(--theme-border)', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' }}>Cancel</button>
+              <button onClick={() => setDeleteConfirm(null)} style={{ padding: '8px 20px', background: 'var(--theme-bg-tertiary)', color: 'var(--theme-text-primary)', border: '1px solid var(--theme-border)', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' }}>Cancel</button>
               <button onClick={() => deleteMutation.mutate(deleteConfirm)} style={{ padding: '8px 20px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Delete</button>
             </div>
           </div>
@@ -540,12 +540,12 @@ function ActionBtn({ icon, title, onClick, danger }: { icon: React.ReactNode; ti
       style={{
         width: '28px', height: '28px', borderRadius: '6px', border: 'none', cursor: 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: danger ? '#ef444418' : 'var(--theme-surface-elevated)',
+        background: danger ? '#ef444418' : 'var(--theme-bg-tertiary)',
         color: danger ? '#ef4444' : 'var(--theme-text-muted)',
         transition: 'all 0.15s',
       }}
       onMouseEnter={e => { e.currentTarget.style.background = danger ? '#ef444430' : 'var(--theme-border)'; e.currentTarget.style.color = danger ? '#ef4444' : 'var(--theme-text-primary)'; }}
-      onMouseLeave={e => { e.currentTarget.style.background = danger ? '#ef444418' : 'var(--theme-surface-elevated)'; e.currentTarget.style.color = danger ? '#ef4444' : 'var(--theme-text-muted)'; }}
+      onMouseLeave={e => { e.currentTarget.style.background = danger ? '#ef444418' : 'var(--theme-bg-tertiary)'; e.currentTarget.style.color = danger ? '#ef4444' : 'var(--theme-text-muted)'; }}
     >
       {icon}
     </button>
@@ -685,8 +685,8 @@ function DocumentBuilderModal({ doc, branches, clients, deals, allowedTypes, onC
   const accentColor = DOC_COLORS[type];
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'stretch', justifyContent: 'center', zIndex: 9999, overflow: 'hidden' }}>
-      <div style={{ background: 'var(--theme-surface)', width: '100%', maxWidth: '1100px', display: 'flex', flexDirection: 'column', maxHeight: '100vh', overflow: 'hidden' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px' }}>
+      <div style={{ background: 'var(--theme-bg-secondary)', border: '1px solid var(--theme-border)', borderRadius: '12px', boxShadow: '0 24px 64px rgba(0,0,0,0.5)', width: '100%', maxWidth: '1100px', display: 'flex', flexDirection: 'column', maxHeight: 'calc(100vh - 40px)', overflow: 'hidden' }}>
         {/* Modal Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 24px', borderBottom: '1px solid var(--theme-border)', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -697,7 +697,7 @@ function DocumentBuilderModal({ doc, branches, clients, deals, allowedTypes, onC
             {allowedTypes.map(t => (
               <button key={t} onClick={() => setType(t)} style={{
                 padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', border: 'none',
-                background: type === t ? DOC_COLORS[t] : 'var(--theme-surface-elevated)',
+                background: type === t ? DOC_COLORS[t] : 'var(--theme-bg-tertiary)',
                 color: type === t ? '#fff' : 'var(--theme-text-muted)',
               }}>{DOC_LABELS[t]}</button>
             ))}
@@ -713,7 +713,7 @@ function DocumentBuilderModal({ doc, branches, clients, deals, allowedTypes, onC
                 }}>{p === 'form' ? 'Edit' : 'Preview'}</button>
               ))}
             </div>
-            <button onClick={onClose} style={{ padding: '6px', borderRadius: '6px', border: 'none', background: 'var(--theme-surface-elevated)', cursor: 'pointer', color: 'var(--theme-text-muted)', display: 'flex' }}><X size={16} /></button>
+            <button onClick={onClose} style={{ padding: '6px', borderRadius: '6px', border: 'none', background: 'var(--theme-bg-tertiary)', cursor: 'pointer', color: 'var(--theme-text-muted)', display: 'flex' }}><X size={16} /></button>
           </div>
         </div>
 
@@ -783,7 +783,7 @@ function DocumentBuilderModal({ doc, branches, clients, deals, allowedTypes, onC
               <div style={{ border: '1px solid var(--theme-border)', borderRadius: '8px', overflow: 'hidden' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
-                    <tr style={{ background: 'var(--theme-surface-elevated)' }}>
+                    <tr style={{ background: 'var(--theme-bg-tertiary)' }}>
                       {['Description', 'Qty', 'Unit Price', 'VAT %', 'VAT Amt', 'Total', ''].map(h => (
                         <th key={h} style={{ padding: '8px 10px', fontSize: '11px', fontWeight: 600, color: 'var(--theme-text-muted)', textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>
                       ))}
@@ -1006,7 +1006,7 @@ function PreviewModal({ doc, branch, client, deal, onClose, onPrint, onSend }: {
 }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-      <div style={{ background: 'var(--theme-surface)', borderRadius: '12px', width: '820px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--theme-bg-secondary)', borderRadius: '12px', width: '820px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid var(--theme-border)' }}>
           <div style={{ fontWeight: 700, fontSize: '16px', color: 'var(--theme-text-primary)' }}>
             Preview — {DOC_LABELS[doc.documentType]} {doc.documentNumber}
@@ -1018,7 +1018,7 @@ function PreviewModal({ doc, branch, client, deal, onClose, onPrint, onSend }: {
             <button onClick={onPrint} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 16px', borderRadius: '7px', border: 'none', background: '#10b981', color: '#fff', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
               <Printer size={14} /> Download PDF
             </button>
-            <button onClick={onClose} style={{ padding: '7px', borderRadius: '7px', border: 'none', background: 'var(--theme-surface-elevated)', color: 'var(--theme-text-muted)', cursor: 'pointer', display: 'flex' }}><X size={16} /></button>
+            <button onClick={onClose} style={{ padding: '7px', borderRadius: '7px', border: 'none', background: 'var(--theme-bg-tertiary)', color: 'var(--theme-text-muted)', cursor: 'pointer', display: 'flex' }}><X size={16} /></button>
           </div>
         </div>
         <div style={{ overflowY: 'auto', padding: '24px', background: '#f5f5f5' }}>
@@ -1063,12 +1063,12 @@ function SendEmailModal({ doc, branch, client, deal, onClose, onSent }: {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-      <div style={{ background: 'var(--theme-surface)', borderRadius: '12px', width: '520px', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--theme-bg-secondary)', borderRadius: '12px', width: '520px', overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid var(--theme-border)' }}>
           <div style={{ fontWeight: 700, fontSize: '16px', color: 'var(--theme-text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Mail size={18} style={{ color: '#2563eb' }} /> Send {DOC_LABELS[doc.documentType]}
           </div>
-          <button onClick={onClose} style={{ padding: '6px', borderRadius: '6px', border: 'none', background: 'var(--theme-surface-elevated)', cursor: 'pointer', display: 'flex', color: 'var(--theme-text-muted)' }}><X size={16} /></button>
+          <button onClick={onClose} style={{ padding: '6px', borderRadius: '6px', border: 'none', background: 'var(--theme-bg-tertiary)', cursor: 'pointer', display: 'flex', color: 'var(--theme-text-muted)' }}><X size={16} /></button>
         </div>
         <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <FormField label="Recipient Email *">
@@ -1111,8 +1111,9 @@ const inputStyle: React.CSSProperties = {
   padding: '8px 10px',
   borderRadius: '6px',
   border: '1px solid var(--theme-border)',
-  background: 'var(--theme-surface-elevated)',
+  background: 'var(--theme-bg-primary)',
   color: 'var(--theme-text-primary)',
   fontSize: '13px',
   outline: 'none',
+  boxSizing: 'border-box',
 };
