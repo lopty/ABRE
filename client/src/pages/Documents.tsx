@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -777,22 +777,28 @@ function DocumentBuilderModal({ doc, branches, clients, deals, allowedTypes, onC
             {/* Row 2: Branch, Client, Deal */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '20px' }}>
               <FormField label="Branch (for branding)">
-                <select value={branchId} onChange={e => setBranchId(e.target.value)} style={inputStyle}>
-                  <option value="">— Select Branch —</option>
-                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
+                <SearchSelect
+                  value={branchId}
+                  onChange={setBranchId}
+                  placeholder="— Select Branch —"
+                  options={branches.map(b => ({ value: b.id, label: b.name, sub: (b as any).industry || '' }))}
+                />
               </FormField>
               <FormField label="Client">
-                <select value={clientId} onChange={e => setClientId(e.target.value)} style={inputStyle}>
-                  <option value="">— Select Client —</option>
-                  {clients.map(c => <option key={c.id} value={c.id}>{c.name}{c.company ? ` (${c.company})` : ''}</option>)}
-                </select>
+                <SearchSelect
+                  value={clientId}
+                  onChange={setClientId}
+                  placeholder="— Select Client —"
+                  options={clients.map(c => ({ value: c.id, label: c.name, sub: (c as any).company || (c as any).email || '' }))}
+                />
               </FormField>
               <FormField label="Deal (optional)">
-                <select value={dealId} onChange={e => setDealId(e.target.value)} style={inputStyle}>
-                  <option value="">— No Deal —</option>
-                  {deals.map(d => <option key={d.id} value={d.id}>{(d as any).title || (d as any).dealType || d.id.slice(0, 8)}</option>)}
-                </select>
+                <SearchSelect
+                  value={dealId}
+                  onChange={setDealId}
+                  placeholder="— No Deal —"
+                  options={deals.map(d => ({ value: d.id, label: (d as any).title || d.id.slice(0, 8), sub: (d as any).dealType ? DEAL_TYPE_LABELS[(d as any).dealType] || (d as any).dealType : '' }))}
+                />
               </FormField>
             </div>
 
@@ -1132,6 +1138,104 @@ function SendEmailModal({ doc, branch, client, deal, onClose, onSent }: {
 }
 
 // ─── FormField helper ─────────────────────────────────────────────────────────
+
+// ─── Searchable Select ────────────────────────────────────────────────────────
+
+interface SearchSelectOption { value: string; label: string; sub?: string; }
+
+function SearchSelect({
+  value, onChange, options, placeholder = '— Select —',
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: SearchSelectOption[];
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener('mousedown', handle);
+    return () => document.removeEventListener('mousedown', handle);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.toLowerCase();
+    return q ? options.filter(o => o.label.toLowerCase().includes(q) || (o.sub || '').toLowerCase().includes(q)) : options;
+  }, [query, options]);
+
+  const selected = options.find(o => o.value === value);
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <div
+        onClick={() => { setOpen(v => !v); setQuery(''); }}
+        style={{
+          ...inputStyle,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          cursor: 'pointer', userSelect: 'none', minHeight: '34px',
+        }}
+      >
+        <span style={{ color: selected ? 'var(--theme-text-primary)' : 'var(--theme-text-muted)', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {selected ? selected.label : placeholder}
+        </span>
+        <ChevronDown size={14} style={{ flexShrink: 0, color: 'var(--theme-text-muted)', marginLeft: '6px', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+      </div>
+      {open && (
+        <div style={{
+          position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, zIndex: 9999,
+          background: 'var(--theme-bg-secondary)', border: '1px solid var(--theme-border)',
+          borderRadius: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.3)', overflow: 'hidden',
+        }}>
+          <div style={{ padding: '8px' }}>
+            <input
+              autoFocus
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search…"
+              onClick={e => e.stopPropagation()}
+              style={{ ...inputStyle, fontSize: '12px', padding: '6px 8px' }}
+            />
+          </div>
+          <div style={{ maxHeight: '220px', overflowY: 'auto' }}>
+            {value && (
+              <div
+                onClick={() => { onChange(''); setOpen(false); setQuery(''); }}
+                style={{ padding: '8px 12px', fontSize: '12px', color: 'var(--theme-text-muted)', cursor: 'pointer', borderBottom: '1px solid var(--theme-border)', fontStyle: 'italic' }}
+                onMouseEnter={e => (e.currentTarget.style.background = 'var(--theme-bg-tertiary)')}
+                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+              >
+                {placeholder}
+              </div>
+            )}
+            {filtered.length === 0
+              ? <div style={{ padding: '12px', fontSize: '12px', color: 'var(--theme-text-muted)', textAlign: 'center' }}>No results</div>
+              : filtered.map(opt => (
+                <div
+                  key={opt.value}
+                  onClick={() => { onChange(opt.value); setOpen(false); setQuery(''); }}
+                  style={{
+                    padding: '8px 12px', cursor: 'pointer',
+                    background: opt.value === value ? 'var(--theme-bg-active)' : 'transparent',
+                  }}
+                  onMouseEnter={e => (e.currentTarget.style.background = 'var(--theme-bg-tertiary)')}
+                  onMouseLeave={e => (e.currentTarget.style.background = opt.value === value ? 'var(--theme-bg-active)' : 'transparent')}
+                >
+                  <div style={{ fontSize: '13px', color: 'var(--theme-text-primary)', fontWeight: opt.value === value ? 600 : 400 }}>{opt.label}</div>
+                  {opt.sub && <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '1px' }}>{opt.sub}</div>}
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function FormField({ label, children, style }: { label: string; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
