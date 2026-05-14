@@ -1142,6 +1142,8 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
     status: editItem?.status || 'available',
     notes: editItem?.notes || '',
   });
+  const [images, setImages] = useState<string[]>(editItem?.images?.filter(Boolean) || []);
+  const [imgInput, setImgInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const updateField = (field: string, value: string) => {
@@ -1164,6 +1166,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
       Object.keys(body).forEach(k => { if (body[k] === '') delete body[k]; });
       body.title = form.title;
       body.type = form.type || 'residential';
+      body.images = images.filter(Boolean);
 
       if (isEditing) {
         await apiRequest(`/api/inventory/${editItem!.id}`, {
@@ -1302,27 +1305,53 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
               className={`${inputClass} resize-none`}
             />
           </div>
-          {isEditing && (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Status</label>
-                <div className="relative">
-                  <select value={form.status} onChange={e => updateField('status', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
-                    <option value="available" className="bg-[var(--theme-bg-tertiary)]">Available</option>
-                    <option value="reserved" className="bg-[var(--theme-bg-tertiary)]">Reserved</option>
-                    <option value="sold" className="bg-[var(--theme-bg-tertiary)]">Sold</option>
-                    <option value="rented" className="bg-[var(--theme-bg-tertiary)]">Rented</option>
-                    <option value="off_market" className="bg-[var(--theme-bg-tertiary)]">Off Market</option>
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Notes</label>
-                <input type="text" value={form.notes} onChange={e => updateField('notes', e.target.value)} placeholder="Internal notes" className={inputClass} />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Status</label>
+              <div className="relative">
+                <select value={form.status} onChange={e => updateField('status', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
+                  <option value="available" className="bg-[var(--theme-bg-tertiary)]">Available</option>
+                  <option value="reserved" className="bg-[var(--theme-bg-tertiary)]">Reserved</option>
+                  <option value="sold" className="bg-[var(--theme-bg-tertiary)]">Sold</option>
+                  <option value="rented" className="bg-[var(--theme-bg-tertiary)]">Rented</option>
+                  <option value="maintenance" className="bg-[var(--theme-bg-tertiary)]">Under Maintenance</option>
+                  <option value="off_market" className="bg-[var(--theme-bg-tertiary)]">Off Market</option>
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
               </div>
             </div>
-          )}
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Notes</label>
+              <input type="text" value={form.notes} onChange={e => updateField('notes', e.target.value)} placeholder="Internal notes" className={inputClass} />
+            </div>
+          </div>
+          {/* Photos */}
+          <div>
+            <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Photos (URLs)</label>
+            <div className="space-y-2">
+              {images.map((url, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <img src={url} alt="" className="w-10 h-10 rounded object-cover flex-shrink-0 bg-white/5"
+                    onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                  <input value={url} onChange={e => setImages(imgs => imgs.map((v, i) => i === idx ? e.target.value : v))}
+                    placeholder="https://..." className={`${inputClass} flex-1`} />
+                  <button onClick={() => setImages(imgs => imgs.filter((_, i) => i !== idx))}
+                    className="p-1.5 rounded text-[var(--theme-text-dim)] hover:text-red-400 hover:bg-red-400/10 transition-colors flex-shrink-0">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <input value={imgInput} onChange={e => setImgInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && imgInput.trim()) { setImages(i => [...i, imgInput.trim()]); setImgInput(''); } }}
+                  placeholder="Paste photo URL and press Enter…" className={`${inputClass} flex-1`} />
+                <button onClick={() => { if (imgInput.trim()) { setImages(i => [...i, imgInput.trim()]); setImgInput(''); } }}
+                  className="px-3 py-2 rounded-lg bg-[var(--theme-accent)]/15 text-[var(--theme-accent)] hover:bg-[var(--theme-accent)]/25 transition-colors text-sm font-medium whitespace-nowrap">
+                  + Add
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="px-6 py-4 border-t border-white/[0.06] flex gap-3">
@@ -1882,10 +1911,21 @@ function FleetTab() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1 justify-end">
                             {isAdmin && v.status === 'available' && (
-                              <button onClick={() => openAssign(v)}
-                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#3b82f6]/15 text-[#3b82f6] hover:bg-[#3b82f6]/25 transition-colors whitespace-nowrap">
-                                Rent Out
-                              </button>
+                              <>
+                                <button onClick={() => openAssign(v)}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#3b82f6]/15 text-[#3b82f6] hover:bg-[#3b82f6]/25 transition-colors whitespace-nowrap">
+                                  Rent Out
+                                </button>
+                                <select
+                                  value=""
+                                  onChange={e => { if (e.target.value) updateMut.mutate({ id: v.id, status: e.target.value }); }}
+                                  className="appearance-none px-2 py-1 rounded-lg text-xs bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-muted)] cursor-pointer focus:outline-none"
+                                  title="Change status">
+                                  <option value="">⋮</option>
+                                  <option value="maintenance">→ Maintenance</option>
+                                  <option value="inactive">→ Inactive</option>
+                                </select>
+                              </>
                             )}
                             {isAdmin && v.status === 'rented' && (
                               <>
@@ -1899,12 +1939,22 @@ function FleetTab() {
                                 </button>
                               </>
                             )}
-                            {isAdmin && v.status !== 'available' && v.status !== 'rented' && (
-                              <button onClick={() => updateMut.mutate({ id: v.id, status: 'available' })}
-                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#10b981]/15 text-[#10b981] hover:bg-[#10b981]/25 transition-colors"
-                                title="Mark available">
-                                <RotateCcw className="w-3.5 h-3.5" />
-                              </button>
+                            {isAdmin && (v.status === 'maintenance' || v.status === 'inactive') && (
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-[var(--theme-text-dim)] px-1">
+                                  {v.status === 'maintenance' ? 'In maintenance' : 'Inactive'}
+                                </span>
+                                <select
+                                  value=""
+                                  onChange={e => { if (e.target.value) updateMut.mutate({ id: v.id, status: e.target.value }); }}
+                                  className="appearance-none px-2 py-1 rounded-lg text-xs bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-muted)] cursor-pointer focus:outline-none"
+                                  title="Change status">
+                                  <option value="">⋮</option>
+                                  <option value="available">→ Available</option>
+                                  {v.status !== 'maintenance' && <option value="maintenance">→ Maintenance</option>}
+                                  {v.status !== 'inactive' && <option value="inactive">→ Inactive</option>}
+                                </select>
+                              </div>
                             )}
                             {isAdmin && (
                               <button onClick={() => { if (confirm('Delete this vehicle?')) deleteMut.mutate(v.id); }}
