@@ -10,22 +10,25 @@
   /* Font Family */
   --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   
-  /* Backgrounds - TRUE BLACK */
-  --background: 0 0% 0%;
-  --surface: 0 0% 0%;
-  --surface-raised: 0 0% 4%;
-  --surface-hover: 0 0% 6%;
-  --surface-active: 0 0% 8%;
-  
+  /* Backgrounds — warm dark charcoal */
+  --background: 240 4% 11%;
+  --surface: 240 4% 11%;
+  --surface-raised: 240 3% 15%;
+  --surface-hover: 240 3% 18%;
+  --surface-active: 240 3% 21%;
+
+  /* Dot grid */
+  --dot-grid: radial-gradient(circle, rgba(255,255,255,0.055) 1px, transparent 1px);
+
   /* Glass Effects */
-  --glass-bg: rgba(20, 21, 26, 0.9);
+  --glass-bg: rgba(28, 28, 32, 0.9);
   --glass-border: rgba(255, 255, 255, 0.08);
   --glass-backdrop: blur(12px);
-  
+
   /* Borders */
-  --border: 0 0% 8%;
-  --border-subtle: 0 0% 5%;
-  --border-strong: 0 0% 12%;
+  --border: 240 5% 20%;
+  --border-subtle: 240 5% 16%;
+  --border-strong: 240 5% 25%;
   
   /* Text - HIGH CONTRAST */
   --text-primary: 0 0% 95%;
@@ -73,17 +76,17 @@
   --elevation-3: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
   --elevation-4: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
   
-  /* Layout — sharp/straight shapes */
-  --radius-sm: 2px;
-  --radius: 2px;
-  --radius-lg: 4px;
-  --radius-xl: 4px;
+  /* Layout */
+  --radius-sm: 4px;
+  --radius: 5px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
   --radius-full: 9999px;
   
   /* Legacy Variable Mappings */
   --primary-text-color: hsl(var(--text-primary));
   --secondary-text-color: hsl(var(--text-secondary));
-  --card-bg-color: hsl(var(--surface));
+  --card-bg-color: hsl(var(--surface-raised));
   --border-color: hsl(var(--border));
   --brand-purple: hsl(var(--primary));
   --bg-color: hsl(var(--background));
@@ -94,88 +97,92 @@
   --secondary-bg-color: hsl(220, 13%, 16%);
 
   /* Theme-aware color tokens (hex-based for inline styles) */
-  --theme-bg-primary: #000000;
-  --theme-bg-secondary: #0a0a0a;
-  --theme-bg-tertiary: #111111;
-  --theme-bg-hover: rgba(255,255,255,0.06);
+  --theme-bg-primary: #1C1C1F;
+  --theme-bg-secondary: #232327;
+  --theme-bg-tertiary: #2C2C30;
+  --theme-bg-hover: rgba(255,255,255,0.055);
   --theme-bg-active: rgba(255,255,255,0.08);
-  --theme-text-primary: #e3e3e3;
-  --theme-text-secondary: #9aa0a6;
-  --theme-text-muted: #8e8e8e;
-  --theme-text-dim: #5f6368;
-  --theme-border: rgba(255,255,255,0.06);
-  --theme-border-strong: rgba(255,255,255,0.08);
+  --theme-text-primary: #E8E8EA;
+  --theme-text-secondary: #98989E;
+  --theme-text-muted: #7C7C82;
+  --theme-text-dim: #58585E;
+  --theme-border: rgba(255,255,255,0.07);
+  --theme-border-strong: rgba(255,255,255,0.10);
   --theme-border-subtle: rgba(255,255,255,0.04);
-  --theme-accent: #8ab4f8;
-  --theme-accent-hover: #aecbfa;
-  --theme-accent-on: #131314;
-  --theme-tooltip-bg: #303134;
+  --theme-accent: #6B9FE4;
+  --theme-accent-hover: #89B5F0;
+  --theme-accent-on: #0F0F12;
+  --theme-tooltip-bg: #2C2C30;
   --theme-overlay: rgba(0,0,0,0.6);
-  --theme-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  --theme-shadow: 0 2px 10px rgba(0,0,0,0.5);
   --theme-card-hover: rgba(255,255,255,0.04);
-  --theme-icon-default: #9aa0a6;
-  --theme-icon-active: #e3e3e3;
-  --theme-gradient-start: #8ab4f8;
-  --theme-gradient-end: #c58af9;
-  --theme-error: #f28b82;
-  --theme-unread-bg: rgba(138,180,248,0.06);
-  --theme-notif-badge-border: #131314;
-  --theme-nav-active-bg: rgba(138,180,248,0.09);
-  --theme-nav-active-color: #8ab4f8;
+  --theme-icon-default: #98989E;
+  --theme-icon-active: #E8E8EA;
+  --theme-gradient-start: #6B9FE4;
+  --theme-gradient-end: #A78BFA;
+  --theme-error: #F28B82;
+  --theme-unread-bg: rgba(107,159,228,0.08);
+  --theme-notif-badge-border: #1C1C1F;
+  --theme-nav-active-bg: rgba(107,159,228,0.13);
+  --theme-nav-active-color: #6B9FE4;
 }
 
 /* ============================================= */
 /* DESIGN TOKENS - LIGHT MODE                   */
 /* ============================================= */
 html.light {
-  --background: 0 0% 100%;
-  --surface: 0 0% 100%;
-  --surface-raised: 220 9% 96%;
-  --surface-hover: 220 9% 93%;
-  --surface-active: 220 9% 90%;
+  /* Backgrounds — warm off-white canvas */
+  --background: 36 12% 91%;
+  --surface: 36 12% 91%;
+  --surface-raised: 36 20% 97%;
+  --surface-hover: 36 10% 87%;
+  --surface-active: 36 8% 82%;
 
-  --glass-bg: rgba(255, 255, 255, 0.9);
-  --glass-border: rgba(0, 0, 0, 0.08);
+  /* Dot grid */
+  --dot-grid: radial-gradient(circle, rgba(0,0,0,0.09) 1px, transparent 1px);
 
-  --border: 220 9% 89%;
-  --border-subtle: 220 9% 92%;
-  --border-strong: 220 9% 82%;
+  --glass-bg: rgba(248, 246, 242, 0.9);
+  --glass-border: rgba(0, 0, 0, 0.07);
 
-  --text-primary: 220 10% 15%;
-  --text-secondary: 220 8% 45%;
-  --text-muted: 220 8% 55%;
-  --text-disabled: 220 8% 72%;
+  --border: 36 8% 82%;
+  --border-subtle: 36 8% 86%;
+  --border-strong: 36 8% 76%;
 
-  --primary: 262 83% 58%;
-  --primary-hover: 262 83% 52%;
-  --primary-active: 262 83% 48%;
-  --primary-subtle: 262 50% 93%;
-  --primary-muted: 262 40% 55%;
+  --text-primary: 240 6% 12%;
+  --text-secondary: 30 5% 42%;
+  --text-muted: 30 4% 52%;
+  --text-disabled: 30 4% 68%;
 
-  --success: 152 50% 38%;
-  --success-subtle: 152 35% 92%;
-  --success-text: 152 50% 32%;
+  --primary: 220 65% 55%;
+  --primary-hover: 220 65% 48%;
+  --primary-active: 220 65% 44%;
+  --primary-subtle: 220 50% 93%;
+  --primary-muted: 220 40% 55%;
 
-  --warning: 42 65% 45%;
-  --warning-subtle: 42 45% 92%;
-  --warning-text: 42 65% 35%;
+  --success: 152 50% 36%;
+  --success-subtle: 152 35% 90%;
+  --success-text: 152 50% 30%;
 
-  --error: 355 55% 50%;
-  --error-subtle: 355 40% 94%;
-  --error-text: 355 55% 42%;
+  --warning: 42 65% 42%;
+  --warning-subtle: 42 45% 90%;
+  --warning-text: 42 65% 32%;
 
-  --info: 205 65% 48%;
-  --info-subtle: 205 45% 93%;
-  --info-text: 205 65% 38%;
+  --error: 355 55% 48%;
+  --error-subtle: 355 40% 93%;
+  --error-text: 355 55% 40%;
 
-  --interactive-focus: 262 83% 58%;
-  --interactive-hover: 220 9% 95%;
-  --interactive-active: 220 9% 90%;
+  --info: 205 65% 46%;
+  --info-subtle: 205 45% 92%;
+  --info-text: 205 65% 36%;
 
-  --elevation-1: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --elevation-2: 0 2px 4px -1px rgba(0, 0, 0, 0.08);
-  --elevation-3: 0 10px 15px -3px rgba(0, 0, 0, 0.08);
-  --elevation-4: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  --interactive-focus: 220 65% 55%;
+  --interactive-hover: 36 10% 87%;
+  --interactive-active: 36 8% 82%;
+
+  --elevation-1: 0 1px 3px 0 rgba(0, 0, 0, 0.07);
+  --elevation-2: 0 2px 6px -1px rgba(0, 0, 0, 0.09);
+  --elevation-3: 0 10px 18px -3px rgba(0, 0, 0, 0.10);
+  --elevation-4: 0 20px 28px -5px rgba(0, 0, 0, 0.12);
 
   --primary-text-color: hsl(var(--text-primary));
   --secondary-text-color: hsl(var(--text-secondary));
@@ -186,38 +193,38 @@ html.light {
   --sidebar-bg-color: hsl(var(--surface));
   --hover-bg-color: hsl(var(--surface-hover));
   --active-bg-color: hsl(var(--surface-active));
-  --purple-color: hsl(262, 83%, 58%);
-  --secondary-bg-color: hsl(220, 9%, 96%);
+  --purple-color: hsl(220, 65%, 55%);
+  --secondary-bg-color: hsl(36, 12%, 88%);
 
   /* Theme-aware color tokens (hex-based for inline styles) */
-  --theme-bg-primary: #FFFFFF;
-  --theme-bg-secondary: #F5F6F7;
-  --theme-bg-tertiary: #EBEDF0;
+  --theme-bg-primary: #EDEAE4;
+  --theme-bg-secondary: #E5E2DB;
+  --theme-bg-tertiary: #F7F5F1;
   --theme-bg-hover: rgba(0,0,0,0.04);
-  --theme-bg-active: rgba(0,0,0,0.06);
-  --theme-text-primary: #1a1a1a;
-  --theme-text-secondary: #5f6368;
-  --theme-text-muted: #80868b;
-  --theme-text-dim: #9aa0a6;
-  --theme-border: #E1E3E6;
-  --theme-border-strong: #D1D3D6;
-  --theme-border-subtle: #EBEDF0;
-  --theme-accent: #1a73e8;
-  --theme-accent-hover: #1565c0;
-  --theme-accent-on: #ffffff;
-  --theme-tooltip-bg: #FFFFFF;
-  --theme-overlay: rgba(0,0,0,0.3);
-  --theme-shadow: 0 2px 8px rgba(0,0,0,0.12);
-  --theme-card-hover: rgba(0,0,0,0.02);
-  --theme-icon-default: #5f6368;
-  --theme-icon-active: #1a1a1a;
-  --theme-gradient-start: #1a73e8;
-  --theme-gradient-end: #9333ea;
-  --theme-error: #d93025;
-  --theme-unread-bg: rgba(26,115,232,0.06);
-  --theme-notif-badge-border: #FFFFFF;
-  --theme-nav-active-bg: rgba(26,115,232,0.08);
-  --theme-nav-active-color: #1a73e8;
+  --theme-bg-active: rgba(0,0,0,0.07);
+  --theme-text-primary: #1A1A1E;
+  --theme-text-secondary: #6B6760;
+  --theme-text-muted: #857F78;
+  --theme-text-dim: #A09A93;
+  --theme-border: #D5D2CB;
+  --theme-border-strong: #C8C5BE;
+  --theme-border-subtle: #DDD9D3;
+  --theme-accent: #4A7CC7;
+  --theme-accent-hover: #3A6AB5;
+  --theme-accent-on: #FFFFFF;
+  --theme-tooltip-bg: #F7F5F1;
+  --theme-overlay: rgba(0,0,0,0.25);
+  --theme-shadow: 0 2px 8px rgba(0,0,0,0.10);
+  --theme-card-hover: rgba(0,0,0,0.025);
+  --theme-icon-default: #6B6760;
+  --theme-icon-active: #1A1A1E;
+  --theme-gradient-start: #4A7CC7;
+  --theme-gradient-end: #7C5CBF;
+  --theme-error: #C0392B;
+  --theme-unread-bg: rgba(74,124,199,0.07);
+  --theme-notif-badge-border: #EDEAE4;
+  --theme-nav-active-bg: rgba(74,124,199,0.10);
+  --theme-nav-active-color: #4A7CC7;
 }
 
 /* ============================================= */
@@ -255,11 +262,34 @@ body {
   position: fixed;
   width: 100%;
   overscroll-behavior: none;
+  background-image: var(--dot-grid);
+  background-size: 22px 22px;
 }
 
 #root {
   height: 100%;
   overflow: hidden;
+}
+
+/* ============================================= */
+/* APP LAYOUT SHELLS                            */
+/* ============================================= */
+
+/* Outer wrapper — transparent, body dot-grid shows through */
+.app-shell {
+  background-color: transparent;
+}
+
+/* Main scrollable content area — warm bg + dot grid */
+.app-content {
+  background-color: hsl(var(--background));
+  background-image: var(--dot-grid);
+  background-size: 22px 22px;
+}
+
+/* Page-level containers keep warm bg but show dot-grid in gaps */
+.page-container {
+  background-color: transparent;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -847,24 +877,16 @@ tbody tr:last-child td { border-bottom: none; }
 }
 
 /* ============================================= */
-/* SIDEBAR OVERRIDES                            */
+/* NAMED CARD COMPONENTS                        */
+/* Only targets explicitly named card classes   */
 /* ============================================= */
-aside,
-[class*="sidebar"],
-[class*="Sidebar"] {
-  background-color: hsl(var(--surface)) !important;
-  border-color: hsl(var(--border)) !important;
-}
-
-/* ============================================= */
-/* CARD OVERRIDES                               */
-/* ============================================= */
-[class*="card"],
-[class*="Card"],
-.rounded-lg.border,
-.rounded-xl.border {
-  background-color: hsl(var(--surface-raised)) !important;
-  border-color: hsl(var(--border)) !important;
+.nickelfox-card,
+.meta-card,
+.surface-card,
+.clean-card,
+.card-solid {
+  background-color: var(--card-bg-color);
+  border-color: var(--border-color);
 }
 
 /* ============================================= */
@@ -1090,31 +1112,21 @@ input:-webkit-autofill:active {
 }
 
 /* ============================================= */
-/* SHARP SHAPES — SYSTEM-WIDE                   */
+/* ROUNDED SHAPES — SYSTEM-WIDE                 */
 /* Override Tailwind rounded-* classes           */
 /* rounded-full kept at 9999px for avatars       */
 /* ============================================= */
-.rounded-sm { border-radius: 2px !important; }
-.rounded { border-radius: 2px !important; }
-.rounded-md { border-radius: 3px !important; }
-.rounded-lg { border-radius: 4px !important; }
+.rounded-sm { border-radius: 4px !important; }
+.rounded { border-radius: 4px !important; }
+.rounded-md { border-radius: 6px !important; }
+.rounded-lg { border-radius: 8px !important; }
 .rounded-xl,
 .rounded-2xl,
-.rounded-3xl { border-radius: 4px !important; }
-.rounded-t-lg, .rounded-t-xl, .rounded-t-2xl { border-radius: 4px 4px 0 0 !important; }
-.rounded-b-lg, .rounded-b-xl, .rounded-b-2xl { border-radius: 0 0 4px 4px !important; }
-.rounded-tl-lg, .rounded-tl-xl { border-radius: 4px 0 0 0 !important; }
-.rounded-tr-lg, .rounded-tr-xl { border-radius: 0 4px 0 0 !important; }
-
-/* Override inline style hardcoded border-radius values */
-[style*="border-radius: 6px"] { border-radius: 2px !important; }
-[style*="border-radius: 8px"] { border-radius: 4px !important; }
-[style*="border-radius: 10px"] { border-radius: 4px !important; }
-[style*="border-radius: 12px"] { border-radius: 4px !important; }
-[style*="border-radius: 14px"] { border-radius: 4px !important; }
-[style*="border-radius: 16px"] { border-radius: 4px !important; }
-[style*="border-radius: 20px"] { border-radius: 4px !important; }
-[style*="border-radius: 24px"] { border-radius: 6px !important; }
+.rounded-3xl { border-radius: 10px !important; }
+.rounded-t-lg, .rounded-t-xl, .rounded-t-2xl { border-radius: 10px 10px 0 0 !important; }
+.rounded-b-lg, .rounded-b-xl, .rounded-b-2xl { border-radius: 0 0 10px 10px !important; }
+.rounded-tl-lg, .rounded-tl-xl { border-radius: 10px 0 0 0 !important; }
+.rounded-tr-lg, .rounded-tr-xl { border-radius: 0 10px 0 0 !important; }
 /* Keep 50% circles (status dots, avatars with 50%) unaffected — they use % not px */
 
 /* ============================================= */
@@ -1143,7 +1155,12 @@ html.light .bg-\[\#252525\],
 html.light .bg-\[\#2a2a2a\],
 html.light .bg-\[\#3c4043\],
 html.light .bg-\[\#111111\],
-html.light .bg-\[\#0a0a0a\] { background-color: hsl(var(--surface-raised)) !important; }
+html.light .bg-\[\#0a0a0a\],
+html.light .bg-\[\#1C1C1F\],
+html.light .bg-\[\#1c1c1f\],
+html.light .bg-\[\#232327\],
+html.light .bg-\[\#2C2C30\],
+html.light .bg-\[\#2c2c30\] { background-color: hsl(var(--surface-raised)) !important; }
 
 html.light .border-\[\#2a2a2a\],
 html.light .border-\[\#1a1a1a\],
@@ -1167,9 +1184,13 @@ html.light .hover\:bg-\[\#2a2a2a\]:hover { background-color: hsl(var(--surface-h
 html.light .even\:bg-gray-700\/20 { background-color: transparent !important; }
 
 /* Kanban/whitespace border overrides */
+html.light .border-white\/\[0\.04\] { border-color: hsl(var(--border-subtle)) !important; }
 html.light .border-white\/\[0\.06\] { border-color: hsl(var(--border)) !important; }
+html.light .border-white\/\[0\.08\] { border-color: hsl(var(--border-strong)) !important; }
+html.light .border-white\/\[0\.1\] { border-color: hsl(var(--border-strong)) !important; }
+html.light .border-white\/10 { border-color: hsl(var(--border)) !important; }
 
-/* --- Inline style: black/near-black backgrounds → light --- */
+/* --- Inline style: dark backgrounds → warm light surfaces --- */
 html.light div[style*="background-color: rgb(0, 0, 0)"],
 html.light main[style*="background-color: rgb(0, 0, 0)"],
 html.light section[style*="background-color: rgb(0, 0, 0)"],
@@ -1177,15 +1198,17 @@ html.light header[style*="background-color: rgb(0, 0, 0)"],
 html.light thead[style*="background-color: rgb(0, 0, 0)"] {
   background-color: hsl(var(--background)) !important;
 }
-html.light div[style*="background-color: rgb(10, 10, 10)"] {
-  background-color: hsl(var(--surface-raised)) !important;
-}
-html.light div[style*="background-color: rgb(11, 11, 11)"] {
+html.light div[style*="background-color: rgb(10, 10, 10)"],
+html.light div[style*="background-color: rgb(11, 11, 11)"],
+html.light div[style*="background-color: rgb(28, 28, 31)"],
+html.light div[style*="background-color: rgb(28, 28, 32)"] {
   background-color: hsl(var(--surface-raised)) !important;
 }
 html.light div[style*="background-color: rgb(17, 17, 17)"],
 html.light div[style*="background-color: rgb(18, 18, 18)"],
-html.light div[style*="background-color: rgb(26, 26, 26)"] {
+html.light div[style*="background-color: rgb(26, 26, 26)"],
+html.light div[style*="background-color: rgb(35, 35, 39)"],
+html.light div[style*="background-color: rgb(44, 44, 48)"] {
   background-color: hsl(var(--surface-hover)) !important;
 }
 
@@ -1263,10 +1286,16 @@ html.light .card-solid {
 
 /* --- Light mode: invert white-bg/black-text primary action buttons --- */
 /* Tasks/CRM/Leads use backgroundColor:'#ffffff', color:'#000000' for CTAs */
-/* On a white page these are invisible — flip to dark bg/white text       */
+/* On a warm bg these would be near-invisible — flip to accent bg/white text */
 html.light button[style*="background-color: rgb(255, 255, 255)"][style*="color: rgb(0, 0, 0)"] {
-  background-color: #1a1a1a !important;
+  background-color: var(--theme-accent) !important;
   color: #ffffff !important;
+}
+/* white/near-white bg buttons should stay readable on warm background */
+html.light button[style*="background-color: rgb(255, 255, 255)"]:not([style*="color: rgb(0, 0, 0)"]) {
+  background-color: hsl(var(--surface-raised)) !important;
+  border-color: hsl(var(--border)) !important;
+  color: hsl(var(--text-primary)) !important;
 }
 
 /* Restore white text on intentionally colored buttons (purple, blue etc) */

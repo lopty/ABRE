@@ -344,6 +344,12 @@ export async function runMigrations() {
     // Make rental_payments.vehicle_id nullable so payments work for any deal type
     await db.execute(sql`ALTER TABLE rental_payments ALTER COLUMN vehicle_id DROP NOT NULL`);
 
+    // Link deals to vehicles (for car rental balance sheet)
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS vehicle_id UUID REFERENCES vehicles(id) ON DELETE SET NULL`);
+
+    // Overage rate per km for mileage calculations
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS overage_rate_per_km DECIMAL(10,2) DEFAULT 1.00`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

@@ -18,7 +18,7 @@ import { useAuth } from '@/contexts/AuthContext';
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Deal {
   id: string; title: string; dealType: string; stage: string;
-  clientId: string; industry?: string;
+  clientId: string; industry?: string; vehicleId?: string;
   dealValue?: string; currency?: string; notes?: string;
   lostReason?: string; lostNotes?: string;
   assignedUserId?: string; stageChangedAt?: string;
@@ -590,10 +590,14 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
           </div>
 
           {/* Payments */}
+          {dealIndustry === 'car_rental' && deal.vehicleId && (
+            <CarRentalBalance vehicleId={deal.vehicleId} dealId={dealId} currency={deal.currency} />
+          )}
+
           <PaymentTracker dealId={dealId} dealValue={deal.dealValue} currency={deal.currency} />
 
-          {/* RERA Legal Forms — sales only (secondary market & off-plan) */}
-          {dealIndustry === 'real_estate' && (activeDealType === 'secondary_market' || activeDealType === 'off_plan') && (
+          {/* RERA Legal Forms — secondary market & off-plan only */}
+          {dealIndustry === 'real_estate' && (activeDealType === 'secondary' || activeDealType === 'offplan') && (
             <div>
               <label className={label} style={{ color: '#f59e0b' }}>RERA Legal Forms</label>
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.04] p-4 space-y-3">
@@ -673,22 +677,28 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
                       className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save DLD</button>
                   </div>
                 </div>
-                {/* Ejari — rental only */}
-                {activeDealType === 'rental' && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Ejari No. <span className="text-[var(--theme-text-dim)]">(Rental)</span></p>
-                      <div className="flex gap-1">
-                        <input className={input} placeholder="EJ-XXXXX" defaultValue={deal.ejariNumber ?? ''} id={`ejN-${dealId}`} />
-                        <input className={input} type="date" defaultValue={deal.ejariDate ?? ''} id={`ejD-${dealId}`} />
-                      </div>
-                    </div>
-                    <div className="flex items-end">
-                      <button onClick={() => updateDeal.mutate({ ejariNumber: (document.getElementById(`ejN-${dealId}`) as HTMLInputElement)?.value, ejariDate: (document.getElementById(`ejD-${dealId}`) as HTMLInputElement)?.value })}
-                        className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save Ejari</button>
+              </div>
+            </div>
+          )}
+
+          {/* Ejari — real estate rental only, shown independently */}
+          {dealIndustry === 'real_estate' && activeDealType === 'rental' && (
+            <div>
+              <label className={label} style={{ color: '#f59e0b' }}>Ejari Registration</label>
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.04] p-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Ejari No.</p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="EJ-XXXXX" defaultValue={deal.ejariNumber ?? ''} id={`ejN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.ejariDate ?? ''} id={`ejD-${dealId}`} />
                     </div>
                   </div>
-                )}
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ ejariNumber: (document.getElementById(`ejN-${dealId}`) as HTMLInputElement)?.value, ejariDate: (document.getElementById(`ejD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save Ejari</button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -753,6 +763,202 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// ─── Car Rental Balance Sheet ─────────────────────────────────────────────────
+interface VehicleBalance {
+  vehicle: {
+    id: string; make: string; model: string; plateNumber: string;
+    securityDeposit?: string; mileageLimit?: number; mileageStart?: number;
+    mileageReturn?: number; overageRatePerKm?: string;
+  };
+  fines: { id: string; fineType: string; amount: string; description?: string; fineDate?: string; status: string; notes?: string; }[];
+  payments: { id: string; amount: string; status: string; paidAt?: string; period?: string; paymentMethod?: string; }[];
+}
+
+function CarRentalBalance({ vehicleId, dealId, currency }: { vehicleId: string; dealId: string; currency?: string }) {
+  const cur = currency || 'AED';
+  const [showAddFine, setShowAddFine] = useState(false);
+  const [fineForm, setFineForm] = useState({ fineType: 'traffic', amount: '', description: '', fineDate: new Date().toISOString().slice(0, 10), notes: '' });
+
+  const { data: bal, isLoading } = useQuery<VehicleBalance>({
+    queryKey: ['/api/deals', dealId, 'car-rental-balance'],
+    queryFn: () => apiRequest(`/api/deals/${dealId}/car-rental-balance`),
+    enabled: !!dealId && !!vehicleId,
+  });
+
+  const addFine = useMutation({
+    mutationFn: (data: any) => apiRequest(`/api/vehicles/${vehicleId}/fines`, { method: 'POST', body: JSON.stringify(data) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/deals', dealId, 'car-rental-balance'] }); toast.success('Fine recorded'); setShowAddFine(false); setFineForm({ fineType: 'traffic', amount: '', description: '', fineDate: new Date().toISOString().slice(0, 10), notes: '' }); },
+    onError: (e: Error) => toast.error(e.message || 'Failed to record fine'),
+  });
+
+  const markFinePaid = useMutation({
+    mutationFn: (fineId: string) => apiRequest(`/api/vehicle-fines/${fineId}`, { method: 'PUT', body: JSON.stringify({ status: 'paid', paidDate: new Date().toISOString().slice(0, 10) }) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/deals', dealId, 'car-rental-balance'] }); toast.success('Fine marked paid'); },
+  });
+
+  const fmtAmt = (v?: string | number) => {
+    if (v === undefined || v === null) return '—';
+    const n = parseFloat(String(v));
+    if (isNaN(n)) return '—';
+    return `${cur} ${n.toLocaleString('en-AE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  };
+
+  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-primary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[var(--theme-accent)]/50";
+
+  if (isLoading) return <div className="flex justify-center py-3"><Loader2 className="w-4 h-4 animate-spin text-[var(--theme-accent)]" /></div>;
+  if (!bal) return null;
+
+  const deposit = parseFloat(bal.vehicle.securityDeposit || '0');
+  const pendingFinesTotal = bal.fines.filter(f => f.status === 'pending').reduce((s, f) => s + parseFloat(f.amount || '0'), 0);
+  const paidFinesTotal = bal.fines.filter(f => f.status === 'paid').reduce((s, f) => s + parseFloat(f.amount || '0'), 0);
+
+  // Mileage overage
+  const mileageUsed = (bal.vehicle.mileageReturn != null && bal.vehicle.mileageStart != null)
+    ? bal.vehicle.mileageReturn - bal.vehicle.mileageStart : null;
+  const mileageOverage = (mileageUsed != null && bal.vehicle.mileageLimit != null)
+    ? Math.max(0, mileageUsed - bal.vehicle.mileageLimit) : 0;
+  const overageRate = parseFloat(bal.vehicle.overageRatePerKm || '1');
+  const overageAmt = mileageOverage * overageRate;
+
+  // Balance calculation
+  const totalCharges = pendingFinesTotal + overageAmt;
+  const depositRemaining = Math.max(0, deposit - totalCharges);
+  const amountOwed = Math.max(0, totalCharges - deposit);
+
+  const fineTypeLabel: Record<string, string> = { salik: 'Salik', traffic: 'Traffic Fine', parking: 'Parking', mileage_overage: 'Mileage Overage', other: 'Other' };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">
+          <span className="flex items-center gap-1.5"><Scale className="w-3.5 h-3.5" />Deposit & Charges</span>
+        </label>
+        <button onClick={() => setShowAddFine(v => !v)} className="text-xs text-[var(--theme-accent)] hover:underline">
+          {showAddFine ? 'Cancel' : '+ Add Fine'}
+        </button>
+      </div>
+
+      {/* Balance summary */}
+      <div className="rounded-lg border border-white/[0.06] bg-[var(--theme-bg-secondary)] p-3 mb-3 space-y-2">
+        <div className="flex justify-between text-xs">
+          <span className="text-[var(--theme-text-muted)]">Security Deposit Held</span>
+          <span className="text-emerald-400 font-medium">{fmtAmt(deposit)}</span>
+        </div>
+        {pendingFinesTotal > 0 && (
+          <div className="flex justify-between text-xs">
+            <span className="text-[var(--theme-text-muted)]">Pending Fines</span>
+            <span className="text-red-400 font-medium">− {fmtAmt(pendingFinesTotal)}</span>
+          </div>
+        )}
+        {overageAmt > 0 && (
+          <div className="flex justify-between text-xs">
+            <span className="text-[var(--theme-text-muted)]">Mileage Overage ({mileageOverage} km × {fmtAmt(overageRate)}/km)</span>
+            <span className="text-orange-400 font-medium">− {fmtAmt(overageAmt)}</span>
+          </div>
+        )}
+        <div className="border-t border-white/[0.06] pt-2 flex justify-between text-xs font-semibold">
+          {amountOwed > 0 ? (
+            <>
+              <span className="text-red-400">Client Owes (over deposit)</span>
+              <span className="text-red-400">{fmtAmt(amountOwed)}</span>
+            </>
+          ) : (
+            <>
+              <span className="text-[var(--theme-text-muted)]">Deposit Refundable</span>
+              <span className="text-emerald-400">{fmtAmt(depositRemaining)}</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Mileage bar */}
+      {bal.vehicle.mileageLimit != null && bal.vehicle.mileageStart != null && (
+        <div className="rounded-lg border border-white/[0.06] bg-[var(--theme-bg-secondary)] p-3 mb-3">
+          <div className="flex justify-between text-xs text-[var(--theme-text-muted)] mb-1.5">
+            <span>Mileage Used</span>
+            <span>{mileageUsed != null ? mileageUsed : '?'} / {bal.vehicle.mileageLimit} km allowed</span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${mileageOverage > 0 ? 'bg-red-500' : 'bg-emerald-500'}`}
+              style={{ width: `${Math.min(100, mileageUsed != null ? (mileageUsed / bal.vehicle.mileageLimit!) * 100 : 0)}%` }}
+            />
+          </div>
+          {mileageOverage > 0 && (
+            <p className="text-[10px] text-red-400 mt-1">{mileageOverage} km over limit · {fmtAmt(overageAmt)} owed</p>
+          )}
+        </div>
+      )}
+
+      {/* Add fine form */}
+      {showAddFine && (
+        <div className="rounded-lg border border-white/[0.08] p-3 bg-[var(--theme-bg-secondary)] space-y-2 mb-3">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[10px] text-[var(--theme-text-dim)] mb-1">Type</label>
+              <select className={input} value={fineForm.fineType} onChange={e => setFineForm(f => ({ ...f, fineType: e.target.value }))}>
+                <option value="salik">Salik</option>
+                <option value="traffic">Traffic Fine</option>
+                <option value="parking">Parking</option>
+                <option value="mileage_overage">Mileage Overage</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] text-[var(--theme-text-dim)] mb-1">Amount (AED)</label>
+              <input className={input} type="number" placeholder="0.00" value={fineForm.amount} onChange={e => setFineForm(f => ({ ...f, amount: e.target.value }))} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[10px] text-[var(--theme-text-dim)] mb-1">Date</label>
+              <input className={input} type="date" value={fineForm.fineDate} onChange={e => setFineForm(f => ({ ...f, fineDate: e.target.value }))} />
+            </div>
+            <div>
+              <label className="block text-[10px] text-[var(--theme-text-dim)] mb-1">Description</label>
+              <input className={input} placeholder="Optional details" value={fineForm.description} onChange={e => setFineForm(f => ({ ...f, description: e.target.value }))} />
+            </div>
+          </div>
+          <button
+            onClick={() => addFine.mutate({ ...fineForm, organizationId: undefined })}
+            disabled={addFine.isPending || !fineForm.amount}
+            className="w-full py-2 text-xs font-medium rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 disabled:opacity-50"
+          >{addFine.isPending ? 'Saving…' : '+ Record Fine'}</button>
+        </div>
+      )}
+
+      {/* Fines list */}
+      {bal.fines.length > 0 && (
+        <div className="space-y-2">
+          {bal.fines.map(f => (
+            <div key={f.id} className="rounded-lg border border-white/[0.06] bg-[var(--theme-bg-secondary)] p-2.5 flex items-center justify-between gap-2">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${f.status === 'paid' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                    {f.status === 'paid' ? '✓ Paid' : 'Pending'}
+                  </span>
+                  <span className="text-xs text-[var(--theme-text-muted)]">{fineTypeLabel[f.fineType] ?? f.fineType}</span>
+                  {f.fineDate && <span className="text-[10px] text-[var(--theme-text-dim)]">{f.fineDate}</span>}
+                </div>
+                {f.description && <p className="text-[10px] text-[var(--theme-text-dim)] truncate">{f.description}</p>}
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <span className={`text-xs font-semibold ${f.status === 'paid' ? 'text-[var(--theme-text-dim)]' : 'text-red-400'}`}>{fmtAmt(f.amount)}</span>
+                {f.status === 'pending' && (
+                  <button onClick={() => markFinePaid.mutate(f.id)} className="text-[10px] text-emerald-400 hover:underline whitespace-nowrap">Mark Paid</button>
+                )}
+              </div>
+            </div>
+          ))}
+          {paidFinesTotal > 0 && (
+            <p className="text-[10px] text-[var(--theme-text-dim)] text-right">Paid fines: {fmtAmt(paidFinesTotal)}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

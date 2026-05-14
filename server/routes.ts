@@ -12805,6 +12805,31 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     }
   });
 
+  app.get('/api/deals/:id/car-rental-balance', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [deal] = await db.select().from(deals).where(and(eq(deals.id, req.params.id), eq(deals.organizationId, user.organizationId)));
+      if (!deal) return res.status(404).json({ message: 'Deal not found' });
+      if (!deal.vehicleId) return res.status(400).json({ message: 'Deal has no linked vehicle' });
+
+      const [vehicle] = await db.select().from(vehicles).where(and(eq(vehicles.id, deal.vehicleId), eq(vehicles.organizationId, user.organizationId)));
+      if (!vehicle) return res.status(404).json({ message: 'Vehicle not found' });
+
+      const fines = await db.select().from(vehicleFines)
+        .where(and(eq(vehicleFines.vehicleId, deal.vehicleId), eq(vehicleFines.organizationId, user.organizationId)))
+        .orderBy(desc(vehicleFines.createdAt));
+
+      const payments = await db.select().from(rentalPayments)
+        .where(and(eq(rentalPayments.dealId, req.params.id), eq(rentalPayments.organizationId, user.organizationId)))
+        .orderBy(desc(rentalPayments.createdAt));
+
+      res.json({ vehicle, fines, payments });
+    } catch (error) {
+      console.error('Car rental balance error:', error);
+      res.status(500).json({ message: 'Failed to fetch balance' });
+    }
+  });
+
   app.get('/api/deals/:id/history', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
@@ -13889,6 +13914,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
               organizationId: user.organizationId,
               clientId: resolvedClientIdForDeal,
               industry: 'car_rental',
+              vehicleId: item.id,
               dealType: resolvedRentalType,
               stage: activeStage,
               title: dealTitle,
