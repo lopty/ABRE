@@ -113,10 +113,10 @@ const Reports: React.FC = () => {
     selectedCRMData.forEach(user => {
       if (user.clients && user.clients.length > 0) {
         user.clients.forEach((client: any) => {
-          csvContent += `"${user.name}","${user.role}","${client.name || 'N/A'}","${client.company || 'N/A'}","${client.status || 'N/A'}","${client.createdAt ? new Date(client.createdAt).toLocaleDateString() : 'N/A'}","${client.reachouts || 0}","$${client.dealValue || 0}","${client.leadSource || 'N/A'}","${client.salesStage || 'N/A'}"\n`;
+          csvContent += `"${user.name}","${user.role}","${client.name || 'N/A'}","${client.company || 'N/A'}","${client.status || 'N/A'}","${client.createdAt ? new Date(client.createdAt).toLocaleDateString() : 'N/A'}","${client.reachouts || 0}","AED ${client.dealValue || 0}","${client.leadSource || 'N/A'}","${client.salesStage || 'N/A'}"\n`;
         });
       } else {
-        csvContent += `"${user.name}","${user.role}","No leads assigned","","","","0","$0","",""\n`;
+        csvContent += `"${user.name}","${user.role}","No leads assigned","","","","0","AED 0","",""\n`;
       }
     });
     return csvContent;
@@ -241,10 +241,10 @@ const Reports: React.FC = () => {
       let csvContent = 'Lead Name,Company,Status,Date Assigned,Reachouts,Deal Value,Lead Source,Sales Stage\n';
       if (userData.clients && userData.clients.length > 0) {
         userData.clients.forEach((client: any) => {
-          csvContent += `"${client.name || 'N/A'}","${client.company || 'N/A'}","${client.status || 'N/A'}","${client.createdAt ? new Date(client.createdAt).toLocaleDateString() : 'N/A'}","${client.reachouts || 0}","$${client.dealValue || 0}","${client.leadSource || 'N/A'}","${client.salesStage || 'N/A'}"\n`;
+          csvContent += `"${client.name || 'N/A'}","${client.company || 'N/A'}","${client.status || 'N/A'}","${client.createdAt ? new Date(client.createdAt).toLocaleDateString() : 'N/A'}","${client.reachouts || 0}","AED ${client.dealValue || 0}","${client.leadSource || 'N/A'}","${client.salesStage || 'N/A'}"\n`;
         });
       } else {
-        csvContent += '"No leads assigned","","","","0","$0","",""\n';
+        csvContent += '"No leads assigned","","","","0","AED 0","",""\n';
       }
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
@@ -365,7 +365,7 @@ const Reports: React.FC = () => {
       Performance: `${user.performance}%`, 'Total Tasks': user.totalTasks,
       'Completed Tasks': user.completedTasks,
       'Completion Rate': `${user.totalTasks > 0 ? Math.round((user.completedTasks / user.totalTasks) * 100) : 0}%`,
-      'Sales Revenue': `$${user.salesRevenue.toLocaleString()}`,
+      'Sales Revenue': `AED ${user.salesRevenue.toLocaleString()}`,
       'Average Rating': user.averageRating.toFixed(1)
     }));
     return csvData;
@@ -623,7 +623,7 @@ const Reports: React.FC = () => {
               </div>
               <p className="text-2xl font-semibold text-[var(--theme-text-primary)]">
                 {reportType === 'crm' 
-                  ? `$${crmData.reduce((sum, u) => sum + u.totalDealValue, 0).toLocaleString()}`
+                  ? `AED ${crmData.reduce((sum, u) => sum + u.totalDealValue, 0).toLocaleString()}`
                   : `${performanceData.length > 0 ? Math.round(performanceData.reduce((sum, u) => sum + u.performance, 0) / performanceData.length) : 0}%`
                 }
               </p>
@@ -635,7 +635,7 @@ const Reports: React.FC = () => {
                 <span className="text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Revenue</span>
               </div>
               <p className="text-2xl font-semibold text-[var(--theme-text-primary)]">
-                ${performanceData.reduce((sum, u) => sum + u.salesRevenue, 0).toLocaleString()}
+                AED {performanceData.reduce((sum, u) => sum + u.salesRevenue, 0).toLocaleString()}
               </p>
               <p className="text-xs text-[var(--theme-text-muted)] mt-1">Sales performance</p>
             </div>
@@ -754,8 +754,8 @@ const Reports: React.FC = () => {
                         </div>
                       </div>
                       <div className="col-span-2">
-                        <p className="text-sm font-semibold text-[var(--theme-text-primary)]">${userData.totalDealValue.toLocaleString()}</p>
-                        <p className="text-[10px] text-[var(--theme-text-muted)]">Avg: ${Math.round(userData.avgDealValue).toLocaleString()}</p>
+                        <p className="text-sm font-semibold text-[var(--theme-text-primary)]">AED {userData.totalDealValue.toLocaleString()}</p>
+                        <p className="text-[10px] text-[var(--theme-text-muted)]">Avg: AED {Math.round(userData.avgDealValue).toLocaleString()}</p>
                       </div>
                       <div className="col-span-1 flex items-center justify-end gap-1">
                         <button
@@ -834,7 +834,7 @@ const Reports: React.FC = () => {
                       </div>
                       <div className="col-span-1">
                         <p className="text-sm font-medium text-[var(--theme-text-primary)]">
-                          ${userData.salesRevenue.toLocaleString()}
+                          AED {userData.salesRevenue.toLocaleString()}
                         </p>
                       </div>
                       <div className="col-span-1 flex items-center justify-end gap-1">
