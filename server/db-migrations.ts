@@ -49,6 +49,9 @@ export async function runMigrations() {
       )
     `);
 
+    // Industry column on deals table
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS industry TEXT DEFAULT 'real_estate'`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

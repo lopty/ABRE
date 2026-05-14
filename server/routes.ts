@@ -57,7 +57,7 @@ import { EmailAutomationService, type DeveloperActivity } from "./emailAutomatio
 import { EmailCampaignService } from "./emailCampaignService";
 import { db } from "./db";
 import { sql, eq, and, or, desc, asc, gte, inArray } from "drizzle-orm";
-import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES } from "../shared/schema";
+import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
 import { BusinessEmailService, getBusinessEmailConfig, createBusinessEmailService, getEmailConversationHistory } from "./businessEmailService";
 import { AIService } from "./aiService";
 import * as calendarService from "./calendarService";
@@ -12567,11 +12567,12 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.get('/api/deals', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { dealType, stage, assignedUserId } = req.query;
+      const { dealType, stage, assignedUserId, industry } = req.query;
       let conditions: any[] = [eq(deals.organizationId, user.organizationId)];
       if (dealType) conditions.push(eq(deals.dealType, dealType as string));
       if (stage) conditions.push(eq(deals.stage, stage as string));
       if (assignedUserId) conditions.push(eq(deals.assignedUserId, assignedUserId as string));
+      if (industry) conditions.push(eq((deals as any).industry, industry as string));
       const items = await db.select().from(deals).where(and(...conditions)).orderBy(desc(deals.createdAt));
       res.json(items);
     } catch (error) {
@@ -12595,12 +12596,17 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.post('/api/deals', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { dealType, stage, title, clientId, leadId, propertyId, dealValue, offerPrice, currency, notes } = req.body;
+      const { dealType, stage, title, clientId, leadId, propertyId, dealValue, offerPrice, currency, notes, industry } = req.body;
       if (!dealType || !stage || !title || !clientId) {
         return res.status(400).json({ message: 'dealType, stage, title, and clientId are required' });
       }
-      const validStages = DEAL_STAGES[dealType as keyof typeof DEAL_STAGES];
-      if (!validStages || !validStages.includes(stage)) {
+      // Validate stage — use industry config if provided, fall back to legacy DEAL_STAGES
+      const resolvedIndustry = industry || 'real_estate';
+      const validStages = getIndustryStages(resolvedIndustry, dealType);
+      if (!validStages.length) {
+        return res.status(400).json({ message: `Invalid deal type "${dealType}" for industry "${resolvedIndustry}"` });
+      }
+      if (!validStages.includes(stage)) {
         return res.status(400).json({ message: `Invalid stage "${stage}" for deal type "${dealType}"` });
       }
       const [deal] = await db.insert(deals).values({
@@ -12615,7 +12621,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         assignedUserId: req.body.assignedUserId || user.id,
         stageChangedAt: new Date(),
         stageUpdatedByUserId: user.id,
-      }).returning();
+        ...(resolvedIndustry ? { industry: resolvedIndustry } : {}),
+      } as any).returning();
       await db.insert(dealStageHistory).values({
         dealId: deal.id,
         fromStage: null,

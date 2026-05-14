@@ -1165,6 +1165,331 @@ export const DEAL_STAGE_TRANSITIONS: Record<string, Record<string, string[]>> = 
   },
 };
 
+// ─── MULTI-INDUSTRY CONFIG ────────────────────────────────────────────────────
+// Single source of truth for each industry's deal types, stages, labels,
+// transitions and win-probability weights.
+// ─────────────────────────────────────────────────────────────────────────────
+export type IndustryKey = 'real_estate' | 'car_rental' | 'travel_tour' | 'holding' | 'general';
+
+export interface IndustryCfg {
+  label: string;
+  color: string;
+  dealTypes: Record<string, string>;
+  stages: Record<string, string[]>;
+  stageLabels: Record<string, string>;
+  transitions: Record<string, Record<string, string[]>>;
+  probabilities: Record<string, Record<string, number>>;
+}
+
+export const INDUSTRY_CONFIG: Record<IndustryKey, IndustryCfg> = {
+
+  // ── Real Estate ──────────────────────────────────────────────────────────
+  real_estate: {
+    label: 'Real Estate',
+    color: '#8ab4f8',
+    dealTypes: {
+      secondary: 'Secondary Market',
+      offplan:   'Off-Plan',
+      rental:    'Rental',
+    },
+    stages: {
+      secondary: ['offer_made','negotiation','offer_accepted','contract_a_signed','mou_signed','deposit_collected','dld_transfer','commission_received','closed_won','closed_lost'],
+      offplan:   ['unit_reserved','booking_form_signed','oqood_issued','spa_signed','installment_tracking','handover','commission_paid','closed_won','closed_lost'],
+      rental:    ['viewing_scheduled','offer_submitted','offer_accepted','tenancy_contract_signed','commission_received','closed','closed_lost'],
+    },
+    stageLabels: {
+      offer_made: 'Offer Made', negotiation: 'Negotiation', offer_accepted: 'Offer Accepted',
+      contract_a_signed: 'Contract A Signed', mou_signed: 'MOU Signed',
+      deposit_collected: 'Deposit Collected', dld_transfer: 'DLD Transfer',
+      commission_received: 'Commission Received', closed_won: 'Closed Won', closed_lost: 'Closed Lost',
+      unit_reserved: 'Unit Reserved', booking_form_signed: 'Booking Form Signed',
+      oqood_issued: 'Oqood Issued', spa_signed: 'SPA Signed',
+      installment_tracking: 'Installment Tracking', handover: 'Handover',
+      commission_paid: 'Commission Paid',
+      viewing_scheduled: 'Viewing Scheduled', offer_submitted: 'Offer Submitted',
+      tenancy_contract_signed: 'Tenancy Contract Signed', closed: 'Closed',
+    },
+    transitions: {
+      secondary: {
+        '': ['offer_made'],
+        offer_made: ['negotiation','closed_lost'], negotiation: ['offer_accepted','closed_lost'],
+        offer_accepted: ['contract_a_signed','closed_lost'], contract_a_signed: ['mou_signed','closed_lost'],
+        mou_signed: ['deposit_collected','closed_lost'], deposit_collected: ['dld_transfer','closed_lost'],
+        dld_transfer: ['commission_received','closed_lost'], commission_received: ['closed_won'],
+        closed_won: [], closed_lost: [],
+      },
+      offplan: {
+        '': ['unit_reserved'],
+        unit_reserved: ['booking_form_signed','closed_lost'], booking_form_signed: ['oqood_issued','closed_lost'],
+        oqood_issued: ['spa_signed','closed_lost'], spa_signed: ['installment_tracking','closed_lost'],
+        installment_tracking: ['handover','closed_lost'], handover: ['commission_paid','closed_lost'],
+        commission_paid: ['closed_won'], closed_won: [], closed_lost: [],
+      },
+      rental: {
+        '': ['viewing_scheduled'],
+        viewing_scheduled: ['offer_submitted','closed_lost'], offer_submitted: ['offer_accepted','closed_lost'],
+        offer_accepted: ['tenancy_contract_signed','closed_lost'],
+        tenancy_contract_signed: ['commission_received','closed_lost'],
+        commission_received: ['closed'], closed: [], closed_lost: [],
+      },
+    },
+    probabilities: {
+      secondary: { offer_made:0.4, negotiation:0.6, offer_accepted:0.7, contract_a_signed:0.75, mou_signed:0.85, deposit_collected:0.9, dld_transfer:0.95, commission_received:1.0, closed_won:1.0, closed_lost:0.0 },
+      offplan:   { unit_reserved:0.3, booking_form_signed:0.5, oqood_issued:0.65, spa_signed:0.75, installment_tracking:0.85, handover:0.95, commission_paid:1.0, closed_won:1.0 },
+      rental:    { viewing_scheduled:0.2, offer_submitted:0.5, offer_accepted:0.7, tenancy_contract_signed:0.9, commission_received:1.0, closed:1.0 },
+    },
+  },
+
+  // ── Car Rental ──────────────────────────────────────────────────────────
+  car_rental: {
+    label: 'Car Rental',
+    color: '#f59e0b',
+    dealTypes: {
+      daily_rental:    'Daily Rental',
+      monthly_rental:  'Monthly Rental',
+      long_term_lease: 'Long-term Lease',
+    },
+    stages: {
+      daily_rental:    ['inquiry','quotation_sent','reservation_confirmed','vehicle_assigned','active_rental','returned','invoice_sent','payment_received','closed_won','closed_lost'],
+      monthly_rental:  ['inquiry','quotation_sent','reservation_confirmed','vehicle_assigned','active_rental','returned','invoice_sent','payment_received','closed_won','closed_lost'],
+      long_term_lease: ['inquiry','quotation_sent','contract_signed','vehicle_assigned','active_lease','invoice_sent','payment_received','closed_won','closed_lost'],
+    },
+    stageLabels: {
+      inquiry: 'Inquiry', quotation_sent: 'Quotation Sent',
+      reservation_confirmed: 'Reservation Confirmed', vehicle_assigned: 'Vehicle Assigned',
+      active_rental: 'Active Rental', returned: 'Returned',
+      invoice_sent: 'Invoice Sent', payment_received: 'Payment Received',
+      contract_signed: 'Contract Signed', active_lease: 'Active Lease',
+      closed_won: 'Closed Won', closed_lost: 'Closed Lost',
+    },
+    transitions: {
+      daily_rental: {
+        '': ['inquiry'], inquiry: ['quotation_sent','closed_lost'],
+        quotation_sent: ['reservation_confirmed','closed_lost'],
+        reservation_confirmed: ['vehicle_assigned','closed_lost'],
+        vehicle_assigned: ['active_rental','closed_lost'],
+        active_rental: ['returned','closed_lost'], returned: ['invoice_sent'],
+        invoice_sent: ['payment_received'], payment_received: ['closed_won'],
+        closed_won: [], closed_lost: [],
+      },
+      monthly_rental: {
+        '': ['inquiry'], inquiry: ['quotation_sent','closed_lost'],
+        quotation_sent: ['reservation_confirmed','closed_lost'],
+        reservation_confirmed: ['vehicle_assigned','closed_lost'],
+        vehicle_assigned: ['active_rental','closed_lost'],
+        active_rental: ['returned','closed_lost'], returned: ['invoice_sent'],
+        invoice_sent: ['payment_received'], payment_received: ['closed_won'],
+        closed_won: [], closed_lost: [],
+      },
+      long_term_lease: {
+        '': ['inquiry'], inquiry: ['quotation_sent','closed_lost'],
+        quotation_sent: ['contract_signed','closed_lost'],
+        contract_signed: ['vehicle_assigned','closed_lost'],
+        vehicle_assigned: ['active_lease','closed_lost'],
+        active_lease: ['invoice_sent','closed_lost'],
+        invoice_sent: ['payment_received'], payment_received: ['closed_won'],
+        closed_won: [], closed_lost: [],
+      },
+    },
+    probabilities: {
+      daily_rental:    { inquiry:0.2, quotation_sent:0.4, reservation_confirmed:0.65, vehicle_assigned:0.8, active_rental:0.9, returned:0.95, invoice_sent:0.98, payment_received:1.0, closed_won:1.0, closed_lost:0.0 },
+      monthly_rental:  { inquiry:0.2, quotation_sent:0.4, reservation_confirmed:0.65, vehicle_assigned:0.8, active_rental:0.9, returned:0.95, invoice_sent:0.98, payment_received:1.0, closed_won:1.0, closed_lost:0.0 },
+      long_term_lease: { inquiry:0.2, quotation_sent:0.4, contract_signed:0.6, vehicle_assigned:0.75, active_lease:0.9, invoice_sent:0.97, payment_received:1.0, closed_won:1.0, closed_lost:0.0 },
+    },
+  },
+
+  // ── Travel & Tourism ────────────────────────────────────────────────────
+  travel_tour: {
+    label: 'Travel & Tourism',
+    color: '#10b981',
+    dealTypes: {
+      flight_booking: 'Flight Booking',
+      hotel_booking:  'Hotel Booking',
+      tour_package:   'Tour Package',
+      visa_service:   'Visa Service',
+    },
+    stages: {
+      flight_booking: ['inquiry','quotation_sent','booking_confirmed','payment_received','tickets_issued','closed_won','closed_lost'],
+      hotel_booking:  ['inquiry','quotation_sent','booking_confirmed','payment_received','voucher_issued','closed_won','closed_lost'],
+      tour_package:   ['inquiry','quotation_sent','booking_confirmed','deposit_paid','documents_collected','payment_received','closed_won','closed_lost'],
+      visa_service:   ['inquiry','documents_collected','application_submitted','visa_approved','closed_won','closed_lost'],
+    },
+    stageLabels: {
+      inquiry: 'Inquiry', quotation_sent: 'Quotation Sent',
+      booking_confirmed: 'Booking Confirmed', payment_received: 'Payment Received',
+      tickets_issued: 'Tickets Issued', voucher_issued: 'Voucher Issued',
+      deposit_paid: 'Deposit Paid', documents_collected: 'Documents Collected',
+      application_submitted: 'Application Submitted', visa_approved: 'Visa Approved',
+      closed_won: 'Closed Won', closed_lost: 'Closed Lost',
+    },
+    transitions: {
+      flight_booking: {
+        '': ['inquiry'], inquiry: ['quotation_sent','closed_lost'],
+        quotation_sent: ['booking_confirmed','closed_lost'],
+        booking_confirmed: ['payment_received','closed_lost'],
+        payment_received: ['tickets_issued'], tickets_issued: ['closed_won'],
+        closed_won: [], closed_lost: [],
+      },
+      hotel_booking: {
+        '': ['inquiry'], inquiry: ['quotation_sent','closed_lost'],
+        quotation_sent: ['booking_confirmed','closed_lost'],
+        booking_confirmed: ['payment_received','closed_lost'],
+        payment_received: ['voucher_issued'], voucher_issued: ['closed_won'],
+        closed_won: [], closed_lost: [],
+      },
+      tour_package: {
+        '': ['inquiry'], inquiry: ['quotation_sent','closed_lost'],
+        quotation_sent: ['booking_confirmed','closed_lost'],
+        booking_confirmed: ['deposit_paid','closed_lost'],
+        deposit_paid: ['documents_collected','closed_lost'],
+        documents_collected: ['payment_received','closed_lost'],
+        payment_received: ['closed_won'], closed_won: [], closed_lost: [],
+      },
+      visa_service: {
+        '': ['inquiry'], inquiry: ['documents_collected','closed_lost'],
+        documents_collected: ['application_submitted','closed_lost'],
+        application_submitted: ['visa_approved','closed_lost'],
+        visa_approved: ['closed_won'], closed_won: [], closed_lost: [],
+      },
+    },
+    probabilities: {
+      flight_booking: { inquiry:0.25, quotation_sent:0.5, booking_confirmed:0.75, payment_received:0.9, tickets_issued:1.0, closed_won:1.0, closed_lost:0.0 },
+      hotel_booking:  { inquiry:0.25, quotation_sent:0.5, booking_confirmed:0.75, payment_received:0.9, voucher_issued:1.0, closed_won:1.0, closed_lost:0.0 },
+      tour_package:   { inquiry:0.2, quotation_sent:0.4, booking_confirmed:0.6, deposit_paid:0.75, documents_collected:0.85, payment_received:1.0, closed_won:1.0, closed_lost:0.0 },
+      visa_service:   { inquiry:0.3, documents_collected:0.55, application_submitted:0.75, visa_approved:1.0, closed_won:1.0, closed_lost:0.0 },
+    },
+  },
+
+  // ── Holding / General ────────────────────────────────────────────────────
+  holding: {
+    label: 'Holding',
+    color: '#a78bfa',
+    dealTypes: {
+      service_contract: 'Service Contract',
+      consultancy:      'Consultancy',
+      partnership:      'Partnership',
+    },
+    stages: {
+      service_contract: ['inquiry','proposal_sent','agreement_signed','in_progress','delivered','invoice_sent','payment_received','closed_won','closed_lost'],
+      consultancy:      ['inquiry','proposal_sent','agreement_signed','in_progress','delivered','invoice_sent','payment_received','closed_won','closed_lost'],
+      partnership:      ['inquiry','proposal_sent','mou_signed','agreement_signed','active','closed_won','closed_lost'],
+    },
+    stageLabels: {
+      inquiry: 'Inquiry', proposal_sent: 'Proposal Sent', agreement_signed: 'Agreement Signed',
+      in_progress: 'In Progress', delivered: 'Delivered',
+      invoice_sent: 'Invoice Sent', payment_received: 'Payment Received',
+      mou_signed: 'MOU Signed', active: 'Active',
+      closed_won: 'Closed Won', closed_lost: 'Closed Lost',
+    },
+    transitions: {
+      service_contract: {
+        '': ['inquiry'], inquiry: ['proposal_sent','closed_lost'],
+        proposal_sent: ['agreement_signed','closed_lost'],
+        agreement_signed: ['in_progress','closed_lost'],
+        in_progress: ['delivered','closed_lost'],
+        delivered: ['invoice_sent'], invoice_sent: ['payment_received'],
+        payment_received: ['closed_won'], closed_won: [], closed_lost: [],
+      },
+      consultancy: {
+        '': ['inquiry'], inquiry: ['proposal_sent','closed_lost'],
+        proposal_sent: ['agreement_signed','closed_lost'],
+        agreement_signed: ['in_progress','closed_lost'],
+        in_progress: ['delivered','closed_lost'],
+        delivered: ['invoice_sent'], invoice_sent: ['payment_received'],
+        payment_received: ['closed_won'], closed_won: [], closed_lost: [],
+      },
+      partnership: {
+        '': ['inquiry'], inquiry: ['proposal_sent','closed_lost'],
+        proposal_sent: ['mou_signed','closed_lost'],
+        mou_signed: ['agreement_signed','closed_lost'],
+        agreement_signed: ['active','closed_lost'],
+        active: ['closed_won','closed_lost'],
+        closed_won: [], closed_lost: [],
+      },
+    },
+    probabilities: {
+      service_contract: { inquiry:0.15, proposal_sent:0.35, agreement_signed:0.6, in_progress:0.8, delivered:0.9, invoice_sent:0.97, payment_received:1.0, closed_won:1.0, closed_lost:0.0 },
+      consultancy:      { inquiry:0.15, proposal_sent:0.35, agreement_signed:0.6, in_progress:0.8, delivered:0.9, invoice_sent:0.97, payment_received:1.0, closed_won:1.0, closed_lost:0.0 },
+      partnership:      { inquiry:0.1, proposal_sent:0.3, mou_signed:0.55, agreement_signed:0.75, active:0.9, closed_won:1.0, closed_lost:0.0 },
+    },
+  },
+
+  // ── General (alias for holding as fallback) ──────────────────────────────
+  general: {
+    label: 'General',
+    color: '#6b7280',
+    dealTypes: {
+      service_contract: 'Service Contract',
+      consultancy:      'Consultancy',
+      other:            'Other',
+    },
+    stages: {
+      service_contract: ['inquiry','proposal_sent','agreement_signed','in_progress','delivered','invoice_sent','payment_received','closed_won','closed_lost'],
+      consultancy:      ['inquiry','proposal_sent','agreement_signed','in_progress','delivered','invoice_sent','payment_received','closed_won','closed_lost'],
+      other:            ['inquiry','proposal_sent','in_progress','delivered','closed_won','closed_lost'],
+    },
+    stageLabels: {
+      inquiry: 'Inquiry', proposal_sent: 'Proposal Sent', agreement_signed: 'Agreement Signed',
+      in_progress: 'In Progress', delivered: 'Delivered',
+      invoice_sent: 'Invoice Sent', payment_received: 'Payment Received',
+      closed_won: 'Closed Won', closed_lost: 'Closed Lost',
+    },
+    transitions: {
+      service_contract: {
+        '': ['inquiry'], inquiry: ['proposal_sent','closed_lost'],
+        proposal_sent: ['agreement_signed','closed_lost'],
+        agreement_signed: ['in_progress','closed_lost'],
+        in_progress: ['delivered','closed_lost'],
+        delivered: ['invoice_sent'], invoice_sent: ['payment_received'],
+        payment_received: ['closed_won'], closed_won: [], closed_lost: [],
+      },
+      consultancy: {
+        '': ['inquiry'], inquiry: ['proposal_sent','closed_lost'],
+        proposal_sent: ['agreement_signed','closed_lost'],
+        agreement_signed: ['in_progress','closed_lost'],
+        in_progress: ['delivered','closed_lost'],
+        delivered: ['invoice_sent'], invoice_sent: ['payment_received'],
+        payment_received: ['closed_won'], closed_won: [], closed_lost: [],
+      },
+      other: {
+        '': ['inquiry'], inquiry: ['proposal_sent','closed_lost'],
+        proposal_sent: ['in_progress','closed_lost'],
+        in_progress: ['delivered','closed_lost'],
+        delivered: ['closed_won'], closed_won: [], closed_lost: [],
+      },
+    },
+    probabilities: {
+      service_contract: { inquiry:0.15, proposal_sent:0.35, agreement_signed:0.6, in_progress:0.8, delivered:0.9, invoice_sent:0.97, payment_received:1.0, closed_won:1.0, closed_lost:0.0 },
+      consultancy:      { inquiry:0.15, proposal_sent:0.35, agreement_signed:0.6, in_progress:0.8, delivered:0.9, invoice_sent:0.97, payment_received:1.0, closed_won:1.0, closed_lost:0.0 },
+      other:            { inquiry:0.2, proposal_sent:0.45, in_progress:0.7, delivered:0.9, closed_won:1.0, closed_lost:0.0 },
+    },
+  },
+};
+
+// Helper: get all valid stage keys for a given industry+dealType
+export function getIndustryStages(industry: string, dealType: string): string[] {
+  const cfg = INDUSTRY_CONFIG[industry as IndustryKey];
+  if (!cfg) return (DEAL_STAGES as any)[dealType] ?? [];
+  return cfg.stages[dealType] ?? [];
+}
+
+// Helper: get all valid transitions for a given industry+dealType
+export function getIndustryTransitions(industry: string, dealType: string): Record<string, string[]> {
+  const cfg = INDUSTRY_CONFIG[industry as IndustryKey];
+  if (!cfg) return (DEAL_STAGE_TRANSITIONS as any)[dealType] ?? {};
+  return cfg.transitions[dealType] ?? {};
+}
+
+// Helper: get stage label for industry context
+export function getIndustryStageLabel(industry: string, stage: string): string {
+  const cfg = INDUSTRY_CONFIG[industry as IndustryKey];
+  if (cfg?.stageLabels[stage]) return cfg.stageLabels[stage];
+  return DEAL_STAGE_LABELS[stage] ?? stage;
+}
+
+// Ordered list of all industries for UI tabs
+export const INDUSTRY_ORDER: IndustryKey[] = ['real_estate', 'car_rental', 'travel_tour', 'holding', 'general'];
+
 // CRM System Tables
 export const clients = pgTable("clients", {
   id: uuid("id").primaryKey().defaultRandom(),
