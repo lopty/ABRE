@@ -1127,34 +1127,75 @@ function PaymentTracker({ dealId, dealValue, currency }: { dealId: string; dealV
 
 // ─── Commission Form ──────────────────────────────────────────────────────────
 function CommissionForm({ dealId, onDone, canMarkPaid = false }: { dealId: string; onDone: () => void; canMarkPaid?: boolean }) {
-  const [form, setForm] = useState({ dealId, totalCommission: '', companyShare: '', agentShare: '', referralShare: '', status: 'expected', notes: '' });
+  const [agentType, setAgentType] = useState<'internal' | 'external'>('internal');
+  const [form, setForm] = useState({ dealId, totalCommission: '', companyShare: '', agentShare: '', referralShare: '', status: 'expected', notes: '', externalAgentId: '' });
+
+  const { data: externalAgentsList = [] } = useQuery<any[]>({
+    queryKey: ['/api/external-agents'],
+    queryFn: () => fetch('/api/external-agents', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()),
+  });
+
   const create = useMutation({
-    mutationFn: (data: typeof form) => apiRequest('/api/commissions', { method: 'POST', body: JSON.stringify(data) }),
+    mutationFn: (data: any) => apiRequest('/api/commissions', { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/commissions'] }); toast.success('Commission added'); onDone(); },
     onError: (err: Error) => toast.error(err.message || 'Failed to add commission'),
   });
+
+  const handleSave = () => {
+    const payload: any = { ...form };
+    if (agentType === 'internal') payload.externalAgentId = null;
+    create.mutate(payload);
+  };
+
   const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[#8ab4f8]/50";
   const label = "block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5";
   return (
     <div className="rounded-lg border border-white/[0.08] p-4 bg-[var(--theme-bg-secondary)] space-y-3">
+
+      {/* Agent type toggle */}
+      <div>
+        <label className={label}>Agent / Rep Type</label>
+        <div className="flex gap-2">
+          {(['internal', 'external'] as const).map(t => (
+            <button key={t} type="button" onClick={() => { setAgentType(t); setForm(f => ({ ...f, externalAgentId: '' })); }}
+              className={`flex-1 py-1.5 text-xs font-semibold rounded-md border transition-all ${agentType === t ? 'border-[var(--theme-accent)] bg-[var(--theme-accent)]/15 text-[var(--theme-accent)]' : 'border-white/[0.08] text-[var(--theme-text-dim)]'}`}>
+              {t === 'internal' ? 'Internal Team Member' : 'External Agent / Broker'}
+            </button>
+          ))}
+        </div>
+        {agentType === 'external' && (
+          <div className="mt-2">
+            <select className={input} value={form.externalAgentId} onChange={e => setForm(f => ({ ...f, externalAgentId: e.target.value }))}>
+              <option value="">— Select external agent —</option>
+              {externalAgentsList.map((a: any) => (
+                <option key={a.id} value={a.id}>{a.name}{a.company ? ` (${a.company})` : ''}</option>
+              ))}
+            </select>
+            {externalAgentsList.length === 0 && (
+              <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">No external agents yet — add them in the Finance tab → External Agents.</p>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <div><label className={label}>Total Commission (AED)</label><input className={input} type="number" value={form.totalCommission} onChange={e => setForm(f => ({ ...f, totalCommission: e.target.value }))} /></div>
         <div><label className={label}>Status</label>
           <select className={input} value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
             <option value="expected">Expected</option>
-            <option value="invoiced">Invoiced</option>
+            <option value="processing">Processing</option>
             {canMarkPaid && <option value="paid">Paid</option>}
           </select>
-          {!canMarkPaid && <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">Finance Manager or Admin can mark as Paid.</p>}
+          {!canMarkPaid && <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">Finance Manager or Admin can mark as Processing / Paid from the Finance tab.</p>}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <div><label className={label}>Company</label><input className={input} type="number" value={form.companyShare} onChange={e => setForm(f => ({ ...f, companyShare: e.target.value }))} /></div>
-        <div><label className={label}>Agent</label><input className={input} type="number" value={form.agentShare} onChange={e => setForm(f => ({ ...f, agentShare: e.target.value }))} /></div>
-        <div><label className={label}>Referral</label><input className={input} type="number" value={form.referralShare} onChange={e => setForm(f => ({ ...f, referralShare: e.target.value }))} /></div>
+        <div><label className={label}>Company %</label><input className={input} type="number" value={form.companyShare} onChange={e => setForm(f => ({ ...f, companyShare: e.target.value }))} /></div>
+        <div><label className={label}>Agent %</label><input className={input} type="number" value={form.agentShare} onChange={e => setForm(f => ({ ...f, agentShare: e.target.value }))} /></div>
+        <div><label className={label}>Referral %</label><input className={input} type="number" value={form.referralShare} onChange={e => setForm(f => ({ ...f, referralShare: e.target.value }))} /></div>
       </div>
       <div><label className={label}>Notes</label><input className={input} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
-      <button onClick={() => create.mutate(form)} disabled={create.isPending || !form.totalCommission} className="w-full py-2 text-sm font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)] disabled:opacity-50">
+      <button onClick={handleSave} disabled={create.isPending || !form.totalCommission} className="w-full py-2 text-sm font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)] disabled:opacity-50">
         {create.isPending ? 'Saving…' : 'Save Commission'}
       </button>
     </div>

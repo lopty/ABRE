@@ -350,6 +350,22 @@ export async function runMigrations() {
     // Overage rate per km for mileage calculations
     await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS overage_rate_per_km DECIMAL(10,2) DEFAULT 1.00`);
 
+    // External agents (off-system referrers/brokers for commission tracking)
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS external_agents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        email TEXT,
+        phone TEXT,
+        company TEXT,
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+    await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS external_agent_id UUID REFERENCES external_agents(id) ON DELETE SET NULL`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

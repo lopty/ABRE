@@ -1668,6 +1668,26 @@ export const insertDealSchema = createInsertSchema(deals).omit({
 export type Deal = typeof deals.$inferSelect;
 export type InsertDeal = z.infer<typeof insertDealSchema>;
 
+// ==========================
+// EXTERNAL AGENTS TABLE
+// ==========================
+
+export const externalAgents = pgTable("external_agents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  company: text("company"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertExternalAgentSchema = createInsertSchema(externalAgents).omit({ id: true, createdAt: true, updatedAt: true });
+export type ExternalAgent = typeof externalAgents.$inferSelect;
+export type InsertExternalAgent = z.infer<typeof insertExternalAgentSchema>;
+
 // ==================
 // COMMISSIONS TABLE
 // ==================
@@ -1676,6 +1696,7 @@ export const commissions = pgTable("commissions", {
   id: uuid("id").primaryKey().defaultRandom(),
   dealId: uuid("deal_id").references(() => deals.id, { onDelete: "cascade" }).notNull(),
   organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  externalAgentId: uuid("external_agent_id").references(() => externalAgents.id, { onDelete: "set null" }),
   totalCommission: decimal("total_commission", { precision: 15, scale: 2 }).notNull(),
   companyShare: decimal("company_share", { precision: 5, scale: 2 }),
   agentShare: decimal("agent_share", { precision: 5, scale: 2 }),

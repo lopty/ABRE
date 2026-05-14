@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
-import { TrendingUp, TrendingDown, Clock, Plus, Edit, Trash2, X, DollarSign, Trophy, Users, Wallet, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Clock, Plus, Edit, Trash2, X, DollarSign, Trophy, Users, Wallet, AlertCircle, CheckCircle2, Loader2, UserPlus, Building2, Phone, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { INDUSTRY_CONFIG, INDUSTRY_ORDER, type IndustryKey } from '@shared/schema';
 
@@ -92,7 +92,7 @@ const INDUSTRY_DISPLAY: { key: IndustryKey; icon: string }[] = [
   { key: 'general',      icon: '📋' },
 ];
 
-type MainTab = IndustryKey | 'overview' | 'expenses';
+type MainTab = IndustryKey | 'overview' | 'expenses' | 'external_agents';
 
 const blankExpense = {
   title: '', description: '', amount: '', category: 'general',
@@ -135,6 +135,11 @@ const Finance: React.FC = () => {
     queryFn: () => fetch('/api/crm/clients', { headers }).then(r => r.json()),
   });
 
+  const { data: externalAgentsList = [] } = useQuery<any[]>({
+    queryKey: ['/api/external-agents'],
+    queryFn: () => fetch('/api/external-agents', { headers }).then(r => r.json()),
+  });
+
   const industryData = useMemo(() => buildIndustrySummary(allDeals), [allDeals]);
 
   const totalWon       = Object.values(industryData).reduce((s, v) => s + v.wonValue, 0);
@@ -148,8 +153,9 @@ const Finance: React.FC = () => {
   const commPaid        = commissionsList.filter(c => c.status === 'paid').reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0);
   const commOutstanding = commissionsList.filter(c => ['expected','processing'].includes(c.status)).reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0);
 
-  const userMap   = useMemo(() => Object.fromEntries(usersList.map((u: any) => [u.id, u])),   [usersList]);
-  const clientMap = useMemo(() => Object.fromEntries(clientsList.map((c: any) => [c.id, c])), [clientsList]);
+  const userMap          = useMemo(() => Object.fromEntries(usersList.map((u: any) => [u.id, u])),           [usersList]);
+  const clientMap        = useMemo(() => Object.fromEntries(clientsList.map((c: any) => [c.id, c])),         [clientsList]);
+  const externalAgentMap = useMemo(() => Object.fromEntries(externalAgentsList.map((a: any) => [a.id, a])), [externalAgentsList]);
 
   const recentWonDeals = useMemo(() =>
     allDeals
@@ -227,14 +233,42 @@ const Finance: React.FC = () => {
     { label: 'Net Profit',     value: fmt(netProfit),     sub: 'Won revenue minus paid expenses', icon: DollarSign,   accent: netProfit >= 0 ? '#22c55e' : '#ef4444' },
   ];
 
+  // ── External Agents state & mutations ─────────────────────────────────────
+  const blankEA = { name: '', email: '', phone: '', company: '', notes: '' };
+  const [showEAModal, setShowEAModal]     = useState(false);
+  const [editingEA, setEditingEA]         = useState<any>(null);
+  const [eaForm, setEaForm]               = useState(blankEA);
+
+  const createEA = useMutation({
+    mutationFn: (data: any) => fetch('/api/external-agents', { method: 'POST', headers, body: JSON.stringify(data) }).then(async r => { if (!r.ok) { const e = await r.json(); throw new Error(e.message); } return r.json(); }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/external-agents'] }); toast.success('External agent added'); setShowEAModal(false); setEaForm(blankEA); },
+    onError: (e: Error) => toast.error(e.message || 'Failed to add external agent'),
+  });
+  const updateEA = useMutation({
+    mutationFn: ({ id, data }: any) => fetch(`/api/external-agents/${id}`, { method: 'PUT', headers, body: JSON.stringify(data) }).then(async r => { if (!r.ok) { const e = await r.json(); throw new Error(e.message); } return r.json(); }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/external-agents'] }); toast.success('External agent updated'); setShowEAModal(false); setEditingEA(null); setEaForm(blankEA); },
+    onError: (e: Error) => toast.error(e.message || 'Failed to update external agent'),
+  });
+  const deleteEA = useMutation({
+    mutationFn: (id: string) => fetch(`/api/external-agents/${id}`, { method: 'DELETE', headers }).then(r => r.json()),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/external-agents'] }); toast.success('External agent removed'); },
+    onError: () => toast.error('Failed to delete external agent'),
+  });
+  const handleEASubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingEA) updateEA.mutate({ id: editingEA.id, data: eaForm });
+    else createEA.mutate(eaForm);
+  };
+
   const TABS: { key: MainTab; label: string; icon: string }[] = [
-    { key: 'overview',    label: 'Overview',           icon: '📊' },
-    { key: 'real_estate', label: 'Real Estate',        icon: '🏢' },
-    { key: 'car_rental',  label: 'Car Rental',         icon: '🚗' },
-    { key: 'travel_tour', label: 'Travel & Tourism',   icon: '✈️' },
-    { key: 'holding',     label: 'Holding',            icon: '🤝' },
-    { key: 'general',     label: 'General',            icon: '📋' },
-    { key: 'expenses',    label: 'Expenses',           icon: '💸' },
+    { key: 'overview',        label: 'Overview',           icon: '📊' },
+    { key: 'real_estate',     label: 'Real Estate',        icon: '🏢' },
+    { key: 'car_rental',      label: 'Car Rental',         icon: '🚗' },
+    { key: 'travel_tour',     label: 'Travel & Tourism',   icon: '✈️' },
+    { key: 'holding',         label: 'Holding',            icon: '🤝' },
+    { key: 'general',         label: 'General',            icon: '📋' },
+    { key: 'expenses',        label: 'Expenses',           icon: '💸' },
+    { key: 'external_agents', label: 'External Agents',    icon: '🤝' },
   ];
 
   const activeSummary = INDUSTRY_ORDER.includes(activeTab as IndustryKey)
@@ -501,6 +535,7 @@ const Finance: React.FC = () => {
                   allDeals={allDeals}
                   userMap={userMap}
                   clientMap={clientMap}
+                  externalAgentMap={externalAgentMap}
                   canManage={canManage}
                   expectedComms={expectedComms}
                   processingComms={processingComms}
@@ -709,6 +744,100 @@ const Finance: React.FC = () => {
           );
         })()}
 
+        {/* ── EXTERNAL AGENTS TAB ── */}
+        {activeTab === 'external_agents' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* Header card */}
+            <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', overflow: 'hidden' }}>
+              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--theme-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Users size={14} color="var(--theme-accent)" />
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)' }}>External Agents & Brokers</span>
+                  <span style={{ fontSize: '11px', color: 'var(--theme-text-dim)' }}>Off-system referrers — commission tracking only</span>
+                </div>
+                {canManage && (
+                  <button onClick={() => { setEditingEA(null); setEaForm(blankEA); setShowEAModal(true); }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontSize: '12px', fontWeight: 600, backgroundColor: 'var(--theme-accent)', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
+                    <UserPlus size={13} /> Add External Agent
+                  </button>
+                )}
+              </div>
+              {externalAgentsList.length === 0 ? (
+                <div style={{ padding: '60px 20px', textAlign: 'center' }}>
+                  <Users size={32} color="var(--theme-text-dim)" style={{ margin: '0 auto 12px' }} />
+                  <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: '4px' }}>No external agents yet</p>
+                  <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)' }}>Add brokers, referrers, or off-system agents here. You can then link them to deals when recording commissions.</p>
+                </div>
+              ) : (
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--theme-border)' }}>
+                      {['Name', 'Company', 'Phone', 'Email', 'Commissions', ...(canManage ? ['Actions'] : [])].map(h => (
+                        <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--theme-text-dim)' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {externalAgentsList.map((a: any) => {
+                      const agentComms = commissionsList.filter((c: any) => c.externalAgentId === a.id);
+                      const totalComm  = agentComms.reduce((s: number, c: any) => s + parseFloat(c.totalCommission || '0'), 0);
+                      const paidComm   = agentComms.filter((c: any) => c.status === 'paid').reduce((s: number, c: any) => s + parseFloat(c.totalCommission || '0'), 0);
+                      return (
+                        <tr key={a.id} style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}
+                          onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)')}
+                          onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}>
+                          <td style={{ padding: '12px 16px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'var(--theme-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, color: '#fff', flexShrink: 0 }}>
+                                {a.name.charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <div style={{ fontWeight: 600, color: 'var(--theme-text-primary)' }}>{a.name}</div>
+                                {a.notes && <div style={{ fontSize: '11px', color: 'var(--theme-text-dim)', marginTop: '1px' }}>{a.notes}</div>}
+                              </div>
+                            </div>
+                          </td>
+                          <td style={{ padding: '12px 16px', color: 'var(--theme-text-muted)' }}>
+                            {a.company ? <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><Building2 size={11} />{a.company}</div> : '—'}
+                          </td>
+                          <td style={{ padding: '12px 16px', color: 'var(--theme-text-muted)' }}>
+                            {a.phone ? <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><Phone size={11} />{a.phone}</div> : '—'}
+                          </td>
+                          <td style={{ padding: '12px 16px', color: 'var(--theme-text-muted)' }}>
+                            {a.email ? <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><Mail size={11} />{a.email}</div> : '—'}
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
+                            {agentComms.length === 0 ? <span style={{ color: 'var(--theme-text-dim)', fontSize: '12px' }}>None yet</span> : (
+                              <div>
+                                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--theme-text-primary)' }}>{fmt(totalComm)}</div>
+                                <div style={{ fontSize: '11px', color: '#22c55e' }}>{fmt(paidComm)} paid · {agentComms.length} deal{agentComms.length !== 1 ? 's' : ''}</div>
+                              </div>
+                            )}
+                          </td>
+                          {canManage && (
+                            <td style={{ padding: '12px 16px' }}>
+                              <div style={{ display: 'flex', gap: '6px' }}>
+                                <button onClick={() => { setEditingEA(a); setEaForm({ name: a.name, email: a.email||'', phone: a.phone||'', company: a.company||'', notes: a.notes||'' }); setShowEAModal(true); }}
+                                  style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 600, borderRadius: '5px', border: '1px solid var(--theme-border)', backgroundColor: 'transparent', color: 'var(--theme-text-muted)', cursor: 'pointer' }}>
+                                  <Edit size={11} />
+                                </button>
+                                <button onClick={() => { if (confirm(`Remove ${a.name}? Their commission records will be unlinked but not deleted.`)) deleteEA.mutate(a.id); }}
+                                  style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 600, borderRadius: '5px', border: '1px solid #ef444430', backgroundColor: '#ef444410', color: '#ef4444', cursor: 'pointer' }}>
+                                  <Trash2 size={11} />
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ── EXPENSES TAB ── */}
         {activeTab === 'expenses' && (
           <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', overflow: 'hidden' }}>
@@ -844,12 +973,65 @@ const Finance: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* ── External Agent Add/Edit Modal ── */}
+      {showEAModal && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
+          <div style={{ backgroundColor: 'var(--theme-bg-card)', borderRadius: '12px', width: '100%', maxWidth: '440px', boxShadow: '0 20px 60px rgba(0,0,0,0.4)', border: '1px solid var(--theme-border)' }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--theme-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--theme-text-primary)', margin: 0 }}>{editingEA ? 'Edit External Agent' : 'Add External Agent'}</h2>
+              <button onClick={() => { setShowEAModal(false); setEditingEA(null); setEaForm(blankEA); }} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--theme-text-muted)' }}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleEASubmit} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--theme-text-dim)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Full Name *</label>
+                <input value={eaForm.name} onChange={e => setEaForm({...eaForm, name: e.target.value})} required placeholder="e.g. Ahmed Al Mansoori"
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-bg-input)', color: 'var(--theme-text-primary)', fontSize: '13px', boxSizing: 'border-box' }} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--theme-text-dim)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Phone</label>
+                  <input value={eaForm.phone} onChange={e => setEaForm({...eaForm, phone: e.target.value})} placeholder="+971 50 000 0000"
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-bg-input)', color: 'var(--theme-text-primary)', fontSize: '13px', boxSizing: 'border-box' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--theme-text-dim)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Email</label>
+                  <input type="email" value={eaForm.email} onChange={e => setEaForm({...eaForm, email: e.target.value})} placeholder="agent@company.ae"
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-bg-input)', color: 'var(--theme-text-primary)', fontSize: '13px', boxSizing: 'border-box' }} />
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--theme-text-dim)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Company / Agency</label>
+                <input value={eaForm.company} onChange={e => setEaForm({...eaForm, company: e.target.value})} placeholder="e.g. XYZ Realty LLC"
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-bg-input)', color: 'var(--theme-text-primary)', fontSize: '13px', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--theme-text-dim)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Notes</label>
+                <textarea value={eaForm.notes} onChange={e => setEaForm({...eaForm, notes: e.target.value})} rows={2} placeholder="Optional — relationship context, referral terms, etc."
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-bg-input)', color: 'var(--theme-text-primary)', fontSize: '13px', resize: 'none', boxSizing: 'border-box' }} />
+              </div>
+              <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
+                <button type="submit" disabled={createEA.isPending || updateEA.isPending}
+                  style={{ flex: 1, padding: '9px', backgroundColor: 'var(--theme-accent)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', opacity: (createEA.isPending || updateEA.isPending) ? 0.6 : 1 }}>
+                  {(createEA.isPending || updateEA.isPending) ? 'Saving…' : editingEA ? 'Update Agent' : 'Add Agent'}
+                </button>
+                <button type="button" onClick={() => { setShowEAModal(false); setEditingEA(null); setEaForm(blankEA); }}
+                  style={{ padding: '9px 16px', border: '1px solid var(--theme-border)', backgroundColor: 'transparent', color: 'var(--theme-text-muted)', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
 // ─── Commission Management Panel ─────────────────────────────────────────────
-function CommissionManagement({ commissionsList, allDeals, userMap, clientMap, canManage, expectedComms, processingComms, paidComms, commTabs, updateCommStatus, fmt }: any) {
+function CommissionManagement({ commissionsList, allDeals, userMap, clientMap, externalAgentMap, canManage, expectedComms, processingComms, paidComms, commTabs, updateCommStatus, fmt }: any) {
   const [activeCommTab, setActiveCommTab] = useState<'expected' | 'processing' | 'paid'>('expected');
 
   const displayList = activeCommTab === 'expected' ? expectedComms : activeCommTab === 'processing' ? processingComms : paidComms;
@@ -915,11 +1097,16 @@ function CommissionManagement({ commissionsList, allDeals, userMap, clientMap, c
           <tbody>
             {displayList.map((c: any) => {
               const deal   = allDeals.find((d: any) => d.id === c.dealId);
-              const agent  = deal?.assignedUserId ? userMap[deal.assignedUserId] : null;
               const client = deal?.clientId ? clientMap[deal.clientId] : null;
-              const agentName  = agent  ? `${agent.firstName ?? ''} ${agent.lastName ?? ''}`.trim() || agent.email : '—';
               const clientName = client ? `${client.firstName ?? ''} ${client.lastName ?? ''}`.trim() || client.email : '—';
               const isPending = updateCommStatus.isPending && updateCommStatus.variables?.id === c.id;
+
+              // Resolve agent: prefer external agent if linked, else internal team member via deal
+              const extAgent   = c.externalAgentId ? externalAgentMap?.[c.externalAgentId] : null;
+              const intAgent   = deal?.assignedUserId ? userMap[deal.assignedUserId] : null;
+              const agentName  = extAgent ? extAgent.name : intAgent ? `${intAgent.firstName ?? ''} ${intAgent.lastName ?? ''}`.trim() || intAgent.email : '—';
+              const isExternal = !!extAgent;
+
               return (
                 <tr key={c.id} style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}
                   onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)')}
@@ -928,10 +1115,13 @@ function CommissionManagement({ commissionsList, allDeals, userMap, clientMap, c
                   <td style={{ padding: '12px 16px', color: 'var(--theme-text-muted)', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{clientName}</td>
                   <td style={{ padding: '12px 16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: 'var(--theme-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 700, color: '#fff', flexShrink: 0 }}>
+                      <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: isExternal ? '#8b5cf6' : 'var(--theme-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 700, color: '#fff', flexShrink: 0 }}>
                         {agentName !== '—' ? agentName.charAt(0).toUpperCase() : '?'}
                       </div>
-                      <span style={{ color: 'var(--theme-text-primary)', fontWeight: 500 }}>{agentName}</span>
+                      <div>
+                        <span style={{ color: 'var(--theme-text-primary)', fontWeight: 500 }}>{agentName}</span>
+                        {isExternal && <div style={{ fontSize: '10px', color: '#8b5cf6', fontWeight: 600 }}>External{extAgent?.company ? ` · ${extAgent.company}` : ''}</div>}
+                      </div>
                     </div>
                   </td>
                   <td style={{ padding: '12px 16px', fontWeight: 700, color: 'var(--theme-text-primary)' }}>{fmt(parseFloat(c.totalCommission || '0'))}</td>

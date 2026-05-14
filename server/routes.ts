@@ -57,7 +57,7 @@ import { EmailAutomationService, type DeveloperActivity } from "./emailAutomatio
 import { EmailCampaignService } from "./emailCampaignService";
 import { db } from "./db";
 import { sql, eq, and, or, desc, asc, gte, inArray } from "drizzle-orm";
-import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, maintenanceTickets, rentalPayments, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
+import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, externalAgents, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, maintenanceTickets, rentalPayments, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
 import { BusinessEmailService, getBusinessEmailConfig, createBusinessEmailService, getEmailConversationHistory } from "./businessEmailService";
 import { AIService } from "./aiService";
 import * as calendarService from "./calendarService";
@@ -12872,7 +12872,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.post('/api/commissions', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { dealId, totalCommission, companyShare, agentShare, referralShare, vatApplicable, expectedDate, status, paymentDate, notes } = req.body;
+      const { dealId, totalCommission, companyShare, agentShare, referralShare, vatApplicable, expectedDate, status, paymentDate, notes, externalAgentId } = req.body;
       if (!dealId || !totalCommission) {
         return res.status(400).json({ message: 'dealId and totalCommission are required' });
       }
@@ -12887,6 +12887,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
 
       const [commission] = await db.insert(commissions).values({
         dealId, organizationId: user.organizationId,
+        externalAgentId: externalAgentId || null,
         totalCommission, companyShare, agentShare, referralShare,
         vatApplicable: vatApplicable || false,
         expectedDate: expectedDate ? new Date(expectedDate) : null,
@@ -12898,6 +12899,64 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     } catch (error) {
       console.error('Create commission error:', error);
       res.status(500).json({ message: 'Failed to create commission' });
+    }
+  });
+
+  // ── External Agents ────────────────────────────────────────────────────────
+  app.get('/api/external-agents', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const items = await db.select().from(externalAgents)
+        .where(eq(externalAgents.organizationId, user.organizationId))
+        .orderBy(asc(externalAgents.name));
+      res.json(items);
+    } catch (error) {
+      console.error('Get external agents error:', error);
+      res.status(500).json({ message: 'Failed to fetch external agents' });
+    }
+  });
+
+  app.post('/api/external-agents', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { name, email, phone, company, notes } = req.body;
+      if (!name?.trim()) return res.status(400).json({ message: 'Name is required' });
+      const [agent] = await db.insert(externalAgents).values({
+        organizationId: user.organizationId, name: name.trim(), email, phone, company, notes,
+      }).returning();
+      res.status(201).json(agent);
+    } catch (error) {
+      console.error('Create external agent error:', error);
+      res.status(500).json({ message: 'Failed to create external agent' });
+    }
+  });
+
+  app.put('/api/external-agents/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { id: _id, organizationId: _org, createdAt: _c, ...data } = req.body;
+      if (data.name !== undefined && !data.name?.trim()) return res.status(400).json({ message: 'Name is required' });
+      data.updatedAt = new Date();
+      const [agent] = await db.update(externalAgents).set(data)
+        .where(and(eq(externalAgents.id, req.params.id), eq(externalAgents.organizationId, user.organizationId)))
+        .returning();
+      if (!agent) return res.status(404).json({ message: 'External agent not found' });
+      res.json(agent);
+    } catch (error) {
+      console.error('Update external agent error:', error);
+      res.status(500).json({ message: 'Failed to update external agent' });
+    }
+  });
+
+  app.delete('/api/external-agents/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      await db.delete(externalAgents)
+        .where(and(eq(externalAgents.id, req.params.id), eq(externalAgents.organizationId, user.organizationId)));
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Delete external agent error:', error);
+      res.status(500).json({ message: 'Failed to delete external agent' });
     }
   });
 
