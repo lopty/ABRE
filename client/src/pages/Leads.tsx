@@ -218,38 +218,28 @@ const Leads: React.FC = () => {
         </div>
       </header>
 
-      <div style={{ padding: '20px 32px' }}>
-      <div style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
-        <div style={{ flex: 1, borderRadius: '12px', padding: '16px', backgroundColor: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Users size={16} style={{ color: 'hsl(var(--primary))' }} />
-            <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'hsl(var(--text-secondary))' }}>Total Leads</span>
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: 'hsl(var(--text-primary))' }}>{leadsSummary.total}</div>
+      {/* Summary Stats — flat strip */}
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--theme-border-subtle)' }}>
+        <div style={{ flex: 1, padding: '16px 24px', borderRight: '1px solid var(--theme-border-subtle)' }}>
+          <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>TOTAL LEADS</div>
+          <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', marginTop: '4px' }}>{leadsSummary.total}</div>
         </div>
-        <div style={{ flex: 1, borderRadius: '12px', padding: '16px', backgroundColor: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Flame size={16} style={{ color: '#ef4444' }} />
-            <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'hsl(var(--text-secondary))' }}>Hot Leads</span>
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: '#ef4444' }}>{leadsSummary.hot}</div>
-          <div style={{ marginTop: '4px', fontSize: '12px', color: 'hsl(var(--text-muted))' }}>{leadsSummary.warm} warm · {leadsSummary.cold} cold</div>
+        <div style={{ flex: 1, padding: '16px 24px', borderRight: '1px solid var(--theme-border-subtle)' }}>
+          <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>HOT LEADS</div>
+          <div style={{ fontSize: '20px', fontWeight: 700, color: '#ef4444', marginTop: '4px' }}>{leadsSummary.hot}</div>
+          <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '2px' }}>{leadsSummary.warm} warm · {leadsSummary.cold} cold</div>
         </div>
-        <div style={{ flex: 1, borderRadius: '12px', padding: '16px', backgroundColor: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <CheckCircle size={16} style={{ color: '#22c55e' }} />
-            <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'hsl(var(--text-secondary))' }}>Qualified</span>
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: '#22c55e' }}>{leadsSummary.qualified}</div>
+        <div style={{ flex: 1, padding: '16px 24px', borderRight: '1px solid var(--theme-border-subtle)' }}>
+          <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>QUALIFIED</div>
+          <div style={{ fontSize: '20px', fontWeight: 700, color: '#22c55e', marginTop: '4px' }}>{leadsSummary.qualified}</div>
         </div>
-        <div style={{ flex: 1, borderRadius: '12px', padding: '16px', backgroundColor: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <XCircle size={16} style={{ color: '#ef4444' }} />
-            <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'hsl(var(--text-secondary))' }}>Not Interested</span>
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: 'hsl(var(--text-muted))' }}>{leadsSummary.notInterested}</div>
+        <div style={{ flex: 1, padding: '16px 24px' }}>
+          <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>NOT INTERESTED</div>
+          <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-muted)', marginTop: '4px' }}>{leadsSummary.notInterested}</div>
         </div>
       </div>
+
+      <div style={{ padding: '20px 32px' }}>
 
       <div style={{
         backgroundColor: 'hsl(var(--surface-raised))',

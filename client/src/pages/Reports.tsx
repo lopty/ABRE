@@ -426,20 +426,19 @@ const Reports: React.FC = () => {
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--theme-bg-secondary)' }}>
-      {/* Header */}
-      <div className="px-6 py-6" style={{ borderBottom: '1px solid var(--theme-border)' }}>
+      {/* Header — Tasks-style */}
+      <div className="px-8 py-5" style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}>
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-3 mb-1">
-                <BarChart3 className="w-5 h-5 text-[var(--theme-accent)]" />
-                <h1 className="text-xl font-semibold text-[var(--theme-text-primary)]">Reports</h1>
-                <span className="text-xs font-medium text-[var(--theme-text-muted)] bg-[var(--theme-bg-tertiary)] px-2.5 py-0.5 rounded-full">
-                  {currentData.length} members
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', margin: 0 }}>Reports</h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(129,140,248,0.1)', border: '1px solid rgba(129,140,248,0.2)' }}>
+                <span style={{ fontSize: '7px', fontWeight: 700, color: '#818cf8', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                  {currentData.length} RECORDS
                 </span>
               </div>
-              <p className="text-sm text-[var(--theme-text-muted)] ml-8">
-                Team performance analytics and export
+              <p style={{ fontSize: '10px', color: 'var(--theme-text-dim)', fontWeight: 500 }}>
+                Performance analytics protocol.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -604,48 +603,33 @@ const Reports: React.FC = () => {
             </div>
           )}
 
-          {/* Stats Row */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Users className="w-4 h-4 text-[var(--theme-text-muted)]" />
-                <span className="text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Team</span>
-              </div>
-              <p className="text-2xl font-semibold text-[var(--theme-text-primary)]">{currentData.length}</p>
-              <p className="text-xs text-[var(--theme-text-muted)] mt-1">Members tracked</p>
+          {/* Stats Row — flat strip */}
+          <div style={{ display: 'flex', borderTop: '1px solid var(--theme-border-subtle)', borderBottom: '1px solid var(--theme-border-subtle)' }}>
+            <div style={{ flex: 1, padding: '16px 24px', borderRight: '1px solid var(--theme-border-subtle)' }}>
+              <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>TEAM</div>
+              <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', marginTop: '4px' }}>{currentData.length}</div>
+              <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '2px' }}>Members tracked</div>
             </div>
-            <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] p-4">
-              <div className="flex items-center gap-2 mb-2">
-                {reportType === 'crm' ? <DollarSign className="w-4 h-4 text-[var(--theme-text-muted)]" /> : <TrendingUp className="w-4 h-4 text-[var(--theme-text-muted)]" />}
-                <span className="text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">
-                  {reportType === 'crm' ? 'Pipeline' : 'Avg Score'}
-                </span>
-              </div>
-              <p className="text-2xl font-semibold text-[var(--theme-text-primary)]">
-                {reportType === 'crm' 
+            <div style={{ flex: 1, padding: '16px 24px', borderRight: '1px solid var(--theme-border-subtle)' }}>
+              <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>{reportType === 'crm' ? 'PIPELINE' : 'AVG PERFORMANCE'}</div>
+              <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', marginTop: '4px' }}>
+                {reportType === 'crm'
                   ? `AED ${crmData.reduce((sum, u) => sum + u.totalDealValue, 0).toLocaleString()}`
-                  : `${performanceData.length > 0 ? Math.round(performanceData.reduce((sum, u) => sum + u.performance, 0) / performanceData.length) : 0}%`
-                }
-              </p>
-              <p className="text-xs text-[var(--theme-text-muted)] mt-1">{reportType === 'crm' ? 'Total deal value' : 'Completion rate'}</p>
-            </div>
-            <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <DollarSign className="w-4 h-4 text-[var(--theme-text-muted)]" />
-                <span className="text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Revenue</span>
+                  : `${performanceData.length > 0 ? Math.round(performanceData.reduce((sum, u) => sum + u.performance, 0) / performanceData.length) : 0}%`}
               </div>
-              <p className="text-2xl font-semibold text-[var(--theme-text-primary)]">
+              <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '2px' }}>{reportType === 'crm' ? 'Total deal value' : 'Completion rate'}</div>
+            </div>
+            <div style={{ flex: 1, padding: '16px 24px', borderRight: '1px solid var(--theme-border-subtle)' }}>
+              <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>TOTAL REVENUE</div>
+              <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', marginTop: '4px' }}>
                 AED {performanceData.reduce((sum, u) => sum + u.salesRevenue, 0).toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--theme-text-muted)] mt-1">Sales performance</p>
-            </div>
-            <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Check className="w-4 h-4 text-[var(--theme-text-muted)]" />
-                <span className="text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Selected</span>
               </div>
-              <p className="text-2xl font-semibold text-[var(--theme-text-primary)]">{currentSelections.length}</p>
-              <p className="text-xs text-[var(--theme-text-muted)] mt-1">For export</p>
+              <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '2px' }}>Sales performance</div>
+            </div>
+            <div style={{ flex: 1, padding: '16px 24px' }}>
+              <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>SELECTED</div>
+              <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', marginTop: '4px' }}>{currentSelections.length}</div>
+              <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '2px' }}>For export</div>
             </div>
           </div>
 

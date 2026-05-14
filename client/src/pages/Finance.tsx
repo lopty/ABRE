@@ -142,36 +142,37 @@ const Finance: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen p-8" style={{ backgroundColor: '#000000' }}>
-      <div className="max-w-[1600px] mx-auto space-y-6">
+    <div style={{ minHeight: '100vh', backgroundColor: 'var(--theme-bg-primary)' }}>
 
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-bold text-white">Finance</h1>
-            <p className="text-sm text-gray-400 mt-0.5">Revenue, commissions, and expense tracking</p>
+      {/* Header — Tasks-style */}
+      <header style={{ padding: '24px 32px 16px', borderBottom: '1px solid var(--theme-border-subtle)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', margin: 0 }}>Finance</h1>
+            <p style={{ fontSize: '10px', color: 'var(--theme-text-dim)', fontWeight: 500 }}>
+              Revenue, commissions, and expense tracking.
+            </p>
           </div>
           {canManage && activeTab === 'expenses' && (
-            <button onClick={openCreate} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
-              <PremiumIcon icon={Plus} variant="finance" className="h-4 w-4" />
-              Add Expense
+            <button onClick={openCreate} style={{ padding: '8px 16px', backgroundColor: '#ffffff', color: '#000000', border: 'none', borderRadius: '4px', fontSize: '8px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Plus size={12} /> Add Expense
             </button>
           )}
         </div>
+      </header>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {summaryCards.map(c => (
-            <div key={c.label} className={`border rounded-xl p-4 ${c.bg}`}>
-              <div className="flex items-center gap-2 mb-2">
-                <PremiumIcon icon={c.icon} variant="finance" className={`h-4 w-4 ${c.color}`} />
-                <span className="text-xs text-gray-400">{c.label}</span>
-              </div>
-              <div className={`text-xl font-bold ${c.color}`}>{c.value}</div>
-              <div className="text-xs text-gray-500 mt-1">{c.sub}</div>
-            </div>
-          ))}
-        </div>
+      {/* Summary Stats — flat strip */}
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--theme-border-subtle)' }}>
+        {summaryCards.map((c, i) => (
+          <div key={c.label} style={{ flex: 1, padding: '16px 24px', borderRight: i < summaryCards.length - 1 ? '1px solid var(--theme-border-subtle)' : 'none' }}>
+            <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>{c.label}</div>
+            <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--theme-text-primary)', marginTop: '4px' }}>{c.value}</div>
+            <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '2px' }}>{c.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="max-w-[1600px] mx-auto px-8 pt-6 space-y-6">
 
         {/* Tabs */}
         <div className="flex gap-1" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>

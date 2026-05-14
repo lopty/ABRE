@@ -346,12 +346,10 @@ export default function CalendarWorkspace() {
   return (
     <div className="h-full flex flex-col" style={{ backgroundColor: 'var(--theme-bg-primary)' }}>
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid var(--theme-border-strong)', backgroundColor: 'var(--theme-bg-primary)' }}>
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 flex items-center justify-center" style={{ backgroundColor: '#818cf8', borderRadius: '8px' }}>
-            <CalendarIcon size={20} className="text-white" />
-          </div>
-          <h1 className="text-xl font-semibold" style={{ color: 'var(--theme-text-primary)' }}>Calendar</h1>
+      <div className="flex items-center justify-between px-8 py-5" style={{ borderBottom: '1px solid var(--theme-border-subtle)', backgroundColor: 'var(--theme-bg-primary)' }}>
+        <div className="flex items-center gap-4">
+          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)', margin: 0 }}>Calendar</h1>
+          <p style={{ fontSize: '10px', color: 'var(--theme-text-dim)', fontWeight: 500 }}>Meeting and schedule management.</p>
         </div>
         
         <div className="flex items-center gap-3">
