@@ -137,6 +137,7 @@ export default function NewDashboard() {
   // ── data fetches ──────────────────────────────────────────────
   const { data: tasks }            = useApi<Task[]>('/api/tasks');
   const { data: users }            = useApi<any[]>('/api/users');
+  const { data: complianceAlerts } = useApi<any[]>('/api/compliance/alerts');
   const { data: crmClients }       = useApi<any[]>('/api/crm/clients');
   const { data: meetings }         = useApi<any[]>('/api/meetings');
   const { data: departments }      = useApi<any[]>('/api/departments');
@@ -225,13 +226,14 @@ export default function NewDashboard() {
       ];
     }
     if (primaryFunc === 'hr') {
-      const active   = safeUsers.filter(u => u.status !== 'inactive').length;
-      const newMonth = safeUsers.filter(u => new Date(u.createdAt || '') >= startOfMonth).length;
+      const active       = safeUsers.filter(u => u.status !== 'inactive').length;
+      const alertCount   = Array.isArray(complianceAlerts) ? complianceAlerts.length : 0;
+      const redAlerts    = Array.isArray(complianceAlerts) ? complianceAlerts.filter((a: any) => a.color === 'red').length : 0;
       return [
-        { label: 'HEADCOUNT',      value: safeUsers.length,        accent: null },
-        { label: 'ACTIVE MEMBERS', value: active,                  accent: null },
+        { label: 'HEADCOUNT',      value: safeUsers.length, accent: null },
+        { label: 'ACTIVE MEMBERS', value: active,           accent: null },
         { label: 'DEPARTMENTS',    value: (departments || []).length, accent: null },
-        { label: 'NEW THIS MONTH', value: newMonth,                accent: null },
+        { label: 'COMPLIANCE ALERTS', value: alertCount,   accent: alertCount > 0 ? (redAlerts > 0 ? '#ef4444' : '#f59e0b') : null },
       ];
     }
     // operations
@@ -525,39 +527,89 @@ export default function NewDashboard() {
             </>
           )}
 
-          {/* HR: Team Members */}
+          {/* HR: Compliance Alerts */}
           {primaryFunc === 'hr' && (
-            <div>
-              <SectionHeader label="Team Members" to="/team" />
-              {safeUsers.length === 0 ? <EmptyRow msg="No team members." /> : (
-                <table style={{ width:'100%', borderCollapse:'collapse' }}>
-                  <thead><tr>
-                    <th style={TH}>Name</th>
-                    <th style={TH}>Role</th>
-                    <th style={TH}>Email</th>
-                    <th style={TH}>Status</th>
-                  </tr></thead>
-                  <tbody>
-                    {safeUsers.slice(0,12).map(u => (
-                      <tr key={u.id}
-                        onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
-                        onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
-                      >
-                        <td style={{ ...TD, fontWeight:600 }}>{u.name}</td>
-                        <td style={TDm}>{u.role}</td>
-                        <td style={TDm}>{u.email}</td>
-                        <td style={TD}>
-                          <span style={{ display:'inline-flex', alignItems:'center', gap:'5px', fontSize:'11px', color: u.status==='inactive' ? '#6b7280' : '#22c55e' }}>
-                            <span style={{ width:5, height:5, borderRadius:'50%', backgroundColor: u.status==='inactive' ? '#6b7280' : '#22c55e', display:'inline-block', flexShrink:0 }} />
-                            {u.status === 'inactive' ? 'Inactive' : 'Active'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+            <>
+              {/* Compliance expiry table */}
+              <div>
+                <SectionHeader label="Compliance Alerts" to="/users" />
+                {(!Array.isArray(complianceAlerts) || complianceAlerts.length === 0) ? (
+                  <EmptyRow msg="No documents expiring within 60 days." />
+                ) : (
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead><tr>
+                      <th style={TH}>Agent</th>
+                      <th style={TH}>RERA Expiry</th>
+                      <th style={TH}>EID Expiry</th>
+                      <th style={TH}>Visa Expiry</th>
+                    </tr></thead>
+                    <tbody>
+                      {(complianceAlerts as any[]).map((a: any) => {
+                        const fmtExp = (dateStr: string | null, days: number | null) => {
+                          if (!dateStr) return <span style={{ color:'var(--theme-text-dim)' }}>—</span>;
+                          const color = days !== null && days < 30 ? '#ef4444' : '#f59e0b';
+                          return (
+                            <span style={{ color, fontWeight: 600 }}>
+                              {new Date(dateStr).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })}
+                              {days !== null && <span style={{ fontWeight:400, fontSize:'10px', marginLeft:'4px' }}>({days}d)</span>}
+                            </span>
+                          );
+                        };
+                        return (
+                          <tr key={a.userId}
+                            onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                            onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                          >
+                            <td style={{ ...TD, fontWeight:600 }}>
+                              <span style={{ display:'inline-flex', alignItems:'center', gap:'6px' }}>
+                                <span style={{ width:6, height:6, borderRadius:'50%', backgroundColor: a.color === 'red' ? '#ef4444' : '#f59e0b', display:'inline-block', flexShrink:0 }} />
+                                {a.name}
+                              </span>
+                            </td>
+                            <td style={TD}>{fmtExp(a.reraCardExpiry, a.reraDays)}</td>
+                            <td style={TD}>{fmtExp(a.emiratesIdExpiry, a.eidDays)}</td>
+                            <td style={TD}>{fmtExp(a.visaExpiry, a.visaDays)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              {/* Team Members table */}
+              <div>
+                <SectionHeader label="Team Members" to="/users" />
+                {safeUsers.length === 0 ? <EmptyRow msg="No team members." /> : (
+                  <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <thead><tr>
+                      <th style={TH}>Name</th>
+                      <th style={TH}>Role</th>
+                      <th style={TH}>Email</th>
+                      <th style={TH}>Status</th>
+                    </tr></thead>
+                    <tbody>
+                      {safeUsers.slice(0,10).map(u => (
+                        <tr key={u.id}
+                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--theme-bg-hover)'}
+                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'}
+                        >
+                          <td style={{ ...TD, fontWeight:600 }}>{u.name}</td>
+                          <td style={TDm}>{u.role}</td>
+                          <td style={TDm}>{u.email}</td>
+                          <td style={TD}>
+                            <span style={{ display:'inline-flex', alignItems:'center', gap:'5px', fontSize:'11px', color: u.status==='inactive' ? '#6b7280' : '#22c55e' }}>
+                              <span style={{ width:5, height:5, borderRadius:'50%', backgroundColor: u.status==='inactive' ? '#6b7280' : '#22c55e', display:'inline-block', flexShrink:0 }} />
+                              {u.status === 'inactive' ? 'Inactive' : 'Active'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </>
           )}
 
           {/* OPERATIONS: My Tasks + Upcoming Meetings */}

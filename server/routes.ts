@@ -1138,7 +1138,8 @@ Reply to: ${email}
 
   app.put('/api/profile', authenticateToken, async (req, res) => {
     try {
-      const { name, email, avatar, animationPreference, bio, country, city, jobTitle, skills, hobbies, timezone } = req.body;
+      const { name, email, avatar, animationPreference, bio, country, city, jobTitle, skills, hobbies, timezone,
+              reraCardNumber, reraCardExpiry, emiratesId, emiratesIdExpiry, visaExpiry } = req.body;
       const updates: any = {};
       
       if (name) updates.name = name;
@@ -1152,6 +1153,11 @@ Reply to: ${email}
       if (skills !== undefined) updates.skills = skills;
       if (hobbies !== undefined) updates.hobbies = hobbies;
       if (timezone !== undefined) updates.timezone = timezone;
+      if (reraCardNumber !== undefined) updates.reraCardNumber = reraCardNumber;
+      if (reraCardExpiry !== undefined) updates.reraCardExpiry = reraCardExpiry;
+      if (emiratesId !== undefined) updates.emiratesId = emiratesId;
+      if (emiratesIdExpiry !== undefined) updates.emiratesIdExpiry = emiratesIdExpiry;
+      if (visaExpiry !== undefined) updates.visaExpiry = visaExpiry;
 
       const updatedUser = await storage.updateUser(req.user.id, updates);
       if (!updatedUser) {
@@ -1468,6 +1474,43 @@ Reply to: ${email}
     } catch (error) {
       console.error('Update user error:', error);
       res.status(500).json({ message: 'Failed to update user' });
+    }
+  });
+
+  app.get('/api/compliance/alerts', authenticateToken, async (req, res) => {
+    try {
+      const orgUsers = await storage.getUsersByOrganization(req.user.organizationId);
+      const now = new Date();
+      const alerts = orgUsers
+        .filter(u => u.reraCardExpiry || u.emiratesIdExpiry || u.visaExpiry)
+        .map(u => {
+          const daysUntil = (dateStr?: string | null) => {
+            if (!dateStr) return null;
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return null;
+            return Math.ceil((d.getTime() - now.getTime()) / 86400000);
+          };
+          const reradays = daysUntil(u.reraCardExpiry);
+          const eidDays  = daysUntil(u.emiratesIdExpiry);
+          const visaDays = daysUntil(u.visaExpiry);
+          const allDays  = [reradays, eidDays, visaDays].filter(d => d !== null) as number[];
+          const minDays  = allDays.length ? Math.min(...allDays) : null;
+          if (minDays === null || minDays > 60) return null;
+          const color = minDays < 30 ? 'red' : 'amber';
+          return {
+            userId: u.id, name: u.name, role: u.role, jobTitle: u.jobTitle,
+            reraCardExpiry:  u.reraCardExpiry  || null, reraDays:  reradays,
+            emiratesIdExpiry: u.emiratesIdExpiry || null, eidDays:   eidDays,
+            visaExpiry:      u.visaExpiry       || null, visaDays:  visaDays,
+            minDays, color,
+          };
+        })
+        .filter(Boolean)
+        .sort((a: any, b: any) => a.minDays - b.minDays);
+      res.json(alerts);
+    } catch (error) {
+      console.error('Compliance alerts error:', error);
+      res.status(500).json({ message: 'Failed to fetch compliance alerts' });
     }
   });
 

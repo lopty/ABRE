@@ -19,6 +19,11 @@ interface User {
   departmentId: string;
   lastLogin: string;
   createdAt: string;
+  reraCardNumber?: string;
+  reraCardExpiry?: string;
+  emiratesId?: string;
+  emiratesIdExpiry?: string;
+  visaExpiry?: string;
 }
 
 const Users: React.FC = () => {
@@ -58,7 +63,12 @@ const Users: React.FC = () => {
     jobTitle: '',
     branchId: '',
     departmentId: '',
-    password: ''
+    password: '',
+    reraCardNumber: '',
+    reraCardExpiry: '',
+    emiratesId: '',
+    emiratesIdExpiry: '',
+    visaExpiry: '',
   });
 
   // Role hierarchy and permissions
@@ -210,7 +220,12 @@ const Users: React.FC = () => {
         jobTitle: '',
         branchId: '',
         departmentId: '',
-        password: ''
+        password: '',
+        reraCardNumber: '',
+        reraCardExpiry: '',
+        emiratesId: '',
+        emiratesIdExpiry: '',
+        visaExpiry: '',
       });
       refetch();
     } catch (error: any) {
@@ -248,7 +263,12 @@ const Users: React.FC = () => {
       jobTitle: targetUser.jobTitle || '',
       branchId: targetUser.branchId,
       departmentId: targetUser.departmentId,
-      password: ''
+      password: '',
+      reraCardNumber: (targetUser as any).reraCardNumber || '',
+      reraCardExpiry: (targetUser as any).reraCardExpiry || '',
+      emiratesId: (targetUser as any).emiratesId || '',
+      emiratesIdExpiry: (targetUser as any).emiratesIdExpiry || '',
+      visaExpiry: (targetUser as any).visaExpiry || '',
     });
     setShowEditModal(true);
   };
@@ -1119,6 +1139,62 @@ const Users: React.FC = () => {
                   </p>
                 </div>
               )}
+
+              {/* RERA Compliance Section */}
+              <div className="border border-[var(--theme-bg-tertiary)] rounded-lg p-4 space-y-3">
+                <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider">RERA / Document Compliance</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-300 mb-1">RERA Card No.</label>
+                    <input
+                      type="text"
+                      value={editUser.reraCardNumber}
+                      onChange={(e) => setEditUser({...editUser, reraCardNumber: e.target.value})}
+                      className="w-full px-3 py-2 text-sm rounded-lg border bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      placeholder="DLD broker card ID"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-300 mb-1">RERA Expiry</label>
+                    <input
+                      type="date"
+                      value={editUser.reraCardExpiry}
+                      onChange={(e) => setEditUser({...editUser, reraCardExpiry: e.target.value})}
+                      className="w-full px-3 py-2 text-sm rounded-lg border bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-300 mb-1">Emirates ID No.</label>
+                    <input
+                      type="text"
+                      value={editUser.emiratesId}
+                      onChange={(e) => setEditUser({...editUser, emiratesId: e.target.value})}
+                      className="w-full px-3 py-2 text-sm rounded-lg border bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      placeholder="784-XXXX-XXXXXXX-X"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-300 mb-1">EID Expiry</label>
+                    <input
+                      type="date"
+                      value={editUser.emiratesIdExpiry}
+                      onChange={(e) => setEditUser({...editUser, emiratesIdExpiry: e.target.value})}
+                      className="w-full px-3 py-2 text-sm rounded-lg border bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-1">Visa Expiry</label>
+                  <input
+                    type="date"
+                    value={editUser.visaExpiry}
+                    onChange={(e) => setEditUser({...editUser, visaExpiry: e.target.value})}
+                    className="w-full px-3 py-2 text-sm rounded-lg border bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                </div>
+              </div>
 
               <div className="flex gap-3 pt-4 border-t border-[var(--theme-bg-tertiary)]">
                 <button

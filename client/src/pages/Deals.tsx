@@ -22,6 +22,12 @@ interface Deal {
   lostReason?: string; lostNotes?: string;
   assignedUserId?: string; stageChangedAt?: string;
   stageUpdatedByUserId?: string; createdAt: string; updatedAt: string;
+  formANumber?: string; formADate?: string;
+  formBNumber?: string; formBDate?: string;
+  formFNumber?: string; formFDate?: string;
+  nocStatus?: string; nocDate?: string;
+  dldTransferNumber?: string; dldTransferDate?: string;
+  ejariNumber?: string; ejariDate?: string;
 }
 interface TeamUser { id: string; name: string; email: string; role: string; }
 interface Client { id: string; name: string; company?: string; email?: string; phone?: string; }
@@ -586,6 +592,107 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
             ))}
             {showCommissionForm && <CommissionForm dealId={dealId} onDone={() => setShowCommissionForm(false)} />}
           </div>
+
+          {/* RERA Legal Forms */}
+          {(dealIndustry === 'real_estate' || !deal.industry) && (
+            <div>
+              <label className={label} style={{ color: '#f59e0b' }}>RERA Legal Forms</label>
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.04] p-4 space-y-3">
+                {/* Form A */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Form A No. <span className="text-[var(--theme-text-dim)]">(Seller listing)</span></p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="FA-XXXXX" defaultValue={deal.formANumber ?? ''} id={`faN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.formADate ?? ''} id={`faD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ formANumber: (document.getElementById(`faN-${dealId}`) as HTMLInputElement)?.value, formADate: (document.getElementById(`faD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save A</button>
+                  </div>
+                </div>
+                {/* Form B */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Form B No. <span className="text-[var(--theme-text-dim)]">(Buyer rep)</span></p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="FB-XXXXX" defaultValue={deal.formBNumber ?? ''} id={`fbN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.formBDate ?? ''} id={`fbD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ formBNumber: (document.getElementById(`fbN-${dealId}`) as HTMLInputElement)?.value, formBDate: (document.getElementById(`fbD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save B</button>
+                  </div>
+                </div>
+                {/* Form F */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Form F No. <span className="text-[var(--theme-text-dim)]">(MOU)</span></p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="FF-XXXXX" defaultValue={deal.formFNumber ?? ''} id={`ffN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.formFDate ?? ''} id={`ffD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ formFNumber: (document.getElementById(`ffN-${dealId}`) as HTMLInputElement)?.value, formFDate: (document.getElementById(`ffD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save F</button>
+                  </div>
+                </div>
+                {/* NOC */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">NOC Status</p>
+                    <select className={input} value={deal.nocStatus ?? ''} onChange={e => updateDeal.mutate({ nocStatus: e.target.value || null })}>
+                      <option value="">— select —</option>
+                      <option value="not_required">Not Required</option>
+                      <option value="pending">Pending</option>
+                      <option value="received">Received</option>
+                    </select>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">NOC Date</p>
+                    <div className="flex gap-1">
+                      <input className={input} type="date" defaultValue={deal.nocDate ?? ''} id={`nocD-${dealId}`} />
+                      <button onClick={() => updateDeal.mutate({ nocDate: (document.getElementById(`nocD-${dealId}`) as HTMLInputElement)?.value })}
+                        className="px-2 py-2 text-xs rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 whitespace-nowrap">Save</button>
+                    </div>
+                  </div>
+                </div>
+                {/* DLD Transfer */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">DLD Transfer No.</p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="DLD-XXXXX" defaultValue={deal.dldTransferNumber ?? ''} id={`dldN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.dldTransferDate ?? ''} id={`dldD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ dldTransferNumber: (document.getElementById(`dldN-${dealId}`) as HTMLInputElement)?.value, dldTransferDate: (document.getElementById(`dldD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save DLD</button>
+                  </div>
+                </div>
+                {/* Ejari — rental only */}
+                {activeDealType === 'rental' && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Ejari No. <span className="text-[var(--theme-text-dim)]">(Rental)</span></p>
+                      <div className="flex gap-1">
+                        <input className={input} placeholder="EJ-XXXXX" defaultValue={deal.ejariNumber ?? ''} id={`ejN-${dealId}`} />
+                        <input className={input} type="date" defaultValue={deal.ejariDate ?? ''} id={`ejD-${dealId}`} />
+                      </div>
+                    </div>
+                    <div className="flex items-end">
+                      <button onClick={() => updateDeal.mutate({ ejariNumber: (document.getElementById(`ejN-${dealId}`) as HTMLInputElement)?.value, ejariDate: (document.getElementById(`ejD-${dealId}`) as HTMLInputElement)?.value })}
+                        className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save Ejari</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Stage history */}
           {(history as StageHistoryEntry[]).length > 0 && (

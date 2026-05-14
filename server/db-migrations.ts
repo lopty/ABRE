@@ -65,6 +65,27 @@ export async function runMigrations() {
     // Allow departments to be HQ-level (no branch) — company-wide scope
     await db.execute(sql`ALTER TABLE departments ALTER COLUMN branch_id DROP NOT NULL`);
 
+    // RERA agent compliance fields on users
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS rera_card_number TEXT`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS rera_card_expiry TEXT`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS emirates_id TEXT`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS emirates_id_expiry TEXT`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS visa_expiry TEXT`);
+
+    // RERA legal form fields on deals
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS form_a_number TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS form_a_date TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS form_b_number TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS form_b_date TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS form_f_number TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS form_f_date TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS noc_status TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS noc_date TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS dld_transfer_number TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS dld_transfer_date TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS ejari_number TEXT`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS ejari_date TEXT`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);
