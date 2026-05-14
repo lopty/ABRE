@@ -97,11 +97,6 @@ export default function Deals() {
     queryFn: () => apiRequest(`/api/deals?industry=${effectiveIndustry}&dealType=${effectiveDealType}`),
   });
 
-  const { data: allDeals = [] } = useQuery<Deal[]>({
-    queryKey: ['/api/deals'],
-    queryFn: () => apiRequest('/api/deals'),
-  });
-
   const { data: clients = [] } = useQuery<Client[]>({
     queryKey: ['/api/crm/clients'],
     queryFn: () => apiRequest('/api/crm/clients'),
@@ -116,7 +111,7 @@ export default function Deals() {
   const pipelineSummary = useMemo(() => {
     let pipelineValue = 0, closedWonValue = 0, weightedPipelineValue = 0;
     let activeMissingPrice = 0, wonMissingPrice = 0, activeCount = 0, wonCount = 0;
-    (allDeals as Deal[]).forEach(d => {
+    (deals as Deal[]).forEach(d => {
       const val = d.dealValue ? parseFloat(d.dealValue) : 0;
       const hasPrice = d.dealValue && parseFloat(d.dealValue) > 0;
       const ind = (d.industry || 'real_estate') as IndustryKey;
@@ -131,7 +126,7 @@ export default function Deals() {
       }
     });
     return { pipelineValue, closedWonValue, weightedPipelineValue, activeMissingPrice, wonMissingPrice, activeCount, wonCount };
-  }, [allDeals]);
+  }, [deals]);
 
   const stages = industryCfg.stages[effectiveDealType] ?? [];
   const dealsByStage = new Map<string, Deal[]>();

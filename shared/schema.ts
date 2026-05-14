@@ -1620,6 +1620,7 @@ export const deals = pgTable("deals", {
   organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
   leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
   clientId: uuid("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  industry: text("industry").default("real_estate"),
   dealType: text("deal_type").notNull(),
   stage: text("stage").notNull(),
   title: text("title").notNull(),
