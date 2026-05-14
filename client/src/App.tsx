@@ -37,6 +37,8 @@ import Performance from './pages/Performance';
 import WellnessDashboard from './pages/WellnessDashboard';
 import Gamification from './pages/Gamification';
 import BehaviorAnalytics from './pages/BehaviorAnalytics';
+import Finance from './pages/Finance';
+import Leave from './pages/Leave';
 
 import MobileFloatingMenu from './components/MobileFloatingMenu';
 import { useAuth } from './contexts/AuthContext';
@@ -218,6 +220,16 @@ function App() {
                             <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Coordinator', 'Finance Manager']}>
                               <NewAppLayout><Reports /></NewAppLayout>
                             </ProtectedRoute>
+                          } />
+
+                          <Route path="/finance" element={
+                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Finance Manager']}>
+                              <NewAppLayout><Finance /></NewAppLayout>
+                            </ProtectedRoute>
+                          } />
+
+                          <Route path="/leave" element={
+                            <ProtectedRoute><NewAppLayout><Leave /></NewAppLayout></ProtectedRoute>
                           } />
                           
                           <Route path="/organization" element={

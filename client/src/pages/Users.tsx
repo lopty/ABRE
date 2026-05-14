@@ -63,11 +63,14 @@ const Users: React.FC = () => {
 
   // Role hierarchy and permissions
   const roleHierarchy = {
-    'Admin': ['Branch Manager', 'Coordinator', 'Employee', 'Intern'],
-    'Administrator': ['Branch Manager', 'Coordinator', 'Employee', 'Intern'],
+    'Admin': ['Branch Manager', 'Finance Manager', 'HR Manager', 'Coordinator', 'Employee', 'Intern'],
+    'Administrator': ['Branch Manager', 'Finance Manager', 'HR Manager', 'Coordinator', 'Employee', 'Intern'],
     'Branch Manager': ['Coordinator', 'Employee', 'Intern'],
     'Coordinator': ['Employee', 'Intern']
   };
+
+  // Roles that don't require a department assignment
+  const noDepartmentRoles = ['Branch Manager', 'Finance Manager', 'HR Manager'];
 
   const availableRoles = roleHierarchy[user?.role as keyof typeof roleHierarchy] || [];
 
@@ -127,7 +130,7 @@ const Users: React.FC = () => {
     setNewUser({
       ...newUser,
       role,
-      departmentId: role === 'Branch Manager' ? '' : newUser.departmentId
+      departmentId: noDepartmentRoles.includes(role) ? '' : newUser.departmentId
     });
   };
 
@@ -135,7 +138,7 @@ const Users: React.FC = () => {
     setEditUser({
       ...editUser,
       role,
-      departmentId: role === 'Branch Manager' ? '' : editUser.departmentId
+      departmentId: noDepartmentRoles.includes(role) ? '' : editUser.departmentId
     });
   };
 
@@ -149,8 +152,8 @@ const Users: React.FC = () => {
       return;
     }
     
-    // Validation: Branch Manager doesn't need department
-    if (newUser.role !== 'Branch Manager' && !newUser.departmentId) {
+    // Validation: Some roles don't need a department
+    if (!noDepartmentRoles.includes(newUser.role) && !newUser.departmentId) {
       toast.error('Please select a department');
       return;
     }

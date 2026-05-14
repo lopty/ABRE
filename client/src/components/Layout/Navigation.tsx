@@ -39,7 +39,8 @@ import {
   Heart,
   Video,
   Crown,
-  Megaphone
+  Megaphone,
+  DollarSign
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -185,12 +186,13 @@ const Navigation: React.FC = () => {
     if (isAdmin || isBranchManager || isCoordinator || isHRManager) {
       const peopleItems: any[] = [
         { id: 'users', label: 'Team Directory', href: '/users', icon: Users, color: 'light-blue' },
+        { id: 'leave', label: 'Leave',          href: '/leave', icon: Calendar, color: 'light-blue' },
       ];
       if (isAdmin || isBranchManager || isHRManager) {
         peopleItems.push(
-          { id: 'performance',      label: 'Performance', href: '/performance',      icon: Target, color: 'light-blue' },
-          { id: 'wellness-dashboard', label: 'Wellness',  href: '/wellness-dashboard', icon: Heart, color: 'light-blue' },
-          { id: 'all-complaints',   label: 'Complaints',  href: '/all-complaints',   icon: Shield, color: 'light-blue' },
+          { id: 'performance',        label: 'Performance', href: '/performance',        icon: Target,   color: 'light-blue' },
+          { id: 'wellness-dashboard', label: 'Wellness',    href: '/wellness-dashboard', icon: Heart,    color: 'light-blue' },
+          { id: 'all-complaints',     label: 'Complaints',  href: '/all-complaints',     icon: Shield,   color: 'light-blue' },
         );
       }
       structure.sections.people = {
@@ -201,16 +203,18 @@ const Navigation: React.FC = () => {
       };
     } else if (isEmployee) {
       structure.main.push(
-        { id: 'performance',        label: 'Performance',      href: '/performance',        icon: Target, color: 'vibrant-blue' },
-        { id: 'wellness-dashboard', label: 'Wellness Insights', href: '/wellness-dashboard', icon: Heart,  color: 'vibrant-pink' },
+        { id: 'leave',              label: 'Leave',            href: '/leave',              icon: Calendar, color: 'vibrant-blue' },
+        { id: 'performance',        label: 'Performance',      href: '/performance',        icon: Target,   color: 'vibrant-blue' },
+        { id: 'wellness-dashboard', label: 'Wellness Insights', href: '/wellness-dashboard', icon: Heart,   color: 'vibrant-pink' },
       );
     }
 
     // ── FINANCE & REPORTS ──
     if (isAdmin || isBranchManager || isFinanceManager || isCoordinator) {
       const financeItems: any[] = [
-        { id: 'reports',   label: 'Reports',   href: '/reports',   icon: FileText, color: 'light-blue' },
-        { id: 'analytics', label: 'Analytics', href: '/analytics', icon: BarChart3, color: 'light-blue' },
+        { id: 'finance',   label: 'Finance',   href: '/finance',   icon: DollarSign, color: 'light-blue' },
+        { id: 'reports',   label: 'Reports',   href: '/reports',   icon: FileText,   color: 'light-blue' },
+        { id: 'analytics', label: 'Analytics', href: '/analytics', icon: BarChart3,  color: 'light-blue' },
       ];
       if (isAdmin || isBranchManager) {
         financeItems.push(

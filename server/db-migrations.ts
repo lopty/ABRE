@@ -3,10 +3,53 @@ import { sql } from 'drizzle-orm';
 
 export async function runMigrations() {
   try {
+    // Branch branding columns
     await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS industry TEXT DEFAULT 'general'`);
     await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS logo TEXT DEFAULT ''`);
     await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS primary_color TEXT DEFAULT '#2563eb'`);
-    console.log('[Migrations] Branch schema up to date');
+
+    // Expenses table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS expenses (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        branch_id UUID REFERENCES branches(id) ON DELETE SET NULL,
+        created_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        amount DECIMAL(15,2) NOT NULL,
+        currency TEXT DEFAULT 'AED',
+        category TEXT NOT NULL DEFAULT 'general',
+        status TEXT NOT NULL DEFAULT 'pending',
+        date TIMESTAMP NOT NULL,
+        receipt_url TEXT,
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
+    // Time-off requests table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS time_off_requests (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type TEXT NOT NULL DEFAULT 'vacation',
+        start_date TIMESTAMP NOT NULL,
+        end_date TIMESTAMP NOT NULL,
+        total_days DECIMAL(4,1) NOT NULL,
+        reason TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        approved_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        approved_at TIMESTAMP,
+        rejection_reason TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
+    console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);
   }

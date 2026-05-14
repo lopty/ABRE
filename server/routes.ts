@@ -57,7 +57,7 @@ import { EmailAutomationService, type DeveloperActivity } from "./emailAutomatio
 import { EmailCampaignService } from "./emailCampaignService";
 import { db } from "./db";
 import { sql, eq, and, or, desc, asc, gte, inArray } from "drizzle-orm";
-import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES } from "../shared/schema";
+import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES } from "../shared/schema";
 import { BusinessEmailService, getBusinessEmailConfig, createBusinessEmailService, getEmailConversationHistory } from "./businessEmailService";
 import { AIService } from "./aiService";
 import * as calendarService from "./calendarService";
@@ -13181,6 +13181,161 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     } catch (error) {
       console.error('Delete inventory item error:', error);
       res.status(500).json({ message: 'Failed to delete property' });
+    }
+  });
+
+  // =====================================================
+  // EXPENSES ROUTES
+  // =====================================================
+
+  app.get('/api/expenses', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const items = await db.select().from(expenses)
+        .where(eq(expenses.organizationId, user.organizationId))
+        .orderBy(desc(expenses.date));
+      res.json(items);
+    } catch (error) {
+      console.error('Get expenses error:', error);
+      res.status(500).json({ message: 'Failed to fetch expenses' });
+    }
+  });
+
+  app.post('/api/expenses', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { title, description, amount, currency, category, status, date, receiptUrl, notes, branchId } = req.body;
+      if (!title || !amount || !date) return res.status(400).json({ message: 'title, amount, and date are required' });
+      const [item] = await db.insert(expenses).values({
+        organizationId: user.organizationId,
+        branchId: branchId || null,
+        createdByUserId: user.id,
+        title, description, amount: String(amount),
+        currency: currency || 'AED',
+        category: category || 'general',
+        status: status || 'pending',
+        date: new Date(date),
+        receiptUrl, notes,
+      }).returning();
+      res.status(201).json(item);
+    } catch (error) {
+      console.error('Create expense error:', error);
+      res.status(500).json({ message: 'Failed to create expense' });
+    }
+  });
+
+  app.put('/api/expenses/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { title, description, amount, currency, category, status, date, receiptUrl, notes, branchId } = req.body;
+      const updateData: any = { updatedAt: new Date() };
+      if (title !== undefined) updateData.title = title;
+      if (description !== undefined) updateData.description = description;
+      if (amount !== undefined) updateData.amount = String(amount);
+      if (currency !== undefined) updateData.currency = currency;
+      if (category !== undefined) updateData.category = category;
+      if (status !== undefined) updateData.status = status;
+      if (date !== undefined) updateData.date = new Date(date);
+      if (receiptUrl !== undefined) updateData.receiptUrl = receiptUrl;
+      if (notes !== undefined) updateData.notes = notes;
+      if (branchId !== undefined) updateData.branchId = branchId;
+      const [item] = await db.update(expenses).set(updateData)
+        .where(and(eq(expenses.id, req.params.id), eq(expenses.organizationId, user.organizationId)))
+        .returning();
+      if (!item) return res.status(404).json({ message: 'Expense not found' });
+      res.json(item);
+    } catch (error) {
+      console.error('Update expense error:', error);
+      res.status(500).json({ message: 'Failed to update expense' });
+    }
+  });
+
+  app.delete('/api/expenses/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [item] = await db.delete(expenses)
+        .where(and(eq(expenses.id, req.params.id), eq(expenses.organizationId, user.organizationId)))
+        .returning();
+      if (!item) return res.status(404).json({ message: 'Expense not found' });
+      res.json({ message: 'Expense deleted' });
+    } catch (error) {
+      console.error('Delete expense error:', error);
+      res.status(500).json({ message: 'Failed to delete expense' });
+    }
+  });
+
+  // =====================================================
+  // TIME-OFF / LEAVE REQUEST ROUTES
+  // =====================================================
+
+  app.get('/api/time-off-requests', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const isManager = ['Admin', 'Administrator', 'Branch Manager', 'HR Manager'].includes(user.role);
+      const items = isManager
+        ? await db.select().from(timeOffRequests).where(eq(timeOffRequests.organizationId, user.organizationId)).orderBy(desc(timeOffRequests.createdAt))
+        : await db.select().from(timeOffRequests).where(and(eq(timeOffRequests.organizationId, user.organizationId), eq(timeOffRequests.userId, user.id))).orderBy(desc(timeOffRequests.createdAt));
+      res.json(items);
+    } catch (error) {
+      console.error('Get time-off requests error:', error);
+      res.status(500).json({ message: 'Failed to fetch leave requests' });
+    }
+  });
+
+  app.post('/api/time-off-requests', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { type, startDate, endDate, totalDays, reason } = req.body;
+      if (!type || !startDate || !endDate || !totalDays) return res.status(400).json({ message: 'type, startDate, endDate, and totalDays are required' });
+      const [item] = await db.insert(timeOffRequests).values({
+        organizationId: user.organizationId,
+        userId: user.id,
+        type,
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
+        totalDays: String(totalDays),
+        reason,
+        status: 'pending',
+      }).returning();
+      res.status(201).json(item);
+    } catch (error) {
+      console.error('Create time-off request error:', error);
+      res.status(500).json({ message: 'Failed to create leave request' });
+    }
+  });
+
+  app.put('/api/time-off-requests/:id/status', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const isManager = ['Admin', 'Administrator', 'Branch Manager', 'HR Manager'].includes(user.role);
+      if (!isManager) return res.status(403).json({ message: 'Not authorized to approve/reject leave requests' });
+      const { status, rejectionReason } = req.body;
+      if (!['approved', 'rejected', 'cancelled'].includes(status)) return res.status(400).json({ message: 'Invalid status' });
+      const updateData: any = { status, updatedAt: new Date() };
+      if (status === 'approved') { updateData.approvedBy = user.id; updateData.approvedAt = new Date(); }
+      if (status === 'rejected' && rejectionReason) updateData.rejectionReason = rejectionReason;
+      const [item] = await db.update(timeOffRequests).set(updateData)
+        .where(and(eq(timeOffRequests.id, req.params.id), eq(timeOffRequests.organizationId, user.organizationId)))
+        .returning();
+      if (!item) return res.status(404).json({ message: 'Leave request not found' });
+      res.json(item);
+    } catch (error) {
+      console.error('Update time-off request error:', error);
+      res.status(500).json({ message: 'Failed to update leave request' });
+    }
+  });
+
+  app.delete('/api/time-off-requests/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [item] = await db.delete(timeOffRequests)
+        .where(and(eq(timeOffRequests.id, req.params.id), eq(timeOffRequests.organizationId, user.organizationId)))
+        .returning();
+      if (!item) return res.status(404).json({ message: 'Leave request not found' });
+      res.json({ message: 'Leave request deleted' });
+    } catch (error) {
+      console.error('Delete time-off request error:', error);
+      res.status(500).json({ message: 'Failed to delete leave request' });
     }
   });
 
