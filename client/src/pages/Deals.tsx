@@ -575,18 +575,40 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
             {dealCommissions.length === 0 && !showCommissionForm && (
               <p className="text-xs text-[var(--theme-text-dim)]">No commissions recorded.</p>
             )}
-            {dealCommissions.map(c => (
-              <div key={c.id} className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] mb-2">
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-[var(--theme-text-primary)]">AED {parseFloat(c.totalCommission).toLocaleString()}</span>
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${c.status === 'paid' ? 'bg-emerald-500/10 text-emerald-400' : c.status === 'invoiced' ? 'bg-amber-500/10 text-amber-400' : 'bg-white/[0.05] text-[var(--theme-text-muted)]'}`}>
-                    {c.status}
-                  </span>
+            {dealCommissions.map(c => {
+              const canMarkPaid = ['Admin','Organization Owner','Finance Manager'].includes(currentUser?.role ?? '');
+              const statusColor = c.status === 'paid' ? 'bg-emerald-500/10 text-emerald-400' : c.status === 'invoiced' ? 'bg-amber-500/10 text-amber-400' : 'bg-white/[0.05] text-[var(--theme-text-muted)]';
+              return (
+                <div key={c.id} className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] mb-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-[var(--theme-text-primary)]">AED {parseFloat(c.totalCommission).toLocaleString()}</span>
+                    {canMarkPaid ? (
+                      <select
+                        className={`text-xs px-2 py-0.5 rounded-full border-0 cursor-pointer font-medium ${statusColor} bg-transparent`}
+                        value={c.status}
+                        onChange={e => {
+                          const newStatus = e.target.value;
+                          const body: any = { status: newStatus };
+                          if (newStatus === 'paid') body.paymentDate = new Date().toISOString();
+                          apiRequest(`/api/commissions/${c.id}`, { method: 'PUT', body: JSON.stringify(body) })
+                            .then(() => queryClient.invalidateQueries({ queryKey: ['/api/commissions'] }))
+                            .catch(() => toast.error('Failed to update status'));
+                        }}
+                      >
+                        <option value="expected">Expected</option>
+                        <option value="invoiced">Invoiced</option>
+                        <option value="paid">Paid ✓</option>
+                      </select>
+                    ) : (
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${statusColor}`}>{c.status}</span>
+                    )}
+                  </div>
+                  {c.agentShare && <p className="text-xs text-[var(--theme-text-dim)] mt-1">Agent: {c.agentShare}% · Company: {c.companyShare ?? '—'}%</p>}
+                  {c.notes && <p className="text-xs text-[var(--theme-text-dim)] mt-0.5">{c.notes}</p>}
                 </div>
-                {c.notes && <p className="text-xs text-[var(--theme-text-dim)] mt-1">{c.notes}</p>}
-              </div>
-            ))}
-            {showCommissionForm && <CommissionForm dealId={dealId} onDone={() => setShowCommissionForm(false)} />}
+              );
+            })}
+            {showCommissionForm && <CommissionForm dealId={dealId} onDone={() => setShowCommissionForm(false)} canMarkPaid={['Admin','Organization Owner','Finance Manager'].includes(currentUser?.role ?? '')} />}
           </div>
 
           {/* Payments */}
@@ -1112,7 +1134,7 @@ function PaymentTracker({ dealId, dealValue, currency }: { dealId: string; dealV
 }
 
 // ─── Commission Form ──────────────────────────────────────────────────────────
-function CommissionForm({ dealId, onDone }: { dealId: string; onDone: () => void }) {
+function CommissionForm({ dealId, onDone, canMarkPaid = false }: { dealId: string; onDone: () => void; canMarkPaid?: boolean }) {
   const [form, setForm] = useState({ dealId, totalCommission: '', companyShare: '', agentShare: '', referralShare: '', status: 'expected', notes: '' });
   const create = useMutation({
     mutationFn: (data: typeof form) => apiRequest('/api/commissions', { method: 'POST', body: JSON.stringify(data) }),
@@ -1127,8 +1149,11 @@ function CommissionForm({ dealId, onDone }: { dealId: string; onDone: () => void
         <div><label className={label}>Total Commission (AED)</label><input className={input} type="number" value={form.totalCommission} onChange={e => setForm(f => ({ ...f, totalCommission: e.target.value }))} /></div>
         <div><label className={label}>Status</label>
           <select className={input} value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
-            <option value="expected">Expected</option><option value="invoiced">Invoiced</option><option value="paid">Paid</option>
+            <option value="expected">Expected</option>
+            <option value="invoiced">Invoiced</option>
+            {canMarkPaid && <option value="paid">Paid</option>}
           </select>
+          {!canMarkPaid && <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">Finance Manager or Admin can mark as Paid.</p>}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2">
