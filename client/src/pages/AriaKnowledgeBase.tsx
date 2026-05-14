@@ -140,6 +140,37 @@ export default function AriaKnowledgeBase() {
     setActiveTab(getTabFromUrl());
   }, [location.search]);
 
+  const { data: allBranches = [] } = useQuery<any[]>({
+    queryKey: ['/api/branches'],
+    queryFn: () => apiRequest('/api/branches'),
+  });
+
+  const userBranch = user?.branchId ? allBranches.find((b: any) => b.id === user.branchId) : null;
+  const branchIndustry: string = userBranch?.industry || '';
+
+  const isAdmin = ['Admin', 'Organization Owner'].includes(user?.role || '');
+  const isGroupLevel = !user?.branchId;
+
+  const allTabs: { id: TabType; label: string; icon: any }[] = [
+    { id: 'knowledge', label: 'Knowledge', icon: BookOpen },
+    { id: 'sources', label: 'Inventory Sources', icon: Database },
+    { id: 'inventory', label: 'Real Estate', icon: Package },
+    { id: 'fleet', label: 'Car Rental', icon: Car },
+  ];
+
+  const tabs = allTabs.filter(tab => {
+    if (isAdmin || isGroupLevel) return true;
+    if (tab.id === 'inventory' || tab.id === 'sources') return branchIndustry === 'real_estate';
+    if (tab.id === 'fleet') return branchIndustry === 'car_rental';
+    return true;
+  });
+
+  useEffect(() => {
+    if (tabs.length > 0 && !tabs.find(t => t.id === activeTab)) {
+      setActiveTab('knowledge');
+    }
+  }, [branchIndustry, tabs.length]);
+
   const isManager = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
 
   if (!isManager) {
@@ -153,13 +184,6 @@ export default function AriaKnowledgeBase() {
       </div>
     );
   }
-
-  const tabs: { id: TabType; label: string; icon: any }[] = [
-    { id: 'knowledge', label: 'Knowledge', icon: BookOpen },
-    { id: 'sources', label: 'Inventory Sources', icon: Database },
-    { id: 'inventory', label: 'Real Estate', icon: Package },
-    { id: 'fleet', label: 'Car Rental', icon: Car },
-  ];
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--theme-bg-secondary)' }}>
