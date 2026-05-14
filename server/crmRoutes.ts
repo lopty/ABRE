@@ -350,7 +350,8 @@ router.post('/clients', requireCRMAccess, async (req: any, res) => {
       organizationId: user.organizationId,
       createdByUserId: user.id,
       leadTemperature: req.body.leadTemperature || 'cold',
-      tags: req.body.tags || []
+      tags: req.body.tags || [],
+      contactType: req.body.contactType || 'client'
     };
     
     console.log('Data to validate:', clientDataToValidate);

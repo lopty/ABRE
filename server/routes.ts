@@ -57,7 +57,7 @@ import { EmailAutomationService, type DeveloperActivity } from "./emailAutomatio
 import { EmailCampaignService } from "./emailCampaignService";
 import { db } from "./db";
 import { sql, eq, and, or, desc, asc, gte, inArray } from "drizzle-orm";
-import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, externalAgents, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, maintenanceTickets, rentalPayments, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
+import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, externalAgents, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, maintenanceTickets, rentalPayments, documents, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
 import { BusinessEmailService, getBusinessEmailConfig, createBusinessEmailService, getEmailConversationHistory } from "./businessEmailService";
 import { AIService } from "./aiService";
 import * as calendarService from "./calendarService";
@@ -13788,6 +13788,190 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     } catch (error) {
       console.error('Delete expense error:', error);
       res.status(500).json({ message: 'Failed to delete expense' });
+    }
+  });
+
+  // =====================================================
+  // DOCUMENTS ROUTES (Quotations, Invoices, Maintenance Invoices)
+  // =====================================================
+
+  // GET /api/documents — list all documents for the org
+  app.get('/api/documents', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const rows = await db
+        .select({
+          id: documents.id,
+          organizationId: documents.organizationId,
+          branchId: documents.branchId,
+          dealId: documents.dealId,
+          clientId: documents.clientId,
+          documentType: documents.documentType,
+          status: documents.status,
+          documentNumber: documents.documentNumber,
+          subject: documents.subject,
+          lineItems: documents.lineItems,
+          subtotal: documents.subtotal,
+          vatTotal: documents.vatTotal,
+          grandTotal: documents.grandTotal,
+          currency: documents.currency,
+          notes: documents.notes,
+          terms: documents.terms,
+          validUntil: documents.validUntil,
+          dueDate: documents.dueDate,
+          sentAt: documents.sentAt,
+          createdByUserId: documents.createdByUserId,
+          createdAt: documents.createdAt,
+          updatedAt: documents.updatedAt,
+        })
+        .from(documents)
+        .where(eq(documents.organizationId, user.organizationId))
+        .orderBy(desc(documents.createdAt));
+      res.json(rows);
+    } catch (err) {
+      console.error('GET /api/documents error:', err);
+      res.status(500).json({ message: 'Failed to fetch documents' });
+    }
+  });
+
+  // GET /api/documents/next-number — get next auto-generated document number
+  app.get('/api/documents/next-number', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const docType = (req.query.type as string) || 'quotation';
+      const prefix = docType === 'quotation' ? 'QUO' : docType === 'invoice' ? 'INV' : 'MAIN';
+      const year = new Date().getFullYear();
+      const existing = await db
+        .select({ documentNumber: documents.documentNumber })
+        .from(documents)
+        .where(
+          and(
+            eq(documents.organizationId, user.organizationId),
+            eq(documents.documentType, docType)
+          )
+        );
+      const nums = existing
+        .map(r => {
+          const m = r.documentNumber.match(/-(\d+)$/);
+          return m ? parseInt(m[1]) : 0;
+        })
+        .filter(n => !isNaN(n));
+      const next = nums.length ? Math.max(...nums) + 1 : 1;
+      res.json({ documentNumber: `${prefix}-${year}-${String(next).padStart(3, '0')}` });
+    } catch (err) {
+      console.error('GET /api/documents/next-number error:', err);
+      res.status(500).json({ message: 'Failed to generate document number' });
+    }
+  });
+
+  // GET /api/documents/:id — single document
+  app.get('/api/documents/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [doc] = await db
+        .select()
+        .from(documents)
+        .where(and(eq(documents.id, req.params.id), eq(documents.organizationId, user.organizationId)));
+      if (!doc) return res.status(404).json({ message: 'Document not found' });
+      res.json(doc);
+    } catch (err) {
+      console.error('GET /api/documents/:id error:', err);
+      res.status(500).json({ message: 'Failed to fetch document' });
+    }
+  });
+
+  // POST /api/documents — create document
+  app.post('/api/documents', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const data = { ...req.body, organizationId: user.organizationId, createdByUserId: user.id };
+      const [doc] = await db.insert(documents).values(data).returning();
+      res.status(201).json(doc);
+    } catch (err) {
+      console.error('POST /api/documents error:', err);
+      res.status(500).json({ message: 'Failed to create document' });
+    }
+  });
+
+  // PUT /api/documents/:id — update document
+  app.put('/api/documents/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { id, organizationId, createdByUserId, createdAt, ...data } = req.body;
+      const [doc] = await db
+        .update(documents)
+        .set({ ...data, updatedAt: new Date() })
+        .where(and(eq(documents.id, req.params.id), eq(documents.organizationId, user.organizationId)))
+        .returning();
+      if (!doc) return res.status(404).json({ message: 'Document not found' });
+      res.json(doc);
+    } catch (err) {
+      console.error('PUT /api/documents/:id error:', err);
+      res.status(500).json({ message: 'Failed to update document' });
+    }
+  });
+
+  // DELETE /api/documents/:id — delete document
+  app.delete('/api/documents/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      await db
+        .delete(documents)
+        .where(and(eq(documents.id, req.params.id), eq(documents.organizationId, user.organizationId)));
+      res.json({ message: 'Document deleted' });
+    } catch (err) {
+      console.error('DELETE /api/documents/:id error:', err);
+      res.status(500).json({ message: 'Failed to delete document' });
+    }
+  });
+
+  // POST /api/documents/:id/send — send document via email
+  app.post('/api/documents/:id/send', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [doc] = await db
+        .select()
+        .from(documents)
+        .where(and(eq(documents.id, req.params.id), eq(documents.organizationId, user.organizationId)));
+      if (!doc) return res.status(404).json({ message: 'Document not found' });
+
+      const { toEmail, toName, emailBody, htmlContent } = req.body;
+      if (!toEmail) return res.status(400).json({ message: 'Recipient email is required' });
+
+      const typeLabel = doc.documentType === 'quotation' ? 'Quotation'
+        : doc.documentType === 'invoice' ? 'Invoice'
+        : 'Maintenance Invoice';
+
+      const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 700px; margin: 0 auto;">
+          <p style="color:#333;">${emailBody || `Please find attached your ${typeLabel} ${doc.documentNumber}.`}</p>
+          <hr style="border:none;border-top:1px solid #eee;margin:24px 0;" />
+          ${htmlContent || ''}
+          <hr style="border:none;border-top:1px solid #eee;margin:24px 0;" />
+          <p style="font-size:12px;color:#888;">This document was sent via ABRE — Al Basel Real Estate Brokers</p>
+        </div>`;
+
+      const { sendEmail } = await import('./mailgun');
+      const fromDomain = process.env.MAILGUN_DOMAIN || 'mg.example.com';
+      const sent = await sendEmail({
+        to: toEmail,
+        from: `ABRE Documents <noreply@${fromDomain}>`,
+        subject: `${typeLabel}: ${doc.documentNumber}${doc.subject ? ' — ' + doc.subject : ''}`,
+        html,
+      });
+
+      if (!sent) return res.status(500).json({ message: 'Failed to send email — check Mailgun config' });
+
+      // Mark as sent
+      await db
+        .update(documents)
+        .set({ status: 'sent', sentAt: new Date(), updatedAt: new Date() })
+        .where(eq(documents.id, doc.id));
+
+      res.json({ message: 'Document sent successfully' });
+    } catch (err) {
+      console.error('POST /api/documents/:id/send error:', err);
+      res.status(500).json({ message: 'Failed to send document' });
     }
   });
 

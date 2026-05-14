@@ -20,6 +20,7 @@ import {
   UsersThree,
   TreeStructure,
   Car,
+  FileDashed,
 } from '@phosphor-icons/react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -64,6 +65,7 @@ const ADMIN_NAV: NavItem[] = [
     label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
     subItems: [
       { label: 'Finance',   path: '/finance'   },
+      { label: 'Documents', path: '/documents' },
       { label: 'Reports',   path: '/reports'   },
       { label: 'Analytics', path: '/analytics' },
     ],
@@ -108,6 +110,7 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
     label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
     subItems: [
       { label: 'Finance',   path: '/finance'   },
+      { label: 'Documents', path: '/documents' },
       { label: 'Reports',   path: '/reports'   },
       { label: 'Analytics', path: '/analytics' },
     ],
@@ -163,6 +166,7 @@ const FINANCE_MANAGER_NAV: NavItem[] = [
     label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
     subItems: [
       { label: 'Finance',   path: '/finance'   },
+      { label: 'Documents', path: '/documents' },
       { label: 'Reports',   path: '/reports'   },
       { label: 'Analytics', path: '/analytics' },
     ],
@@ -243,8 +247,9 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     items.push({
       label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
       subItems: [
-        { label: 'Finance', path: '/finance' },
-        { label: 'Reports', path: '/reports' },
+        { label: 'Finance',   path: '/finance'   },
+        { label: 'Documents', path: '/documents' },
+        { label: 'Reports',   path: '/reports'   },
       ],
     });
   }

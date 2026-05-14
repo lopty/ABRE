@@ -40,6 +40,7 @@ import BehaviorAnalytics from './pages/BehaviorAnalytics';
 import Finance from './pages/Finance';
 import Leave from './pages/Leave';
 import Fleet from './pages/Fleet';
+import Documents from './pages/Documents';
 
 import MobileFloatingMenu from './components/MobileFloatingMenu';
 import { useAuth } from './contexts/AuthContext';
@@ -231,6 +232,10 @@ function App() {
 
                           <Route path="/fleet" element={
                             <ProtectedRoute><NewAppLayout><Fleet /></NewAppLayout></ProtectedRoute>
+                          } />
+
+                          <Route path="/documents" element={
+                            <ProtectedRoute><NewAppLayout><Documents /></NewAppLayout></ProtectedRoute>
                           } />
 
                           <Route path="/leave" element={

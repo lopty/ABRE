@@ -350,6 +350,37 @@ export async function runMigrations() {
     // Overage rate per km for mileage calculations
     await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS overage_rate_per_km DECIMAL(10,2) DEFAULT 1.00`);
 
+    // CRM contact type
+    await db.execute(sql`ALTER TABLE clients ADD COLUMN IF NOT EXISTS contact_type TEXT DEFAULT 'client'`);
+
+    // Documents (quotations, invoices, maintenance invoices)
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS documents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        branch_id UUID REFERENCES branches(id) ON DELETE SET NULL,
+        deal_id UUID REFERENCES deals(id) ON DELETE SET NULL,
+        client_id UUID REFERENCES clients(id) ON DELETE SET NULL,
+        document_type TEXT NOT NULL DEFAULT 'quotation',
+        status TEXT NOT NULL DEFAULT 'draft',
+        document_number TEXT NOT NULL,
+        subject TEXT NOT NULL DEFAULT '',
+        line_items JSONB DEFAULT '[]',
+        subtotal DECIMAL(15,2) DEFAULT 0,
+        vat_total DECIMAL(15,2) DEFAULT 0,
+        grand_total DECIMAL(15,2) DEFAULT 0,
+        currency TEXT DEFAULT 'AED',
+        notes TEXT,
+        terms TEXT,
+        valid_until TIMESTAMP,
+        due_date TIMESTAMP,
+        sent_at TIMESTAMP,
+        created_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
     // External agents (off-system referrers/brokers for commission tracking)
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS external_agents (

@@ -161,7 +161,8 @@ const CRM: React.FC = () => {
     reachOutChannels: [] as string[],
     notes: '',
     leadTemperature: 'cold' as 'hot' | 'cold',
-    tags: [] as string[]
+    tags: [] as string[],
+    contactType: 'client' as string
   });
   
   // Assignment form
@@ -256,7 +257,8 @@ const CRM: React.FC = () => {
         reachOutChannels: [],
         notes: '',
         leadTemperature: 'cold',
-        tags: []
+        tags: [],
+        contactType: 'client'
       });
     }
   }, [showCreateModal, showEditModal]);
@@ -570,7 +572,8 @@ const CRM: React.FC = () => {
       reachOutChannels: [] as string[],
       notes: '',
       leadTemperature: 'cold' as 'hot' | 'cold',
-      tags: [] as string[]
+      tags: [] as string[],
+      contactType: 'client'
     });
     setShowCreateModal(true);
   };
@@ -595,7 +598,8 @@ const CRM: React.FC = () => {
       reachOutChannels: client.reachOutChannels || [],
       notes: client.notes || '',
       leadTemperature: client.leadTemperature || 'cold',
-      tags: client.tags || []
+      tags: client.tags || [],
+      contactType: client.contactType || 'client'
     });
     setShowEditModal(true);
   };
@@ -2167,6 +2171,24 @@ const CRM: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
+
+              <div>
+                <label htmlFor="contactType" className="block text-sm font-medium text-gray-300 mb-1">
+                  Contact Type
+                </label>
+                <select
+                  id="contactType"
+                  value={formData.contactType}
+                  onChange={(e) => setFormData({ ...formData, contactType: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="client">Client</option>
+                  <option value="maintenance_partner">Maintenance Partner</option>
+                  <option value="vendor">Vendor</option>
+                  <option value="supplier">Supplier</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -2420,6 +2442,24 @@ const CRM: React.FC = () => {
                 </div>
               </div>
               
+              <div>
+                <label htmlFor="edit-contactType" className="block text-sm font-medium text-gray-300 mb-2">
+                  Contact Type
+                </label>
+                <select
+                  id="edit-contactType"
+                  value={formData.contactType}
+                  onChange={(e) => setFormData({ ...formData, contactType: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                >
+                  <option value="client">Client</option>
+                  <option value="maintenance_partner">Maintenance Partner</option>
+                  <option value="vendor">Vendor</option>
+                  <option value="supplier">Supplier</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
               <div>
                 <label htmlFor="edit-dealDescription" className="block text-sm font-medium text-gray-300 mb-2">
                   Deal Description

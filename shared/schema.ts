@@ -1531,6 +1531,17 @@ export function getIndustryStageLabel(industry: string, stage: string): string {
 export const INDUSTRY_ORDER: IndustryKey[] = ['real_estate', 'car_rental', 'travel_tour', 'holding', 'general'];
 
 // CRM System Tables
+// Contact types for CRM clients
+export const CONTACT_TYPES = ['client', 'maintenance_partner', 'vendor', 'supplier', 'other'] as const;
+export type ContactType = typeof CONTACT_TYPES[number];
+export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
+  client: 'Client',
+  maintenance_partner: 'Maintenance Partner',
+  vendor: 'Vendor',
+  supplier: 'Supplier',
+  other: 'Other',
+};
+
 export const clients = pgTable("clients", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -1540,6 +1551,7 @@ export const clients = pgTable("clients", {
   address: text("address"),
   country: text("country"), // For country filtering
   industry: text("industry"),
+  contactType: text("contact_type").default("client"), // CONTACT_TYPES
   value: decimal("value", { precision: 15, scale: 2 }).default("0"), // Expected/estimated value
   currency: text("currency").notNull().default("USD"), // Currency for the deal value
   status: text("status").notNull().default("lead"), // lead, prospect, active, inactive, not_qualified
@@ -1715,6 +1727,52 @@ export const commissions = pgTable("commissions", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
+
+// ==================
+// DOCUMENTS TABLE
+// ==================
+
+export const DOCUMENT_TYPES = ['quotation', 'invoice', 'maintenance_invoice'] as const;
+export type DocumentType = typeof DOCUMENT_TYPES[number];
+export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
+  quotation: 'Quotation',
+  invoice: 'Invoice',
+  maintenance_invoice: 'Maintenance Invoice',
+};
+export const DOCUMENT_STATUSES = ['draft', 'sent', 'accepted', 'rejected', 'paid'] as const;
+export type DocumentStatus = typeof DOCUMENT_STATUSES[number];
+export const DOCUMENT_STATUS_LABELS: Record<DocumentStatus, string> = {
+  draft: 'Draft', sent: 'Sent', accepted: 'Accepted', rejected: 'Rejected', paid: 'Paid',
+};
+
+export const documents = pgTable("documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  dealId: uuid("deal_id").references(() => deals.id, { onDelete: "set null" }),
+  clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
+  documentType: text("document_type").notNull().default("quotation"),
+  status: text("status").notNull().default("draft"),
+  documentNumber: text("document_number").notNull(),
+  subject: text("subject").notNull().default(""),
+  lineItems: jsonb("line_items").default([]),
+  subtotal: decimal("subtotal", { precision: 15, scale: 2 }).default("0"),
+  vatTotal: decimal("vat_total", { precision: 15, scale: 2 }).default("0"),
+  grandTotal: decimal("grand_total", { precision: 15, scale: 2 }).default("0"),
+  currency: text("currency").default("AED"),
+  notes: text("notes"),
+  terms: text("terms"),
+  validUntil: timestamp("valid_until"),
+  dueDate: timestamp("due_date"),
+  sentAt: timestamp("sent_at"),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertDocumentSchema = createInsertSchema(documents).omit({ id: true, createdAt: true, updatedAt: true });
+export type Document = typeof documents.$inferSelect;
+export type InsertDocument = z.infer<typeof insertDocumentSchema>;
 
 // ==================
 // EXPENSES TABLE
