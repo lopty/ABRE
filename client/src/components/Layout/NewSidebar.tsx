@@ -41,7 +41,6 @@ const ADMIN_NAV: NavItem[] = [
     label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
       { label: 'Clients', path: '/crm'   },
-      { label: 'Leads',   path: '/leads' },
       { label: 'Deals',   path: '/deals' },
     ],
   },
@@ -86,7 +85,6 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
     label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
       { label: 'Clients', path: '/crm'   },
-      { label: 'Leads',   path: '/leads' },
       { label: 'Deals',   path: '/deals' },
     ],
   },
@@ -128,7 +126,6 @@ const COORDINATOR_NAV: NavItem[] = [
     label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
       { label: 'Clients', path: '/crm'   },
-      { label: 'Leads',   path: '/leads' },
       { label: 'Deals',   path: '/deals' },
     ],
   },
@@ -198,7 +195,7 @@ const HR_MANAGER_NAV: NavItem[] = [
 const EMPLOYEE_NAV: NavItem[] = [
   { label: 'Dashboard', path: '/dashboard',                     icon: <House size={16} />        },
   { label: 'Clients',   path: '/crm',                          icon: <AddressBook size={16} />  },
-  { label: 'Leads',     path: '/leads',                        icon: <FunnelSimple size={16} /> },
+  { label: 'Deals',     path: '/deals',                        icon: <Handshake size={16} />    },
   { label: 'Tasks',     path: '/tasks',                        icon: <CheckSquare size={16} />  },
   { label: 'Calendar',  path: '/calendar',                     icon: <CalendarBlank size={16} />},
   { label: 'Inventory', path: '/aria-knowledge?tab=inventory',  icon: <Package size={16} />      },
@@ -219,7 +216,6 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
       label: 'Customers', icon: <UsersThree size={16} />, group: true,
       subItems: [
         { label: 'Clients', path: '/crm'   },
-        { label: 'Leads',   path: '/leads' },
         { label: 'Deals',   path: '/deals' },
       ],
     });

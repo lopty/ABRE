@@ -8,6 +8,7 @@ import {
   insertClientInteractionSchema,
   insertReachOutAttemptSchema,
   clients,
+  deals,
   type Client,
   type ClientInteraction,
   type ReachOutAttempt,
@@ -69,8 +70,7 @@ router.get('/stats', async (req: any, res) => {
   try {
     const user = req.user;
     let clients: Client[];
-    
-    // Role-based client filtering — mirrors GET /clients
+
     if (['Admin', 'Organization Owner'].includes(user.role)) {
       clients = await storage.getAllClients(user.organizationId);
     } else if (user.role === 'Branch Manager') {
@@ -82,21 +82,59 @@ router.get('/stats', async (req: any, res) => {
     } else {
       clients = await storage.getClientsByUser(user.id);
     }
-    
+
+    const clientIds = clients.map(c => c.id);
+
+    const WON_STAGES = new Set([
+      'closed_won', 'closed', 'commission_received', 'commission_paid',
+      'payment_received', 'tickets_issued', 'voucher_issued', 'visa_approved',
+    ]);
+    const LOST_STAGES = new Set(['closed_lost']);
+
+    let activeClientIds = new Set<string>();
+    let wonClientIds = new Set<string>();
+    let totalDealValue = 0;
+
+    if (clientIds.length > 0) {
+      const { inArray } = await import('drizzle-orm');
+      const clientDeals = await db
+        .select({
+          clientId: deals.clientId,
+          stage: deals.stage,
+          dealValue: deals.dealValue,
+          finalPrice: deals.finalPrice,
+        })
+        .from(deals)
+        .where(
+          and(
+            eq(deals.organizationId, user.organizationId),
+            inArray(deals.clientId, clientIds)
+          )
+        );
+
+      for (const d of clientDeals) {
+        if (!LOST_STAGES.has(d.stage)) {
+          activeClientIds.add(d.clientId);
+          const val = parseFloat((d.finalPrice ?? d.dealValue ?? '0') as string) || 0;
+          totalDealValue += val;
+        }
+        if (WON_STAGES.has(d.stage)) {
+          wonClientIds.add(d.clientId);
+        }
+      }
+    }
+
+    const clientValue = clients.reduce((sum, c) => sum + parseFloat(c.value || '0'), 0);
+
     const stats = {
       totalClients: clients.length,
-      activeClients: clients.filter(c => c.status === 'active').length,
-      totalValue: clients.reduce((sum, c) => sum + parseFloat(c.value || '0'), 0),
-      monthlyRevenue: clients
-        .filter(c => {
-          const createdDate = new Date(c.createdAt || '');
-          const now = new Date();
-          return createdDate.getMonth() === now.getMonth() && 
-                 createdDate.getFullYear() === now.getFullYear();
-        })
-        .reduce((sum, c) => sum + parseFloat(c.value || '0'), 0)
+      activeClients: activeClientIds.size,
+      totalValue: totalDealValue > 0 ? totalDealValue : clientValue,
+      conversionRate: clients.length > 0
+        ? Math.round((wonClientIds.size / clients.length) * 100)
+        : 0,
     };
-    
+
     res.json(stats);
   } catch (error) {
     console.error('Error fetching CRM stats:', error);

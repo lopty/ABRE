@@ -1198,7 +1198,7 @@ const CRM: React.FC = () => {
                   <div className="flex items-center mt-2">
                     <div style={{ width: '4px', height: '16px', backgroundColor: '#1877f2', marginRight: '8px', borderRadius: '2px' }}></div>
                     <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
-                      {stats.totalClients > 0 ? Math.round((stats.activeClients / stats.totalClients) * 100) : 0}%
+                      {stats.conversionRate ?? (stats.totalClients > 0 ? Math.round((stats.activeClients / stats.totalClients) * 100) : 0)}%
                     </span>
                   </div>
                 </div>
