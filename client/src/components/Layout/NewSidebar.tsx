@@ -295,10 +295,8 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     items.push({ label: 'Org Structure', path: '/organization', icon: <Buildings size={20} /> });
   }
 
-  // ── Inventory for sales ──────────────────────────────────────────
-  if (hasSales) {
-    items.push({ label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> });
-  }
+  // ── Inventory (universal — every department member can browse listings) ──
+  items.push({ label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> });
 
   return items;
 }

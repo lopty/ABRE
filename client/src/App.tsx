@@ -223,7 +223,7 @@ function App() {
                           } />
 
                           <Route path="/finance" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Finance Manager']}>
+                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Finance Manager', 'Coordinator']}>
                               <NewAppLayout><Finance /></NewAppLayout>
                             </ProtectedRoute>
                           } />
@@ -233,7 +233,7 @@ function App() {
                           } />
                           
                           <Route path="/organization" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'Manager']}>
+                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'Manager', 'Coordinator']}>
                               <NewAppLayout><OrgStructureCanvas /></NewAppLayout>
                             </ProtectedRoute>
                           } />
@@ -247,7 +247,7 @@ function App() {
                           } />
                           
                           <Route path="/aria-knowledge" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator']}>
+                            <ProtectedRoute>
                               <NewAppLayout><AriaKnowledgeBase /></NewAppLayout>
                             </ProtectedRoute>
                           } />
