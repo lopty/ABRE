@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq, and, or, desc, sql, isNotNull, inArray } from "drizzle-orm";
+import { eq, and, or, ne, desc, sql, isNotNull, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
   users,
@@ -169,6 +169,7 @@ import {
   type FeedbackNotification,
   type InsertFeedbackNotification,
   clients,
+  deals,
   clientInteractions,
   type Client,
   type InsertClient,
@@ -526,6 +527,7 @@ export interface IStorage {
   getClientsByBranch(branchId: string): Promise<Client[]>;
   getClientsByDepartment(departmentId: string): Promise<Client[]>;
   getClientsByUser(userId: string): Promise<Client[]>;
+  getClientsByDeal(organizationId: string): Promise<Client[]>;
   createClient(clientData: InsertClient): Promise<Client>;
   assignClient(clientId: string, userId: string | null): Promise<Client>;
   updateClient(clientId: string, updates: Partial<Client>): Promise<Client | null>;
@@ -4777,10 +4779,21 @@ export class DatabaseStorage implements IStorage {
         assignedUser: users
       }).from(clients)
         .leftJoin(users, eq(clients.assignedUserId, users.id))
-        .where(eq(clients.assignedUserId, userId))
+        .where(or(
+          eq(clients.assignedUserId, userId),
+          eq(clients.createdByUserId, userId)
+        ))
         .orderBy(desc(clients.createdAt));
       
-      return result.map(row => ({
+      // Deduplicate (client could match both conditions)
+      const seen = new Set<string>();
+      const unique = result.filter(row => {
+        if (seen.has(row.client.id)) return false;
+        seen.add(row.client.id);
+        return true;
+      });
+
+      return unique.map(row => ({
         ...row.client,
         assignedUserName: row.assignedUser?.name || null,
         assignedUser: row.assignedUser ? {
@@ -4790,6 +4803,46 @@ export class DatabaseStorage implements IStorage {
       }));
     } catch (error) {
       console.error('Error getting clients by user:', error);
+      return [];
+    }
+  }
+
+  async getClientsByDeal(organizationId: string): Promise<Client[]> {
+    try {
+      const assignedByUser = alias(users, 'assignedByUser');
+      const result = await db.selectDistinct({
+        client: clients,
+        assignedUser: users,
+        assignedByUser: assignedByUser
+      }).from(clients)
+        .innerJoin(deals, and(
+          eq(deals.clientId, clients.id),
+          ne(deals.stage, 'closed_lost')
+        ))
+        .leftJoin(users, eq(clients.assignedUserId, users.id))
+        .leftJoin(assignedByUser, eq(clients.assignedByUserId, assignedByUser.id))
+        .where(eq(clients.organizationId, organizationId))
+        .orderBy(desc(clients.createdAt));
+
+      // Deduplicate by client id (a client could have multiple deals)
+      const seen = new Set<string>();
+      const unique = result.filter(row => {
+        if (seen.has(row.client.id)) return false;
+        seen.add(row.client.id);
+        return true;
+      });
+
+      return unique.map(row => ({
+        ...row.client,
+        assignedUserName: row.assignedUser?.name || null,
+        assignedByUserName: row.assignedByUser?.name || null,
+        assignedUser: row.assignedUser ? {
+          name: row.assignedUser.name,
+          role: row.assignedUser.role
+        } : undefined
+      }));
+    } catch (error) {
+      console.error('Error getting deal clients:', error);
       return [];
     }
   }

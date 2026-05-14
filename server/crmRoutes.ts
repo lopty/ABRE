@@ -70,13 +70,15 @@ router.get('/stats', async (req: any, res) => {
     const user = req.user;
     let clients: Client[];
     
-    // Role-based client filtering
-    if (['Admin', 'Manager'].includes(user.role)) {
+    // Role-based client filtering — mirrors GET /clients
+    if (['Admin', 'Organization Owner'].includes(user.role)) {
       clients = await storage.getAllClients(user.organizationId);
     } else if (user.role === 'Branch Manager') {
       clients = await storage.getClientsByBranch(user.branchId);
     } else if (user.role === 'Coordinator') {
       clients = await storage.getClientsByDepartment(user.departmentId);
+    } else if (user.role === 'Finance Manager') {
+      clients = await storage.getClientsByDeal(user.organizationId);
     } else {
       clients = await storage.getClientsByUser(user.id);
     }
@@ -248,13 +250,20 @@ router.get('/clients', async (req: any, res) => {
     let clients: Client[];
     
     // Role-based client filtering
-    if (['Admin', 'Manager'].includes(user.role)) {
+    if (['Admin', 'Organization Owner'].includes(user.role)) {
+      // Full org access
       clients = await storage.getAllClients(user.organizationId);
     } else if (user.role === 'Branch Manager') {
+      // Branch-scoped
       clients = await storage.getClientsByBranch(user.branchId);
     } else if (user.role === 'Coordinator') {
+      // Department-scoped
       clients = await storage.getClientsByDepartment(user.departmentId);
+    } else if (user.role === 'Finance Manager') {
+      // Only clients who have an active deal (deal customers)
+      clients = await storage.getClientsByDeal(user.organizationId);
     } else {
+      // HR Manager, Employee, Intern — own assigned + created
       clients = await storage.getClientsByUser(user.id);
     }
     
@@ -473,16 +482,17 @@ router.put('/clients/:clientId', requireCRMAccess, async (req: any, res) => {
       return res.status(400).json({ message: 'Client ID is required' });
     }
     
-    // Define fields that only Admins and Branch Managers can modify
-    const adminOnlyFields = ['name', 'email', 'phone', 'company', 'address', 'country', 'industry', 'value'];
-    const adminRoles = ['Admin', 'Branch Manager'];
+    // Vital fields — only Admins, Branch Managers and Coordinators can change these
+    const vitalFields = ['name', 'email', 'phone', 'company', 'address', 'country', 'industry', 'value'];
+    const vitalFieldRoles = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'];
     
-    // Check if employee is trying to modify restricted fields
-    if (!adminRoles.includes(user.role)) {
-      const restrictedUpdates = Object.keys(updates).filter(field => adminOnlyFields.includes(field));
-      if (restrictedUpdates.length > 0) {
+    // Finance Manager: can interact (notes, status, financial fields) but NOT vital identity fields
+    // HR Manager + Employee + Intern: same restriction
+    if (!vitalFieldRoles.includes(user.role)) {
+      const restricted = Object.keys(updates).filter(field => vitalFields.includes(field));
+      if (restricted.length > 0) {
         return res.status(403).json({ 
-          message: `Only Admins and Branch Managers can modify: ${restrictedUpdates.join(', ')}. Employees can only update status, notes, and meeting schedules.` 
+          message: `You do not have permission to change: ${restricted.join(', ')}. Please ask the assigned agent or a manager to update this information.`
         });
       }
     }
