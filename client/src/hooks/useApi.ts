@@ -152,19 +152,9 @@ export const useApi = <T = any>(url: string, options: UseApiOptions = {}) => {
           }
         }
 
-        // Check for users data in localStorage
-        if (url === '/api/users') {
-          const storedData = localStorage.getItem('teamtrackr-users');
-          if (storedData) {
-            try {
-              const parsedData = JSON.parse(storedData);
-              setData(parsedData as T);
-              // Continue with API call to get the latest data
-            } catch (err) {
-              console.error('Error parsing stored users data:', err);
-            }
-          }
-        }
+        // NOTE: Intentionally NOT pre-populating from localStorage for /api/users
+        // because the server filters by role — stale cached data from a previous
+        // session/role would show wrong results until the fresh API response arrives.
 
         const apiBaseUrl = getApiBaseUrl();
         const response = await fetch(`${apiBaseUrl}${url}`, config);
