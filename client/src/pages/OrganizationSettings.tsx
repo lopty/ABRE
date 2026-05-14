@@ -11,6 +11,8 @@ export default function OrganizationSettings() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [localColor, setLocalColor] = useState('#2563eb');
+  const colorSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [signatureForm, setSignatureForm] = useState({
     companyDisplayName: '',
@@ -35,6 +37,12 @@ export default function OrganizationSettings() {
   });
 
   const { data: branding, loading } = useApiOptimized('/api/organization/branding');
+
+  useEffect(() => {
+    if (branding?.primaryColor) {
+      setLocalColor(branding.primaryColor);
+    }
+  }, [branding?.primaryColor]);
 
   useEffect(() => {
     if (branding) {
@@ -117,8 +125,35 @@ export default function OrganizationSettings() {
     }
   };
 
-  const handleColorChange = async (color: string) => {
-    await updateBrandingMutation.mutateAsync({ primaryColor: color });
+  const handleColorChange = (color: string) => {
+    setLocalColor(color);
+    if (colorSaveTimer.current) clearTimeout(colorSaveTimer.current);
+    colorSaveTimer.current = setTimeout(() => {
+      updateBrandingMutation.mutate({ primaryColor: color });
+    }, 600);
+  };
+
+  const handleColorHexInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setLocalColor(val);
+    if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+      if (colorSaveTimer.current) clearTimeout(colorSaveTimer.current);
+      colorSaveTimer.current = setTimeout(() => {
+        updateBrandingMutation.mutate({ primaryColor: val });
+      }, 800);
+    }
+  };
+
+  const handleColorHexBlur = () => {
+    if (!/^#[0-9a-fA-F]{6}$/.test(localColor)) {
+      setLocalColor(branding?.primaryColor || '#2563eb');
+    }
+  };
+
+  const handlePresetClick = (color: string) => {
+    setLocalColor(color);
+    if (colorSaveTimer.current) clearTimeout(colorSaveTimer.current);
+    updateBrandingMutation.mutate({ primaryColor: color });
   };
 
   const handleRemoveLogo = async () => {
@@ -131,7 +166,6 @@ export default function OrganizationSettings() {
   };
 
   const currentLogo = logoPreview || branding?.logoData;
-  const currentColor = branding?.primaryColor || '#2563eb';
 
   if (loading) {
     return (
@@ -234,21 +268,39 @@ export default function OrganizationSettings() {
             <div className="p-6">
               <div className="flex flex-col md:flex-row items-start gap-6">
                 <div className="w-24 h-24 border border-gray-700 rounded-lg overflow-hidden">
-                  <div className="w-full h-full flex items-center justify-center text-white text-sm font-medium" style={{ backgroundColor: currentColor }}>Preview</div>
+                  <div className="w-full h-full flex items-center justify-center text-white text-sm font-medium" style={{ backgroundColor: localColor }}>Preview</div>
                 </div>
                 <div className="flex-1">
                   <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-3">
                       <label htmlFor="primaryColor" className="text-sm font-medium text-gray-300">Primary Color:</label>
-                      <input id="primaryColor" type="color" value={currentColor} onChange={(e) => handleColorChange(e.target.value)} className="w-10 h-10 p-1 border border-gray-600 rounded-md cursor-pointer" disabled={updateBrandingMutation.isPending} />
-                      <input type="text" value={currentColor} onChange={(e) => handleColorChange(e.target.value)} className="font-mono text-sm px-3 py-2 border border-gray-600 bg-gray-800 text-white rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="#2563eb" disabled={updateBrandingMutation.isPending} />
+                      <input
+                        id="primaryColor"
+                        type="color"
+                        value={/^#[0-9a-fA-F]{6}$/.test(localColor) ? localColor : '#2563eb'}
+                        onChange={(e) => handleColorChange(e.target.value)}
+                        className="w-10 h-10 p-1 border border-gray-600 rounded-md cursor-pointer"
+                        disabled={updateBrandingMutation.isPending}
+                      />
+                      <input
+                        type="text"
+                        value={localColor}
+                        onChange={handleColorHexInput}
+                        onBlur={handleColorHexBlur}
+                        className="font-mono text-sm px-3 py-2 border border-gray-600 bg-gray-800 text-white rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 w-32"
+                        placeholder="#2563eb"
+                        maxLength={7}
+                      />
+                      {updateBrandingMutation.isPending && (
+                        <span className="text-xs text-gray-500 italic">Saving…</span>
+                      )}
                     </div>
                     <div className="mt-4">
                       <h4 className="text-sm font-medium text-gray-300 mb-3">Popular Presets:</h4>
                       <div className="grid grid-cols-8 gap-2">
                         {['#2563eb', '#dc2626', '#16a34a', '#ca8a04', '#9333ea', '#ea580c', '#0891b2', '#be185d'].map((color) => (
-                          <button key={color} onClick={() => handleColorChange(color)} className="w-8 h-8 border border-gray-600 rounded-md hover:scale-105 transition-transform relative" style={{ backgroundColor: color }} disabled={updateBrandingMutation.isPending}>
-                            {currentColor === color && (<div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border border-white"></div>)}
+                          <button key={color} onClick={() => handlePresetClick(color)} className="w-8 h-8 border border-gray-600 rounded-md hover:scale-105 transition-transform relative" style={{ backgroundColor: color }} disabled={updateBrandingMutation.isPending}>
+                            {localColor === color && (<div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border border-white"></div>)}
                           </button>
                         ))}
                       </div>
