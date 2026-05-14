@@ -55,6 +55,9 @@ export const branches = pgTable("branches", {
   name: text("name").notNull(),
   parentId: uuid("parent_id"),
   organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  industry: text("industry").default("general"), // 'real_estate' | 'car_rental' | 'travel_tour' | 'holding' | 'general'
+  logo: text("logo").default(""),
+  primaryColor: text("primary_color").default("#2563eb"),
   workSchedule: jsonb("work_schedule"), // Per-day schedule: { monday: { start: "09:00", end: "17:00", isWorkDay: true }, ... }
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

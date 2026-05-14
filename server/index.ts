@@ -5,6 +5,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { seedAdminAccount } from "./seed-admin";
 import { spawn, type ChildProcess } from "child_process";
 import path from "path";
+import { runMigrations } from "./db-migrations";
 
 function startScraperService(): ChildProcess {
   const scraperDir = path.resolve("scraper");
@@ -87,6 +88,7 @@ server.listen({
 });
 
 (async () => {
+  await runMigrations();
   await seedAdminAccount();
   await registerRoutes(app, server);
 

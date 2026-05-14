@@ -23,6 +23,7 @@ import PasswordResetForm from './components/PasswordResetForm';
 import EmailVerification from './pages/EmailVerification';
 import CRM from './pages/CRM';
 import Leads from './pages/Leads';
+import Tasks from './pages/Tasks';
 import Workboard from './pages/Workboard';
 import AllComplaints from './pages/AllComplaints';
 import ProblemLog from './pages/ProblemLog';
@@ -31,6 +32,11 @@ import OrganizationSettings from './pages/OrganizationSettings';
 import BranchScheduleSettings from './pages/BranchScheduleSettings';
 import AriaKnowledgeBase from './pages/AriaKnowledgeBase';
 import DealsPage from './pages/Deals';
+import Analytics from './pages/Analytics';
+import Performance from './pages/Performance';
+import WellnessDashboard from './pages/WellnessDashboard';
+import Gamification from './pages/Gamification';
+import BehaviorAnalytics from './pages/BehaviorAnalytics';
 
 import MobileFloatingMenu from './components/MobileFloatingMenu';
 import { useAuth } from './contexts/AuthContext';
@@ -160,12 +166,40 @@ function App() {
                             <ProtectedRoute><NewAppLayout><DealsPage /></NewAppLayout></ProtectedRoute>
                           } />
                           
+                          <Route path="/tasks" element={
+                            <ProtectedRoute><NewAppLayout><Tasks /></NewAppLayout></ProtectedRoute>
+                          } />
+
                           <Route path="/workboard/:taskId" element={
                             <ProtectedRoute><NewAppLayout><Workboard /></NewAppLayout></ProtectedRoute>
                           } />
+
+                          <Route path="/analytics" element={
+                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Coordinator', 'Finance Manager']}>
+                              <NewAppLayout><Analytics /></NewAppLayout>
+                            </ProtectedRoute>
+                          } />
+
+                          <Route path="/performance" element={
+                            <ProtectedRoute><NewAppLayout><Performance /></NewAppLayout></ProtectedRoute>
+                          } />
+
+                          <Route path="/wellness-dashboard" element={
+                            <ProtectedRoute><NewAppLayout><WellnessDashboard /></NewAppLayout></ProtectedRoute>
+                          } />
+
+                          <Route path="/gamification" element={
+                            <ProtectedRoute><NewAppLayout><Gamification /></NewAppLayout></ProtectedRoute>
+                          } />
+
+                          <Route path="/behavior-analytics" element={
+                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Coordinator']}>
+                              <NewAppLayout><BehaviorAnalytics /></NewAppLayout>
+                            </ProtectedRoute>
+                          } />
                           
                           <Route path="/all-complaints" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Branch Manager', 'Coordinator', 'Organization Owner']}>
+                            <ProtectedRoute allowedRoles={['Admin', 'Branch Manager', 'Coordinator', 'Organization Owner', 'HR Manager']}>
                               <NewAppLayout><AllComplaints /></NewAppLayout>
                             </ProtectedRoute>
                           } />
@@ -175,14 +209,13 @@ function App() {
                           } />
                           
                           <Route path="/users" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Coordinator']}>
+                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Coordinator', 'HR Manager']}>
                               <NewAppLayout><Users /></NewAppLayout>
                             </ProtectedRoute>
                           } />
                           
-                          
                           <Route path="/reports" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Coordinator']}>
+                            <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Branch Manager', 'Coordinator', 'Finance Manager']}>
                               <NewAppLayout><Reports /></NewAppLayout>
                             </ProtectedRoute>
                           } />

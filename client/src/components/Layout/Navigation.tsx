@@ -136,132 +136,123 @@ const Navigation: React.FC = () => {
 
   // Navigation items organized by sections
   const getNavigationStructure = () => {
+    const role = displayUser?.role || '';
+    const isAdmin = ['Admin', 'Administrator', 'Organization Owner'].includes(role);
+    const isBranchManager = role === 'Branch Manager';
+    const isCoordinator = role === 'Coordinator';
+    const isFinanceManager = role === 'Finance Manager';
+    const isHRManager = role === 'HR Manager';
+    const isEmployee = ['Employee', 'Intern'].includes(role);
+
     const structure: any = {
-      main: [],
-      sections: {}
-    };
-
-    // Main items (always visible)
-    structure.main = [
-      { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: Home, color: 'vibrant-blue' }
-    ];
-
-    // Create Tasks section with CRM as sub-item
-    structure.sections.tasks = {
-      label: (['Admin', 'Manager', 'Branch Manager', 'Coordinator'].includes(displayUser?.role || '')) ? 'Tasks' : 'My Tasks',
-      icon: CheckSquare,
-      color: 'vibrant-green',
-      items: [
-        { id: 'tasks', label: 'Task Management', href: '/tasks', icon: CheckSquare, color: 'light-blue' },
-        { id: 'crm', label: 'CRM', href: '/crm', icon: Users2, color: 'light-blue' }
+      main: [
+        { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: Home, color: 'vibrant-blue' }
+      ],
+      sections: {},
+      afterSections: [
+        { id: 'gamification', label: 'Games', href: '/gamification', icon: Gamepad2, color: 'vibrant-cyan' }
       ]
     };
 
-    // Add additional main items for non-management roles
-    if (!['Admin', 'Manager', 'Branch Manager', 'Coordinator'].includes(displayUser?.role || '')) {
+    // ── CUSTOMERS ── CRM, Leads, Deals
+    if (isAdmin || isBranchManager || isCoordinator || isEmployee) {
+      structure.sections.customers = {
+        label: 'Customers',
+        icon: Users2,
+        color: 'vibrant-purple',
+        items: [
+          { id: 'crm',   label: 'CRM',   href: '/crm',   icon: Users2,  color: 'light-blue' },
+          { id: 'leads', label: 'Leads', href: '/leads', icon: Target,  color: 'light-blue' },
+          { id: 'deals', label: 'Deals', href: '/deals', icon: BarChart, color: 'light-blue' },
+        ]
+      };
+    }
+
+    // ── WORK ── Tasks, Calendar (everyone except pillar-only roles)
+    if (!isFinanceManager && !isHRManager) {
+      structure.sections.work = {
+        label: 'Work',
+        icon: CheckSquare,
+        color: 'vibrant-green',
+        items: [
+          { id: 'tasks',    label: 'Tasks',    href: '/tasks',    icon: CheckSquare, color: 'light-blue' },
+          { id: 'calendar', label: 'Calendar', href: '/calendar', icon: Calendar,    color: 'light-blue' },
+        ]
+      };
+    }
+
+    // ── PEOPLE ── HR functions
+    if (isAdmin || isBranchManager || isCoordinator || isHRManager) {
+      const peopleItems: any[] = [
+        { id: 'users', label: 'Team Directory', href: '/users', icon: Users, color: 'light-blue' },
+      ];
+      if (isAdmin || isBranchManager || isHRManager) {
+        peopleItems.push(
+          { id: 'performance',      label: 'Performance', href: '/performance',      icon: Target, color: 'light-blue' },
+          { id: 'wellness-dashboard', label: 'Wellness',  href: '/wellness-dashboard', icon: Heart, color: 'light-blue' },
+          { id: 'all-complaints',   label: 'Complaints',  href: '/all-complaints',   icon: Shield, color: 'light-blue' },
+        );
+      }
+      structure.sections.people = {
+        label: 'People',
+        icon: Users,
+        color: 'vibrant-orange',
+        items: peopleItems
+      };
+    } else if (isEmployee) {
       structure.main.push(
-        { id: 'wellness-dashboard', label: 'Wellness Insights', href: '/wellness-dashboard', icon: Heart, color: 'vibrant-pink' },
-        { id: 'performance', label: 'Performance', href: '/performance', icon: Target, color: 'vibrant-blue' }
+        { id: 'performance',        label: 'Performance',      href: '/performance',        icon: Target, color: 'vibrant-blue' },
+        { id: 'wellness-dashboard', label: 'Wellness Insights', href: '/wellness-dashboard', icon: Heart,  color: 'vibrant-pink' },
       );
     }
 
-    // Team Section - Simplified to only show Team Directory
-    if (['Admin', 'Manager', 'Branch Manager', 'Coordinator'].includes(displayUser?.role || '')) {
-      structure.main.push(
-        { id: 'users', label: 'Team Directory', href: '/users', icon: Users, color: 'vibrant-purple' }
-      );
+    // ── FINANCE & REPORTS ──
+    if (isAdmin || isBranchManager || isFinanceManager || isCoordinator) {
+      const financeItems: any[] = [
+        { id: 'reports',   label: 'Reports',   href: '/reports',   icon: FileText, color: 'light-blue' },
+        { id: 'analytics', label: 'Analytics', href: '/analytics', icon: BarChart3, color: 'light-blue' },
+      ];
+      if (isAdmin || isBranchManager) {
+        financeItems.push(
+          { id: 'behavior-analytics', label: 'Behavior Analytics', href: '/behavior-analytics', icon: Brain, color: 'light-blue' },
+        );
+      }
+      structure.sections.finance = {
+        label: 'Finance & Reports',
+        icon: BarChart3,
+        color: 'vibrant-gray',
+        items: financeItems
+      };
     }
 
-    // Analytics Section (without Reports)
-    structure.sections.analytics = {
-      label: 'Analytics',
-      icon: BarChart3,
-      color: 'vibrant-orange',
-      items: []
-    };
-
-    if (['Admin', 'Manager', 'Branch Manager', 'Coordinator'].includes(displayUser?.role || '')) {
-      structure.sections.analytics.items.push(
-        { id: 'analytics', label: 'Overview', href: '/analytics', icon: BarChart3, color: 'light-blue' }
-      );
-      
-      // Intelligence features for management
-      structure.sections.analytics.items.push(
-        { id: 'behavior-analytics', label: 'Behavior Analytics', href: '/behavior-analytics', icon: Brain, color: 'light-blue' },
-        { id: 'wellness-dashboard', label: 'Burnout Prevention Intelligence', href: '/wellness-dashboard', icon: Heart, color: 'light-blue' }
-      );
-    }
-
-    
-    // Reports Section (new standalone section)
-    structure.sections.reports = {
-      label: 'Reports',
-      icon: FileText,
-      color: 'vibrant-gray',
-      items: [
-        { id: 'reports', label: 'Reports', href: '/reports', icon: FileText, color: 'light-blue' }
-      ]
-    };
-
-    // Add Manager Evaluation to Reports section for Admin users
-    if (['Admin', 'Administrator', 'Organization Owner'].includes(displayUser?.role || '')) {
-      structure.sections.reports.items.push(
-        { id: 'manager-evaluation', label: 'Manager Evaluation', href: '/manager-evaluation', icon: Award, color: 'light-blue' }
-      );
-    }
-
-    // Calendar Section
-    structure.sections.calendar = {
-      label: 'Calendar',
-      icon: Calendar,
-      color: 'vibrant-gray',
-      items: [
-        { id: 'calendar', label: 'Schedule', href: '/calendar', icon: Calendar, color: 'light-blue' }
-      ]
-    };
-
-    // Common items (not in sections)
-    structure.main.push(
-      { id: 'messages', label: 'Messages', href: '/messages', icon: MessageSquare, color: 'vibrant-purple', badge: totalUnreadChats }
-    );
-
-    // Subscription - Only for Admin users who manage the organization
-    if (user?.role === 'Admin') {
-      structure.main.push(
-        { id: 'subscription', label: 'Subscription', href: '/subscription', icon: Crown, color: 'vibrant-red' }
-      );
-    }
-
-    // Branch Manager access to manage their branch
-    if (user?.role === 'Branch Manager') {
-      structure.main.push(
-        { id: 'branch-management', label: 'Branch Management', href: '/branch-management', icon: GitBranch, color: 'vibrant-blue' }
-      );
-    }
-
-    // Organization Section - move Organization Settings under Organization
-    if (user?.role === 'Admin' || user?.role === 'Manager') {
+    // ── ORGANIZATION ── Admin only
+    if (isAdmin) {
       structure.sections.organization = {
         label: 'Organization',
         icon: Building,
         color: 'vibrant-gray',
         items: [
-          { id: 'organization', label: 'Organization', href: '/organization', icon: Building, color: 'light-blue' }
+          { id: 'organization',          label: 'Organization',  href: '/organization',          icon: Building,  color: 'light-blue' },
+          { id: 'organization-settings', label: 'Settings',      href: '/organization-settings', icon: Settings,  color: 'light-blue' },
+          { id: 'aria-knowledge',        label: 'ARIA Knowledge', href: '/aria-knowledge',        icon: Brain,     color: 'light-blue' },
         ]
       };
-
-      // Admin only - Organization Settings under Organization
-      if (user?.role === 'Admin') {
-        structure.sections.organization.items.push(
-          { id: 'organization-settings', label: 'Organization Settings', href: '/organization-settings', icon: Settings, color: 'light-blue' }
-        );
-      }
     }
 
-    // Add structure for items that appear after all sections
-    structure.afterSections = [
-      { id: 'gamification', label: 'Games', href: '/gamification', icon: Gamepad2, color: 'vibrant-cyan' }
-    ];
+    // ── COMMON MAIN ITEMS ──
+    structure.main.push(
+      { id: 'messages', label: 'Messages', href: '/messages', icon: MessageSquare, color: 'vibrant-purple', badge: totalUnreadChats }
+    );
+    if (isAdmin) {
+      structure.main.push(
+        { id: 'subscription', label: 'Subscription', href: '/subscription', icon: Crown, color: 'vibrant-red' }
+      );
+    }
+    if (isBranchManager) {
+      structure.main.push(
+        { id: 'branch-management', label: 'Branch Management', href: '/branch-management', icon: GitBranch, color: 'vibrant-blue' }
+      );
+    }
 
     return structure;
   };
