@@ -42,6 +42,18 @@ const CURRENCIES = ['AED', 'USD', 'EUR', 'GBP', 'SAR'];
 const DEFAULT_TERMS = 'Payment is due within 30 days of issue. Late payments may incur additional charges.';
 const DEFAULT_VAT = 5;
 
+const DEAL_TYPE_LABELS: Record<string, string> = {
+  secondary_market: 'Secondary Market Sale',
+  off_plan: 'Off-Plan Sale',
+  rental: 'Rental',
+  daily_rental: 'Daily Rental',
+  weekly_rental: 'Weekly Rental',
+  monthly_rental: 'Monthly Rental',
+  tour_package: 'Tour Package',
+  car_rental: 'Car Rental',
+  general: 'Service',
+};
+
 interface LineItem {
   id: string;
   description: string;
@@ -610,6 +622,30 @@ function DocumentBuilderModal({ doc, branches, clients, deals, allowedTypes, onC
         .then(r => r.json()).then(d => setDocNumber(d.documentNumber)).catch(() => {});
     }
   }, [type, doc]);
+
+  // Auto-populate from selected deal
+  React.useEffect(() => {
+    if (!dealId || doc) return; // only for new docs
+    const deal = deals.find(d => d.id === dealId);
+    if (!deal) return;
+
+    // Auto-set client from deal
+    if ((deal as any).clientId) setClientId((deal as any).clientId);
+
+    // Auto-set subject from deal title
+    if ((deal as any).title) setSubject((deal as any).title);
+
+    // Auto-set currency from deal
+    if ((deal as any).currency) setCurrency((deal as any).currency);
+
+    // Build line items from deal value
+    const dealTypeLabel = DEAL_TYPE_LABELS[(deal as any).dealType] || (deal as any).dealType || 'Service';
+    const unitPrice = parseFloat((deal as any).finalPrice || (deal as any).dealValue || (deal as any).offerPrice || '0');
+    if (unitPrice > 0) {
+      setItems([calcItem({ id: Date.now().toString(), description: `${dealTypeLabel} — ${(deal as any).title}`, quantity: 1, unitPrice, vatRate: DEFAULT_VAT })]);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dealId]);
 
   const totals = useMemo(() => calcTotals(items), [items]);
 
