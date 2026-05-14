@@ -11,7 +11,6 @@ import {
   Sparkle,
   List,
   GearSix,
-  Package,
   Handshake,
   FunnelSimple,
   CheckSquare,
@@ -70,8 +69,7 @@ const ADMIN_NAV: NavItem[] = [
       { label: 'Analytics', path: '/analytics' },
     ],
   },
-  { label: 'Amani AI',  path: '/aria-knowledge',              icon: <Sparkle size={16} />  },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
+  { label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
   {
     label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [
@@ -115,8 +113,7 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
       { label: 'Analytics', path: '/analytics' },
     ],
   },
-  { label: 'Amani AI',  path: '/aria-knowledge',              icon: <Sparkle size={16} />  },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
+  { label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
   {
     label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [{ label: 'Structure', path: '/organization' }],
@@ -146,9 +143,9 @@ const COORDINATOR_NAV: NavItem[] = [
       { label: 'Leave', path: '/leave' },
     ],
   },
-  { label: 'Documents', path: '/documents',                     icon: <FileDashed size={16} /> },
-  { label: 'Reports',   path: '/reports',                       icon: <FileText size={16} /> },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory',  icon: <Package size={16} />  },
+  { label: 'Documents', path: '/documents',      icon: <FileDashed size={16} /> },
+  { label: 'Reports',   path: '/reports',        icon: <FileText size={16} />   },
+  { label: 'Amani AI',  path: '/aria-knowledge', icon: <Sparkle size={16} />    },
 ];
 
 const FINANCE_MANAGER_NAV: NavItem[] = [
@@ -162,7 +159,6 @@ const FINANCE_MANAGER_NAV: NavItem[] = [
       { label: 'Calendar', path: '/calendar' },
     ],
   },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
   {
     label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
     subItems: [
@@ -172,6 +168,7 @@ const FINANCE_MANAGER_NAV: NavItem[] = [
       { label: 'Analytics', path: '/analytics' },
     ],
   },
+  { label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
 ];
 
 const HR_MANAGER_NAV: NavItem[] = [
@@ -184,7 +181,6 @@ const HR_MANAGER_NAV: NavItem[] = [
       { label: 'Calendar', path: '/calendar' },
     ],
   },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
   {
     label: 'People', icon: <Users size={16} />, group: true,
     subItems: [
@@ -194,7 +190,8 @@ const HR_MANAGER_NAV: NavItem[] = [
       { label: 'Complaints',  path: '/all-complaints' },
     ],
   },
-  { label: 'Org Structure', path: '/organization', icon: <TreeStructure size={16} /> },
+  { label: 'Org Structure', path: '/organization',  icon: <TreeStructure size={16} /> },
+  { label: 'Amani AI',      path: '/aria-knowledge', icon: <Sparkle size={16} />      },
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [
@@ -203,9 +200,9 @@ const EMPLOYEE_NAV: NavItem[] = [
   { label: 'Deals',     path: '/deals',                        icon: <Handshake size={16} />    },
   { label: 'Tasks',     path: '/tasks',                        icon: <CheckSquare size={16} />  },
   { label: 'Calendar',  path: '/calendar',                     icon: <CalendarBlank size={16} />},
-  { label: 'Documents', path: '/documents',                    icon: <FileDashed size={16} />   },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory',  icon: <Package size={16} />      },
-  { label: 'Leave',     path: '/leave',                        icon: <Airplane size={16} />     },
+  { label: 'Documents', path: '/documents',      icon: <FileDashed size={16} /> },
+  { label: 'Amani AI',  path: '/aria-knowledge', icon: <Sparkle size={16} />    },
+  { label: 'Leave',     path: '/leave',          icon: <Airplane size={16} />   },
 ];
 
 function navForDeptFunctions(functions: string[]): NavItem[] {
@@ -271,7 +268,7 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     items.push({ label: 'Org Structure', path: '/organization', icon: <TreeStructure size={16} /> });
   }
 
-  items.push({ label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> });
+  items.push({ label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> });
   return items;
 }
 
