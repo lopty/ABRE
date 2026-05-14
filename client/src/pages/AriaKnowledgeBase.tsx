@@ -1854,6 +1854,9 @@ interface VehicleItem {
   securityDeposit: string | null;
   rentalAmount: string | null;
   rentalType: string | null;
+  mileageLimit: number | null;
+  mileageStart: number | null;
+  mileageReturn: number | null;
   clientId: string | null;
   assignedUserId: string | null;
   clientName: string | null;
@@ -1973,11 +1976,13 @@ function FleetTab() {
     periodType: 'days' | 'weeks' | 'months' | 'year';
     duration: string; rate: string; startDate: string;
     depositPaid: boolean; securityDeposit: string; notes: string;
+    mileageLimit: string; mileageStart: string; mileageReturn: string;
   }>({
     clientId: '', clientName: '', clientPhone: '',
     periodType: 'days', duration: '1', rate: '',
     startDate: new Date().toISOString().substring(0, 10),
     depositPaid: false, securityDeposit: '', notes: '',
+    mileageLimit: '', mileageStart: '', mileageReturn: '',
   });
   const [showMaintenanceLog, setShowMaintenanceLog] = useState(false);
 
@@ -2088,6 +2093,9 @@ function FleetTab() {
       depositPaid: false,
       securityDeposit: v.securityDeposit || '',
       notes: v.notes || '',
+      mileageLimit: v.mileageLimit ? String(v.mileageLimit) : '',
+      mileageStart: v.mileageStart ? String(v.mileageStart) : v.mileage ? String(v.mileage) : '',
+      mileageReturn: v.mileageReturn ? String(v.mileageReturn) : '',
     });
     setAssignModal(v);
   };
@@ -2114,6 +2122,9 @@ function FleetTab() {
       rentalAmount:       totalWithVat > 0 ? String(totalWithVat.toFixed(2)) : null,
       rentalType,
       notes:              assignForm.notes || null,
+      mileageLimit:       (assignForm as any).mileageLimit ? parseInt((assignForm as any).mileageLimit) : null,
+      mileageStart:       (assignForm as any).mileageStart ? parseInt((assignForm as any).mileageStart) : null,
+      mileageReturn:      (assignForm as any).mileageReturn ? parseInt((assignForm as any).mileageReturn) : null,
     });
   };
 
@@ -2487,8 +2498,9 @@ function FleetTab() {
                             {isAdmin && v.status === 'rented' && (
                               <>
                                 <button onClick={() => openAssign(v)}
-                                  className="p-1.5 rounded-lg text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] hover:bg-white/[0.05] transition-colors">
-                                  <Edit2 className="w-3.5 h-3.5" />
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap"
+                                  style={{ background: 'rgba(251,191,36,0.12)', color: '#fbbf24' }}>
+                                  <span className="flex items-center gap-1"><Edit2 className="w-3 h-3" />Edit Rental</span>
                                 </button>
                                 <button onClick={() => handleRelease(v)}
                                   className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#10b981]/15 text-[#10b981] hover:bg-[#10b981]/25 transition-colors whitespace-nowrap">
@@ -2669,6 +2681,51 @@ function FleetTab() {
                     </span>
                   </label>
                 </div>
+              </div>
+
+              {/* Mileage tracking */}
+              <div>
+                <label className={lbl} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <span>Mileage Tracking</span>
+                  {assignForm.periodType === 'months' || assignForm.periodType === 'year' ? (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded font-medium" style={{ background: 'rgba(59,130,246,0.15)', color: '#8ab4f8' }}>for reports</span>
+                  ) : null}
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className={lbl}>Km Limit / Period</label>
+                    <input type="number" value={(assignForm as any).mileageLimit}
+                      onChange={e => setAssignForm(f => ({ ...f, mileageLimit: e.target.value } as any))}
+                      placeholder="e.g. 3000" className={inp} />
+                  </div>
+                  <div>
+                    <label className={lbl}>Starting Km</label>
+                    <input type="number" value={(assignForm as any).mileageStart}
+                      onChange={e => setAssignForm(f => ({ ...f, mileageStart: e.target.value } as any))}
+                      placeholder="Odometer" className={inp} />
+                  </div>
+                  <div>
+                    <label className={lbl}>Return Km</label>
+                    <input type="number" value={(assignForm as any).mileageReturn}
+                      onChange={e => setAssignForm(f => ({ ...f, mileageReturn: e.target.value } as any))}
+                      placeholder="On return" className={inp} />
+                  </div>
+                </div>
+                {/* Live overage warning */}
+                {(assignForm as any).mileageLimit && (assignForm as any).mileageStart && (assignForm as any).mileageReturn && (() => {
+                  const driven = parseInt((assignForm as any).mileageReturn) - parseInt((assignForm as any).mileageStart);
+                  const limit = parseInt((assignForm as any).mileageLimit);
+                  const overage = driven - limit;
+                  return overage > 0 ? (
+                    <p className="text-xs mt-1 font-medium" style={{ color: '#f87171' }}>
+                      ⚠ Mileage exceeded by {overage.toLocaleString()} km ({driven.toLocaleString()} driven / {limit.toLocaleString()} allowed)
+                    </p>
+                  ) : driven > 0 ? (
+                    <p className="text-xs mt-1" style={{ color: '#4ade80' }}>
+                      ✓ {driven.toLocaleString()} km driven — {(limit - driven).toLocaleString()} km remaining
+                    </p>
+                  ) : null;
+                })()}
               </div>
 
               <div><label className={lbl}>Notes</label>

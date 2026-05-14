@@ -121,6 +121,11 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS rental_type TEXT DEFAULT 'daily_rental'`);
     await db.execute(sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS maintenance_ticket_id UUID`);
 
+    // Mileage tracking for rentals
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS mileage_limit INTEGER`);
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS mileage_start INTEGER`);
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS mileage_return INTEGER`);
+
     // Rental payments tracking
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS rental_payments (

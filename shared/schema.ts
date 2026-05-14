@@ -1758,6 +1758,9 @@ export const vehicles = pgTable("vehicles", {
   securityDeposit: decimal("security_deposit", { precision: 10, scale: 2 }),
   rentalAmount: decimal("rental_amount", { precision: 10, scale: 2 }),
   rentalType: text("rental_type").default("daily_rental"), // daily_rental | monthly_rental | long_term_lease
+  mileageLimit: integer("mileage_limit"),   // km allowed per rental period
+  mileageStart: integer("mileage_start"),   // odometer reading at rental start
+  mileageReturn: integer("mileage_return"), // odometer reading when returned
   clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
   assignedUserId: uuid("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow(),

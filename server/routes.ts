@@ -13758,7 +13758,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.put('/api/vehicles/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate, clientId, assignedUserId, securityDeposit, rentalAmount, rentalType } = req.body;
+      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate, clientId, assignedUserId, securityDeposit, rentalAmount, rentalType, mileageLimit, mileageStart, mileageReturn } = req.body;
 
       // Fetch current vehicle state before update (to detect status transition)
       const [existing] = await db.select().from(vehicles)
@@ -13794,6 +13794,9 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (securityDeposit !== undefined) updates.securityDeposit = securityDeposit ? String(securityDeposit) : null;
       if (rentalAmount !== undefined) updates.rentalAmount = rentalAmount ? String(rentalAmount) : null;
       if (rentalType !== undefined) updates.rentalType = rentalType || 'daily_rental';
+      if (mileageLimit !== undefined) updates.mileageLimit = mileageLimit ? parseInt(mileageLimit) : null;
+      if (mileageStart !== undefined) updates.mileageStart = mileageStart ? parseInt(mileageStart) : null;
+      if (mileageReturn !== undefined) updates.mileageReturn = mileageReturn ? parseInt(mileageReturn) : null;
 
       const [item] = await db.update(vehicles).set(updates)
         .where(and(eq(vehicles.id, req.params.id), eq(vehicles.organizationId, user.organizationId)))
