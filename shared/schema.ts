@@ -1587,6 +1587,7 @@ export const leads = pgTable("leads", {
   timeline: text("timeline"),
   financeType: text("finance_type"),
   assignedUserId: uuid("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
+  source: text("source"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   deletedAt: timestamp("deleted_at"),
@@ -1675,6 +1676,12 @@ export const commissions = pgTable("commissions", {
   agentShare: decimal("agent_share", { precision: 5, scale: 2 }),
   referralShare: decimal("referral_share", { precision: 5, scale: 2 }),
   vatApplicable: boolean("vat_applicable").default(false),
+  vatRate: decimal("vat_rate", { precision: 5, scale: 2 }).default('5'),
+  vatAmount: decimal("vat_amount", { precision: 15, scale: 2 }),
+  coBrokerName: text("co_broker_name"),
+  coBrokerCompany: text("co_broker_company"),
+  coBrokerSharePercent: decimal("co_broker_share_percent", { precision: 5, scale: 2 }),
+  coBrokerAmount: decimal("co_broker_amount", { precision: 15, scale: 2 }),
   expectedDate: timestamp("expected_date"),
   status: text("status").notNull().default("expected"),
   paymentDate: timestamp("payment_date"),
@@ -1710,6 +1717,62 @@ export const insertExpenseSchema = createInsertSchema(expenses).omit({
 });
 export type Expense = typeof expenses.$inferSelect;
 export type InsertExpense = z.infer<typeof insertExpenseSchema>;
+
+// ==================
+// VEHICLES TABLE (Car Rental Fleet)
+// ==================
+
+export const vehicles = pgTable("vehicles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  make: text("make").notNull(),
+  model: text("model").notNull(),
+  year: integer("year"),
+  color: text("color"),
+  plateNumber: text("plate_number").notNull(),
+  chassisNumber: text("chassis_number"),
+  category: text("category").notNull().default("standard"), // economy | standard | luxury | suv | van
+  status: text("status").notNull().default("available"), // available | rented | maintenance | inactive
+  dailyRate: decimal("daily_rate", { precision: 10, scale: 2 }),
+  weeklyRate: decimal("weekly_rate", { precision: 10, scale: 2 }),
+  monthlyRate: decimal("monthly_rate", { precision: 10, scale: 2 }),
+  mileage: integer("mileage"),
+  mulkiyaExpiry: text("mulkiya_expiry"),
+  insuranceExpiry: text("insurance_expiry"),
+  salikTag: text("salik_tag"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVehicleSchema = createInsertSchema(vehicles).omit({ id: true, createdAt: true, updatedAt: true });
+export type Vehicle = typeof vehicles.$inferSelect;
+export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
+
+// ==================
+// VEHICLE FINES TABLE
+// ==================
+
+export const vehicleFines = pgTable("vehicle_fines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id, { onDelete: "cascade" }).notNull(),
+  fineType: text("fine_type").notNull().default("traffic"), // salik | traffic | parking | other
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  description: text("description"),
+  fineDate: text("fine_date"),
+  status: text("status").notNull().default("pending"), // pending | paid
+  paidDate: text("paid_date"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertVehicleFineSchema = createInsertSchema(vehicleFines).omit({ id: true, createdAt: true });
+export type VehicleFine = typeof vehicleFines.$inferSelect;
+export type InsertVehicleFine = z.infer<typeof insertVehicleFineSchema>;
+
+export const insertVehicleSchema2 = insertVehicleSchema; // re-export alias kept for compat
 
 export const insertCommissionSchema = createInsertSchema(commissions).omit({
   id: true,

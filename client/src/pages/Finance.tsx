@@ -51,7 +51,14 @@ interface Commission {
   totalCommission: string;
   companyShare?: string;
   agentShare?: string;
+  referralShare?: string;
   vatApplicable?: boolean;
+  vatRate?: string;
+  vatAmount?: string;
+  coBrokerName?: string;
+  coBrokerCompany?: string;
+  coBrokerSharePercent?: string;
+  coBrokerAmount?: string;
   expectedDate?: string;
   status: string;
   paymentDate?: string;
@@ -239,23 +246,38 @@ const Finance: React.FC = () => {
                   <tr className="border-b border-gray-700">
                     <th className="text-left px-4 py-3 text-gray-400 font-medium">Deal</th>
                     <th className="text-left px-4 py-3 text-gray-400 font-medium">Total Commission</th>
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Company Share</th>
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Agent Share</th>
+                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Company / Agent</th>
+                    <th className="text-left px-4 py-3 text-gray-400 font-medium">VAT</th>
+                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Co-Broker</th>
                     <th className="text-left px-4 py-3 text-gray-400 font-medium">Status</th>
                     <th className="text-left px-4 py-3 text-gray-400 font-medium">Expected Date</th>
                   </tr>
                 </thead>
                 <tbody>
                   {commissionsList.length === 0 ? (
-                    <tr><td colSpan={6} className="text-center py-10 text-gray-500">No commission records found. They are created from the Deals page.</td></tr>
+                    <tr><td colSpan={7} className="text-center py-10 text-gray-500">No commission records found. They are created from the Deals page.</td></tr>
                   ) : commissionsList.map(c => {
                     const st = getStatusInfo(c.status, 'commission');
+                    const vatAmt = c.vatApplicable && c.vatAmount ? parseFloat(c.vatAmount) : (c.vatApplicable ? parseFloat(c.totalCommission || '0') * ((parseFloat(c.vatRate || '5')) / 100) : 0);
                     return (
                       <tr key={c.id} className="border-b border-gray-700/50 hover:bg-gray-700/30 transition-colors">
                         <td className="px-4 py-3 text-white">{getDealTitle(c.dealId)}</td>
                         <td className="px-4 py-3 text-white font-medium">{fmt(parseFloat(c.totalCommission || '0'))}</td>
-                        <td className="px-4 py-3 text-gray-300">{c.companyShare ? `${c.companyShare}%` : '—'}</td>
-                        <td className="px-4 py-3 text-gray-300">{c.agentShare ? `${c.agentShare}%` : '—'}</td>
+                        <td className="px-4 py-3 text-gray-300 text-xs">
+                          {c.companyShare ? <span className="block">Co: {c.companyShare}%</span> : null}
+                          {c.agentShare ? <span className="block">Ag: {c.agentShare}%</span> : null}
+                          {!c.companyShare && !c.agentShare ? '—' : null}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {c.vatApplicable
+                            ? <span className="text-yellow-400">{fmt(vatAmt)} <span className="text-gray-500">({c.vatRate || 5}%)</span></span>
+                            : <span className="text-gray-500">N/A</span>}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-gray-300">
+                          {c.coBrokerName
+                            ? <span><span className="block font-medium text-white">{c.coBrokerName}</span>{c.coBrokerCompany && <span className="block text-gray-400">{c.coBrokerCompany}</span>}{c.coBrokerAmount && <span className="block text-amber-400">{fmt(parseFloat(c.coBrokerAmount))}</span>}</span>
+                            : <span className="text-gray-500">—</span>}
+                        </td>
                         <td className="px-4 py-3">
                           <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.color}`}>{st.label}</span>
                         </td>

@@ -57,7 +57,7 @@ import { EmailAutomationService, type DeveloperActivity } from "./emailAutomatio
 import { EmailCampaignService } from "./emailCampaignService";
 import { db } from "./db";
 import { sql, eq, and, or, desc, asc, gte, inArray } from "drizzle-orm";
-import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
+import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
 import { BusinessEmailService, getBusinessEmailConfig, createBusinessEmailService, getEmailConversationHistory } from "./businessEmailService";
 import { AIService } from "./aiService";
 import * as calendarService from "./calendarService";
@@ -13376,6 +13376,177 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     } catch (error) {
       console.error('Delete expense error:', error);
       res.status(500).json({ message: 'Failed to delete expense' });
+    }
+  });
+
+  // =====================================================
+  // FLEET / VEHICLE ROUTES
+  // =====================================================
+
+  app.get('/api/vehicles', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const items = await db.select().from(vehicles)
+        .where(eq(vehicles.organizationId, user.organizationId))
+        .orderBy(asc(vehicles.make), asc(vehicles.model));
+      res.json(items);
+    } catch (error) {
+      console.error('Get vehicles error:', error);
+      res.status(500).json({ message: 'Failed to fetch vehicles' });
+    }
+  });
+
+  app.get('/api/vehicles/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [item] = await db.select().from(vehicles)
+        .where(and(eq(vehicles.id, req.params.id), eq(vehicles.organizationId, user.organizationId)));
+      if (!item) return res.status(404).json({ message: 'Vehicle not found' });
+      res.json(item);
+    } catch (error) {
+      console.error('Get vehicle error:', error);
+      res.status(500).json({ message: 'Failed to fetch vehicle' });
+    }
+  });
+
+  app.post('/api/vehicles', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate } = req.body;
+      if (!make || !model || !plateNumber) return res.status(400).json({ message: 'make, model, and plateNumber are required' });
+      const [item] = await db.insert(vehicles).values({
+        organizationId: user.organizationId,
+        make, model,
+        year: year ? parseInt(year) : null,
+        color, plateNumber, chassisNumber,
+        category: category || 'standard',
+        status: status || 'available',
+        dailyRate: dailyRate ? String(dailyRate) : null,
+        weeklyRate: weeklyRate ? String(weeklyRate) : null,
+        monthlyRate: monthlyRate ? String(monthlyRate) : null,
+        mileage: mileage ? parseInt(mileage) : null,
+        fuelType: fuelType || 'petrol',
+        transmission: transmission || 'automatic',
+        seats: seats ? parseInt(seats) : 5,
+        mulkiyaExpiry: mulkiyaExpiry ? new Date(mulkiyaExpiry) : null,
+        insuranceExpiry: insuranceExpiry ? new Date(insuranceExpiry) : null,
+        insuranceCompany, salikTag, notes,
+        currentRenterName, currentRenterPhone,
+        rentalStartDate: rentalStartDate ? new Date(rentalStartDate) : null,
+        rentalEndDate: rentalEndDate ? new Date(rentalEndDate) : null,
+      }).returning();
+      res.status(201).json(item);
+    } catch (error) {
+      console.error('Create vehicle error:', error);
+      res.status(500).json({ message: 'Failed to create vehicle' });
+    }
+  });
+
+  app.put('/api/vehicles/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate } = req.body;
+      const updates: any = { updatedAt: new Date() };
+      if (make !== undefined) updates.make = make;
+      if (model !== undefined) updates.model = model;
+      if (year !== undefined) updates.year = year ? parseInt(year) : null;
+      if (color !== undefined) updates.color = color;
+      if (plateNumber !== undefined) updates.plateNumber = plateNumber;
+      if (chassisNumber !== undefined) updates.chassisNumber = chassisNumber;
+      if (category !== undefined) updates.category = category;
+      if (status !== undefined) updates.status = status;
+      if (dailyRate !== undefined) updates.dailyRate = dailyRate ? String(dailyRate) : null;
+      if (weeklyRate !== undefined) updates.weeklyRate = weeklyRate ? String(weeklyRate) : null;
+      if (monthlyRate !== undefined) updates.monthlyRate = monthlyRate ? String(monthlyRate) : null;
+      if (mileage !== undefined) updates.mileage = mileage ? parseInt(mileage) : null;
+      if (fuelType !== undefined) updates.fuelType = fuelType;
+      if (transmission !== undefined) updates.transmission = transmission;
+      if (seats !== undefined) updates.seats = seats ? parseInt(seats) : 5;
+      if (mulkiyaExpiry !== undefined) updates.mulkiyaExpiry = mulkiyaExpiry ? new Date(mulkiyaExpiry) : null;
+      if (insuranceExpiry !== undefined) updates.insuranceExpiry = insuranceExpiry ? new Date(insuranceExpiry) : null;
+      if (insuranceCompany !== undefined) updates.insuranceCompany = insuranceCompany;
+      if (salikTag !== undefined) updates.salikTag = salikTag;
+      if (notes !== undefined) updates.notes = notes;
+      if (currentRenterName !== undefined) updates.currentRenterName = currentRenterName;
+      if (currentRenterPhone !== undefined) updates.currentRenterPhone = currentRenterPhone;
+      if (rentalStartDate !== undefined) updates.rentalStartDate = rentalStartDate ? new Date(rentalStartDate) : null;
+      if (rentalEndDate !== undefined) updates.rentalEndDate = rentalEndDate ? new Date(rentalEndDate) : null;
+      const [item] = await db.update(vehicles).set(updates)
+        .where(and(eq(vehicles.id, req.params.id), eq(vehicles.organizationId, user.organizationId)))
+        .returning();
+      if (!item) return res.status(404).json({ message: 'Vehicle not found' });
+      res.json(item);
+    } catch (error) {
+      console.error('Update vehicle error:', error);
+      res.status(500).json({ message: 'Failed to update vehicle' });
+    }
+  });
+
+  app.delete('/api/vehicles/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [item] = await db.delete(vehicles)
+        .where(and(eq(vehicles.id, req.params.id), eq(vehicles.organizationId, user.organizationId)))
+        .returning();
+      if (!item) return res.status(404).json({ message: 'Vehicle not found' });
+      res.json({ message: 'Vehicle deleted' });
+    } catch (error) {
+      console.error('Delete vehicle error:', error);
+      res.status(500).json({ message: 'Failed to delete vehicle' });
+    }
+  });
+
+  // Vehicle fines
+  app.get('/api/vehicles/:id/fines', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const items = await db.select().from(vehicleFines)
+        .where(and(eq(vehicleFines.vehicleId, req.params.id), eq(vehicleFines.organizationId, user.organizationId)))
+        .orderBy(desc(vehicleFines.createdAt));
+      res.json(items);
+    } catch (error) {
+      console.error('Get vehicle fines error:', error);
+      res.status(500).json({ message: 'Failed to fetch fines' });
+    }
+  });
+
+  app.post('/api/vehicles/:id/fines', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { amount, description, fineNumber, location, fineDate, status, notes } = req.body;
+      if (!amount) return res.status(400).json({ message: 'amount is required' });
+      const [item] = await db.insert(vehicleFines).values({
+        vehicleId: req.params.id,
+        organizationId: user.organizationId,
+        amount: String(amount),
+        description, fineNumber, location,
+        fineDate: fineDate ? new Date(fineDate) : null,
+        status: status || 'pending',
+        notes,
+      }).returning();
+      res.status(201).json(item);
+    } catch (error) {
+      console.error('Create vehicle fine error:', error);
+      res.status(500).json({ message: 'Failed to create fine' });
+    }
+  });
+
+  app.put('/api/vehicle-fines/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { status, paidDate, notes } = req.body;
+      const updates: any = {};
+      if (status !== undefined) updates.status = status;
+      if (paidDate !== undefined) updates.paidDate = paidDate ? new Date(paidDate) : null;
+      if (notes !== undefined) updates.notes = notes;
+      const [item] = await db.update(vehicleFines).set(updates)
+        .where(and(eq(vehicleFines.id, req.params.id), eq(vehicleFines.organizationId, user.organizationId)))
+        .returning();
+      if (!item) return res.status(404).json({ message: 'Fine not found' });
+      res.json(item);
+    } catch (error) {
+      console.error('Update vehicle fine error:', error);
+      res.status(500).json({ message: 'Failed to update fine' });
     }
   });
 

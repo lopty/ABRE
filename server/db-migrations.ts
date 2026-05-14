@@ -86,6 +86,179 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS ejari_number TEXT`);
     await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS ejari_date TEXT`);
 
+    // Phase 3B: UAE compliance - leads source + commissions VAT + co-broker
+    await db.execute(sql`ALTER TABLE leads ADD COLUMN IF NOT EXISTS source TEXT`);
+    await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS vat_rate DECIMAL(5,2) DEFAULT 5`);
+    await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS vat_amount DECIMAL(15,2)`);
+    await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS co_broker_name TEXT`);
+    await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS co_broker_company TEXT`);
+    await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS co_broker_share_percent DECIMAL(5,2)`);
+    await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS co_broker_amount DECIMAL(15,2)`);
+
+    // Phase 3C: Car Rental Fleet module
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS vehicles (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        branch_id UUID REFERENCES branches(id) ON DELETE SET NULL,
+        make TEXT NOT NULL,
+        model TEXT NOT NULL,
+        year INTEGER,
+        color TEXT,
+        plate_number TEXT NOT NULL,
+        chassis_number TEXT,
+        category TEXT NOT NULL DEFAULT 'standard',
+        status TEXT NOT NULL DEFAULT 'available',
+        daily_rate DECIMAL(10,2),
+        weekly_rate DECIMAL(10,2),
+        monthly_rate DECIMAL(10,2),
+        mileage INTEGER,
+        fuel_type TEXT DEFAULT 'petrol',
+        transmission TEXT DEFAULT 'automatic',
+        seats INTEGER DEFAULT 5,
+        mulkiya_expiry TIMESTAMP,
+        insurance_expiry TIMESTAMP,
+        insurance_company TEXT,
+        salik_tag TEXT,
+        notes TEXT,
+        current_renter_name TEXT,
+        current_renter_phone TEXT,
+        rental_start_date TIMESTAMP,
+        rental_end_date TIMESTAMP,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS vehicle_fines (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        vehicle_id UUID NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        fine_date TIMESTAMP,
+        amount DECIMAL(10,2) NOT NULL,
+        description TEXT,
+        fine_number TEXT,
+        location TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        paid_date TIMESTAMP,
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
+    // Seed fleet vehicles (idempotent - skip if already seeded)
+    const orgRow = await db.execute(sql`SELECT id FROM organizations LIMIT 1`);
+    const orgId = (orgRow.rows[0] as any)?.id;
+    if (orgId) {
+      const existingCount = await db.execute(sql`SELECT COUNT(*) as cnt FROM vehicles WHERE organization_id = ${orgId}`);
+      const cnt = parseInt((existingCount.rows[0] as any)?.cnt ?? '0');
+      if (cnt === 0) {
+        // 2022 Audi A6 fleet
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,insurance_expiry,mulkiya_expiry) VALUES (${orgId},'Audi','A6',2022,'F 52801','WAUZZZF23NN019336','luxury','available','Gulf Insurance Group',NULL,'2026-05-13')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,insurance_expiry,mulkiya_expiry) VALUES (${orgId},'Audi','A6',2022,'F 30262','WAUZZZF26NN019508','luxury','available','Gulf Insurance Group',NULL,'2026-05-13')`);
+        // 2025 Mitsubishi Attrage DD fleet
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94108 DD','MMDAFT6J9SH002159','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94109 DD','MMDAFT6J0SH002289','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94130 DD','MMDAFT6J8SH002184','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','ASX',2025,'94116 DD','JE4LPT1U1SU700669','standard','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'91427 DD','MMDAFT6J1SH002219','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94128 DD','MMDAFT6J8SH002279','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'91434 DD','MMDAFT6J7SH002239','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Xpander',2025,'94115 DD','MK2L6T1Y7SN000671','standard','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94126 DD','MMDAFT6J9SH002162','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94129 DD','MMDAFT6JXSH002087','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'91432 DD','MMDAFT6JXSH002185','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Xpander',2025,'91436 DD','MK2L6T1Y6SN000645','standard','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'91438 DD','MMDAFT6J9SH002100','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94110 DD','MMDAFT6J8SH002282','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94122 DD','MMDAFT6J7SH002158','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'91430 DD','MMDAFT6JXSH002283','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94134 DD','MMDAFT6J0SH002261','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94118 DD','MMDAFT6J6SH002278','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94107 DD','MMDAFT6J7SH002273','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','ASX',2025,'91437 DD','JE4LPT1U0SU700310','standard','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Xpander',2025,'91435 DD','MK2L6T1Y7SN000654','standard','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94124 DD','MMDAFT6J8SH002105','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94120 DD','MMDAFT6J6SH002202','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','ASX',2025,'94121 DD','JE4LPT1U1SU700235','standard','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94132 DD','MMDAFT6J7SH002161','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Xpander',2025,'94112 DD','MK2L6T1Y7SN000704','standard','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Xpander',2025,'91425 DD','MK2L6T1Y6SN000581','standard','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Outlander',2025,'94133 DD','JE4M4W181SZ711837','suv','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94125 DD','MMDAFT6J9SH002095','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'91428 DD','MMDAFT6JXSH002235','economy','available','Gulf Insurance Group','2026-05-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2025,'94131 DD','MMDAFT6J7SH002189','economy','available','Gulf Insurance Group','2026-05-19')`);
+        // 2024 Mitsubishi R-plate fleet
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Outlander',2024,'R 50157','JE4M4W184RZ708988','suv','available','Gulf Insurance Group','2026-07-31')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'R 83119','MMDAFT6J0RH011598','economy','available','Gulf Insurance Group','2026-07-31')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Outlander',2024,'R 16520','JE4M4W182RZ708066','suv','available','Gulf Insurance Group','2026-07-31')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'R 76561','MMDAFT6J2RH011327','economy','available','Gulf Insurance Group','2026-07-31')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'R 45907','MMDAFT6J2RH011523','economy','available','Gulf Insurance Group','2026-07-31')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'R 80443','MMDAFT6J1RH011576','economy','available','Gulf Insurance Group','2026-07-31')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'R 58920','MMDAFT6J3RH011529','economy','available','Gulf Insurance Group','2026-07-31')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'R 78523','MMDAFT6J2RH011490','economy','available','Gulf Insurance Group','2026-07-31')`);
+        // 2025 Nissan Sunny fleet
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55310 EE','MDHBN7AD2SG505200','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'N 93016','MDHBN7AD3SG504363','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'O 80438','MDHBN7AD3SG504248','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55308 EE','MDHBN7AD3SG504394','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55304 EE','MDHBN7AD3SG504198','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'O 85411','MDHBN7AD2SG505195','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55298 EE','MDHBN7AD5SG504851','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55312 EE','MDHBN7AD3SG504220','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55317 EE','MDHBN7AD2SG505259','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55318 EE','MDHBN7AD3SG504380','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'O 81675','MDHBN7AD5SG504381','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'N 87681','MDHBN7AD2SG505262','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55297 EE','MDHBN7AD5SG505160','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55307 EE','MDHBN7AD3SG504427','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55314 EE','MDHBN7AD6SG504373','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'N 86590','MDHBN7AD2SG505228','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55302 EE','MDHBN7AD6SG504499','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'N 89637','MDHBN7AD3SG504377','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55319 EE','MDHBN7AD2SG505181','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55296 EE','MDHBN7AD6SG504695','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55295 EE','MDHBN7AD3SG503729','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55305 EE','MDHBN7AD2SG505214','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'N 80655','MDHBN7AD3SG504413','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55315 EE','MDHBN7AD3SG503715','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55301 EE','MDHBN7AD3SG504217','economy','available','Gulf Insurance Group','2026-09-01')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Nissan','Sunny',2025,'55309 EE','MDHBN7AD5SG505188','economy','available','Gulf Insurance Group','2026-09-01')`);
+        // Luxury / premium vehicles
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Porsche','Cayenne',2023,'K 78707','WP1BA2AY8PDA24148','luxury','available','Gulf Insurance Group','2026-10-19')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Land Rover','Range Rover',2024,'O 13585','SALKA9BU6RA219555','luxury','available','Gulf Insurance Group','2026-12-21')`);
+        // 2024 Mitsubishi CC-plate fleet
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'43037 CC','MMDAFT6J9RH011437','economy','available','Gulf Insurance Group','2026-12-21')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'94027 CC','MMDAFT6J6RH011072','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'94032 CC','MMDAFT6J5RH010950','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','ASX',2024,'98910 CC','JE4LPT1U0RU709275','standard','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Xpander',2024,'82036 CC','MK2L6T1Y9RN000388','standard','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'94030 CC','MMDAFT6J2RH010940','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'94025 CC','MMDAFT6J6RH011055','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'94028 CC','MMDAFT6J5RH010981','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'98907 CC','MMDAFT6J7RH010836','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','ASX',2024,'82037 CC','JE4LPT1U0RU709101','standard','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Airtrek',2024,'98905 CC','MMDAFT6J7RH010996','standard','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','ASX',2024,'82034 CC','JE4LPT1U1RU708300','standard','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','ASX',2024,'82033 CC','JE4LPT1U1RU708362','standard','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','ASX',2024,'82038 CC','JE4LPT1U0RU709146','standard','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'98908 CC','MMDAFT6J1RH010962','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'94026 CC','MMDAFT6J4RH010812','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'94029 CC','MMDAFT6J7RH011047','economy','available','Gulf Insurance Group','2027-01-25')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2024,'98906 CC','MMDAFT6J1RH010993','economy','available','Gulf Insurance Group','2027-01-25')`);
+        // Premium SUVs
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Cadillac','Escalade',2023,'N 75214','1GYS47KL1PR134769','luxury','available','Gulf Insurance Group','2027-02-10')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Chevrolet','Suburban',2023,'V 52746','1GNSK9KD7PR143242','suv','available','Gulf Insurance Group','2027-02-10')`);
+        // 2022 Mitsubishi Attrage X-plate
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2022,'X 98546','MMDAFT6J7NH002956','economy','available','Gulf Insurance Group','2027-03-09')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2022,'X 97109','MMDAFT6J6NH002978','economy','available','Gulf Insurance Group','2027-03-09')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Mitsubishi','Attrage',2022,'X 97103','MMDAFT6J7NH002746','economy','available','Gulf Insurance Group','2027-03-09')`);
+        await db.execute(sql`INSERT INTO vehicles (organization_id,make,model,year,plate_number,chassis_number,category,status,insurance_company,mulkiya_expiry) VALUES (${orgId},'Cadillac','Escalade',2023,'D 12923','1GYS47KL4PR280616','luxury','available','Gulf Insurance Group','2027-03-16')`);
+        console.log('[Migrations] Fleet vehicles seeded successfully');
+      }
+    }
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

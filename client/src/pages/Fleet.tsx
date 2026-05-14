@@ -1,0 +1,509 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { useApi } from '../hooks/useApi';
+import toast from 'react-hot-toast';
+import {
+  Car, Plus, Warning, CheckCircle, Clock, Wrench, X, MagnifyingGlass,
+  CalendarBlank, IdentificationCard, ArrowClockwise, Faders, CaretDown,
+} from '@phosphor-icons/react';
+
+// ─── types ────────────────────────────────────────────────────────────────────
+interface Vehicle {
+  id: string;
+  make: string;
+  model: string;
+  year: number | null;
+  color: string | null;
+  plateNumber: string;
+  chassisNumber: string | null;
+  category: string;
+  status: string;
+  dailyRate: string | null;
+  weeklyRate: string | null;
+  monthlyRate: string | null;
+  mulkiyaExpiry: string | null;
+  insuranceExpiry: string | null;
+  insuranceCompany: string | null;
+  salikTag: string | null;
+  currentRenterName: string | null;
+  currentRenterPhone: string | null;
+  rentalStartDate: string | null;
+  rentalEndDate: string | null;
+  notes: string | null;
+  mileage: number | null;
+  fuelType: string | null;
+  transmission: string | null;
+  seats: number | null;
+  createdAt: string;
+}
+
+// ─── constants ────────────────────────────────────────────────────────────────
+const CATEGORIES = ['economy', 'standard', 'suv', 'luxury', 'van'];
+const STATUSES = ['available', 'rented', 'maintenance', 'inactive'];
+
+const STATUS_COLORS: Record<string, { bg: string; text: string; label: string }> = {
+  available:   { bg: 'rgba(16,185,129,0.15)', text: '#10b981', label: 'Available' },
+  rented:      { bg: 'rgba(59,130,246,0.15)', text: '#3b82f6', label: 'Rented' },
+  maintenance: { bg: 'rgba(245,158,11,0.15)', text: '#f59e0b', label: 'Maintenance' },
+  inactive:    { bg: 'rgba(107,114,128,0.15)', text: '#6b7280', label: 'Inactive' },
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  economy: 'Economy', standard: 'Standard', suv: 'SUV', luxury: 'Luxury', van: 'Van',
+};
+
+const BLANK: Partial<Vehicle> = {
+  make: '', model: '', year: undefined as any, color: '', plateNumber: '', chassisNumber: '',
+  category: 'economy', status: 'available', dailyRate: '', weeklyRate: '', monthlyRate: '',
+  mulkiyaExpiry: '', insuranceExpiry: '', insuranceCompany: 'Gulf Insurance Group',
+  salikTag: '', notes: '', fuelType: 'petrol', transmission: 'automatic', seats: 5,
+  currentRenterName: '', currentRenterPhone: '', rentalStartDate: '', rentalEndDate: '',
+};
+
+// ─── helpers ──────────────────────────────────────────────────────────────────
+function daysUntil(dateStr: string | null | undefined): number | null {
+  if (!dateStr) return null;
+  const diff = new Date(dateStr).getTime() - Date.now();
+  return Math.ceil(diff / 86400000);
+}
+
+function fmt(dateStr: string | null | undefined): string {
+  if (!dateStr) return '—';
+  return new Date(dateStr).toLocaleDateString('en-AE', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function expiryBadge(dateStr: string | null | undefined) {
+  const days = daysUntil(dateStr);
+  if (days === null) return null;
+  if (days < 0)   return { color: '#ef4444', bg: 'rgba(239,68,68,0.15)',   label: 'EXPIRED' };
+  if (days <= 14) return { color: '#ef4444', bg: 'rgba(239,68,68,0.15)',   label: `${days}d left` };
+  if (days <= 30) return { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', label: `${days}d left` };
+  return null;
+}
+
+// ─── component ────────────────────────────────────────────────────────────────
+const Fleet: React.FC = () => {
+  const { request } = useApi();
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [filterCategory, setFilterCategory] = useState('all');
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState<Vehicle | null>(null);
+  const [form, setForm] = useState<any>({ ...BLANK });
+  const [saving, setSaving] = useState(false);
+
+  const fetchVehicles = async () => {
+    setLoading(true);
+    try {
+      const data = await request('/api/vehicles');
+      setVehicles(data || []);
+    } catch {
+      toast.error('Failed to load fleet');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchVehicles(); }, []);
+
+  const openNew = () => { setEditing(null); setForm({ ...BLANK }); setShowModal(true); };
+  const openEdit = (v: Vehicle) => {
+    setEditing(v);
+    setForm({
+      ...v,
+      mulkiyaExpiry: v.mulkiyaExpiry ? v.mulkiyaExpiry.slice(0, 10) : '',
+      insuranceExpiry: v.insuranceExpiry ? v.insuranceExpiry.slice(0, 10) : '',
+      rentalStartDate: v.rentalStartDate ? v.rentalStartDate.slice(0, 10) : '',
+      rentalEndDate: v.rentalEndDate ? v.rentalEndDate.slice(0, 10) : '',
+    });
+    setShowModal(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      if (editing) {
+        const updated = await request(`/api/vehicles/${editing.id}`, { method: 'PUT', body: JSON.stringify(form) });
+        setVehicles(vs => vs.map(v => v.id === editing.id ? updated : v));
+        toast.success('Vehicle updated');
+      } else {
+        const created = await request('/api/vehicles', { method: 'POST', body: JSON.stringify(form) });
+        setVehicles(vs => [...vs, created]);
+        toast.success('Vehicle added');
+      }
+      setShowModal(false);
+    } catch {
+      toast.error('Failed to save vehicle');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this vehicle?')) return;
+    try {
+      await request(`/api/vehicles/${id}`, { method: 'DELETE' });
+      setVehicles(vs => vs.filter(v => v.id !== id));
+      toast.success('Vehicle removed');
+    } catch {
+      toast.error('Failed to delete vehicle');
+    }
+  };
+
+  // ── computed stats ───────────────────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const total       = vehicles.length;
+    const available   = vehicles.filter(v => v.status === 'available').length;
+    const rented      = vehicles.filter(v => v.status === 'rented').length;
+    const maintenance = vehicles.filter(v => v.status === 'maintenance').length;
+    const expiringSoon = vehicles.filter(v => {
+      const d = daysUntil(v.mulkiyaExpiry);
+      return d !== null && d <= 30;
+    }).length;
+    return { total, available, rented, maintenance, expiringSoon };
+  }, [vehicles]);
+
+  const filtered = useMemo(() => vehicles.filter(v => {
+    const q = search.toLowerCase();
+    const matchQ = !q || v.plateNumber.toLowerCase().includes(q)
+      || v.make.toLowerCase().includes(q) || v.model.toLowerCase().includes(q)
+      || (v.chassisNumber || '').toLowerCase().includes(q)
+      || (v.currentRenterName || '').toLowerCase().includes(q);
+    const matchStatus = filterStatus === 'all' || v.status === filterStatus;
+    const matchCat = filterCategory === 'all' || v.category === filterCategory;
+    return matchQ && matchStatus && matchCat;
+  }), [vehicles, search, filterStatus, filterCategory]);
+
+  // ── styles ───────────────────────────────────────────────────────────────────
+  const card: React.CSSProperties = {
+    background: 'hsl(var(--surface-raised))',
+    border: '1px solid hsl(var(--border-subtle))',
+    borderRadius: 'var(--radius-lg)',
+    padding: '20px',
+  };
+  const inp: React.CSSProperties = {
+    width: '100%', padding: '8px 12px',
+    background: 'hsl(var(--surface))', border: '1px solid hsl(var(--border))',
+    borderRadius: 'var(--radius)', fontSize: '14px',
+    color: 'hsl(var(--text-primary))', outline: 'none', boxSizing: 'border-box',
+  };
+  const lab: React.CSSProperties = {
+    display: 'block', fontSize: '12px', fontWeight: 600,
+    color: 'hsl(var(--text-secondary))', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.05em',
+  };
+
+  return (
+    <div style={{ padding: '24px', minHeight: '100vh', background: 'hsl(var(--bg-primary))' }}>
+
+      {/* ── Header ── */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+        <div>
+          <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'hsl(var(--text-primary))', margin: 0 }}>Fleet Management</h1>
+          <p style={{ margin: '4px 0 0', fontSize: '14px', color: 'hsl(var(--text-secondary))' }}>
+            {stats.total} vehicles · {stats.available} available · {stats.rented} rented
+          </p>
+        </div>
+        <button
+          onClick={openNew}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '6px',
+            padding: '10px 18px', background: 'hsl(var(--accent))', color: '#fff',
+            border: 'none', borderRadius: 'var(--radius)', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
+          }}
+        >
+          <Plus size={16} weight="bold" /> Add Vehicle
+        </button>
+      </div>
+
+      {/* ── Summary cards ── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+        {[
+          { label: 'Total Fleet',    value: stats.total,       color: '#3b82f6', icon: <Car size={20} /> },
+          { label: 'Available',      value: stats.available,   color: '#10b981', icon: <CheckCircle size={20} /> },
+          { label: 'Rented Out',     value: stats.rented,      color: '#6366f1', icon: <Clock size={20} /> },
+          { label: 'Maintenance',    value: stats.maintenance, color: '#f59e0b', icon: <Wrench size={20} /> },
+          { label: 'Expiring ≤30d',  value: stats.expiringSoon,color: '#ef4444', icon: <Warning size={20} /> },
+        ].map(s => (
+          <div key={s.label} style={{ ...card, display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div style={{ width: 40, height: 40, borderRadius: '10px', background: `${s.color}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: s.color, flexShrink: 0 }}>
+              {s.icon}
+            </div>
+            <div>
+              <div style={{ fontSize: '22px', fontWeight: 700, color: s.color, lineHeight: 1 }}>{s.value}</div>
+              <div style={{ fontSize: '12px', color: 'hsl(var(--text-secondary))', marginTop: '2px' }}>{s.label}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ── Expiry alert banner ── */}
+      {stats.expiringSoon > 0 && (
+        <div style={{
+          background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
+          borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: '20px',
+          display: 'flex', alignItems: 'center', gap: '10px',
+        }}>
+          <Warning size={18} color="#ef4444" weight="fill" />
+          <span style={{ fontSize: '14px', color: '#ef4444', fontWeight: 600 }}>
+            {stats.expiringSoon} vehicle{stats.expiringSoon !== 1 ? 's' : ''} with Mulkiya expiring within 30 days — action required
+          </span>
+        </div>
+      )}
+
+      {/* ── Filters ── */}
+      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', flex: '1 1 220px' }}>
+          <MagnifyingGlass size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'hsl(var(--text-muted))' }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search plate, make, model…"
+            style={{ ...inp, paddingLeft: '32px' }} />
+        </div>
+        <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ ...inp, width: 'auto', minWidth: '130px' }}>
+          <option value="all">All Statuses</option>
+          {STATUSES.map(s => <option key={s} value={s}>{STATUS_COLORS[s]?.label || s}</option>)}
+        </select>
+        <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)} style={{ ...inp, width: 'auto', minWidth: '130px' }}>
+          <option value="all">All Categories</option>
+          {CATEGORIES.map(c => <option key={c} value={c}>{CATEGORY_LABEL[c] || c}</option>)}
+        </select>
+        <button onClick={fetchVehicles} title="Refresh"
+          style={{ ...inp, width: '38px', padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
+          <ArrowClockwise size={16} />
+        </button>
+      </div>
+
+      {/* ── Table ── */}
+      <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+        <div style={{ overflowX: 'auto' }}>
+          {loading ? (
+            <div style={{ padding: '48px', textAlign: 'center', color: 'hsl(var(--text-secondary))' }}>Loading fleet…</div>
+          ) : filtered.length === 0 ? (
+            <div style={{ padding: '48px', textAlign: 'center', color: 'hsl(var(--text-secondary))' }}>No vehicles found.</div>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+              <thead style={{ background: 'hsl(var(--surface-active))' }}>
+                <tr>
+                  {['Plate', 'Vehicle', 'Category', 'Status', 'Mulkiya Expiry', 'Insurance', 'Current Renter', 'Daily Rate', ''].map(h => (
+                    <th key={h} style={{ padding: '12px 14px', textAlign: 'left', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'hsl(var(--text-secondary))', borderBottom: '1px solid hsl(var(--border))', whiteSpace: 'nowrap' }}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(v => {
+                  const sc = STATUS_COLORS[v.status] || STATUS_COLORS.inactive;
+                  const mulkBadge = expiryBadge(v.mulkiyaExpiry);
+                  return (
+                    <tr key={v.id} onClick={() => openEdit(v)} style={{ cursor: 'pointer', transition: 'background 0.1s' }}
+                      onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'hsl(var(--surface-hover))'}
+                      onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))', fontWeight: 700, color: 'hsl(var(--text-primary))', whiteSpace: 'nowrap' }}>
+                        {v.plateNumber}
+                      </td>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))' }}>
+                        <span style={{ fontWeight: 600, color: 'hsl(var(--text-primary))' }}>{v.make} {v.model}</span>
+                        {v.year && <span style={{ color: 'hsl(var(--text-muted))', marginLeft: '6px', fontSize: '12px' }}>({v.year})</span>}
+                        {v.chassisNumber && <div style={{ fontSize: '11px', color: 'hsl(var(--text-dim))', marginTop: '2px' }}>{v.chassisNumber}</div>}
+                      </td>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))', color: 'hsl(var(--text-secondary))' }}>
+                        {CATEGORY_LABEL[v.category] || v.category}
+                      </td>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))' }}>
+                        <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: sc.bg, color: sc.text }}>
+                          {sc.label}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))', whiteSpace: 'nowrap' }}>
+                        <span style={{ color: mulkBadge ? mulkBadge.color : 'hsl(var(--text-primary))' }}>{fmt(v.mulkiyaExpiry)}</span>
+                        {mulkBadge && (
+                          <span style={{ marginLeft: '6px', fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: mulkBadge.bg, color: mulkBadge.color }}>
+                            {mulkBadge.label}
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))', fontSize: '13px', color: 'hsl(var(--text-secondary))', whiteSpace: 'nowrap' }}>
+                        {v.insuranceCompany || '—'}
+                      </td>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))', fontSize: '13px' }}>
+                        {v.currentRenterName
+                          ? <span><span style={{ color: 'hsl(var(--text-primary))', fontWeight: 600 }}>{v.currentRenterName}</span>{v.currentRenterPhone && <div style={{ fontSize: '11px', color: 'hsl(var(--text-muted))' }}>{v.currentRenterPhone}</div>}</span>
+                          : <span style={{ color: 'hsl(var(--text-dim))' }}>—</span>}
+                      </td>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))', color: 'hsl(var(--text-secondary))', whiteSpace: 'nowrap' }}>
+                        {v.dailyRate ? `AED ${v.dailyRate}/d` : '—'}
+                      </td>
+                      <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))' }} onClick={e => e.stopPropagation()}>
+                        <button
+                          onClick={() => handleDelete(v.id)}
+                          style={{ padding: '4px 8px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: 'none', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', fontWeight: 600 }}
+                        >Delete</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {/* ── Modal ── */}
+      {showModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }}
+          onClick={() => setShowModal(false)}>
+          <div style={{ background: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={e => e.stopPropagation()}>
+
+            <div style={{ padding: '20px 24px', borderBottom: '1px solid hsl(var(--border))', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'hsl(var(--text-primary))' }}>
+                {editing ? 'Edit Vehicle' : 'Add Vehicle'}
+              </h2>
+              <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--text-muted))', padding: '4px' }}><X size={20} /></button>
+            </div>
+
+            <form onSubmit={handleSave}>
+              <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+                {/* Row 1: Make / Model */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={lab}>Make *</label>
+                    <input style={inp} value={form.make || ''} onChange={e => setForm({ ...form, make: e.target.value })} required placeholder="e.g. Mitsubishi" />
+                  </div>
+                  <div>
+                    <label style={lab}>Model *</label>
+                    <input style={inp} value={form.model || ''} onChange={e => setForm({ ...form, model: e.target.value })} required placeholder="e.g. Attrage" />
+                  </div>
+                </div>
+
+                {/* Row 2: Year / Plate */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={lab}>Year</label>
+                    <input style={inp} type="number" value={form.year || ''} onChange={e => setForm({ ...form, year: e.target.value })} placeholder="2025" />
+                  </div>
+                  <div>
+                    <label style={lab}>Plate Number *</label>
+                    <input style={inp} value={form.plateNumber || ''} onChange={e => setForm({ ...form, plateNumber: e.target.value })} required placeholder="e.g. 94108 DD" />
+                  </div>
+                </div>
+
+                {/* Chassis */}
+                <div>
+                  <label style={lab}>Chassis Number</label>
+                  <input style={inp} value={form.chassisNumber || ''} onChange={e => setForm({ ...form, chassisNumber: e.target.value })} placeholder="VIN / Chassis" />
+                </div>
+
+                {/* Row 3: Category / Status */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={lab}>Category</label>
+                    <select style={inp} value={form.category || 'economy'} onChange={e => setForm({ ...form, category: e.target.value })}>
+                      {CATEGORIES.map(c => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={lab}>Status</label>
+                    <select style={inp} value={form.status || 'available'} onChange={e => setForm({ ...form, status: e.target.value })}>
+                      {STATUSES.map(s => <option key={s} value={s}>{STATUS_COLORS[s]?.label || s}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Mulkiya / Insurance expiry */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={lab}>Mulkiya Expiry</label>
+                    <input style={inp} type="date" value={form.mulkiyaExpiry || ''} onChange={e => setForm({ ...form, mulkiyaExpiry: e.target.value })} />
+                  </div>
+                  <div>
+                    <label style={lab}>Insurance Expiry</label>
+                    <input style={inp} type="date" value={form.insuranceExpiry || ''} onChange={e => setForm({ ...form, insuranceExpiry: e.target.value })} />
+                  </div>
+                </div>
+
+                {/* Insurance company */}
+                <div>
+                  <label style={lab}>Insurance Company</label>
+                  <input style={inp} value={form.insuranceCompany || ''} onChange={e => setForm({ ...form, insuranceCompany: e.target.value })} placeholder="e.g. Gulf Insurance Group" />
+                </div>
+
+                {/* Rates */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={lab}>Daily Rate (AED)</label>
+                    <input style={inp} type="number" step="0.01" value={form.dailyRate || ''} onChange={e => setForm({ ...form, dailyRate: e.target.value })} placeholder="0.00" />
+                  </div>
+                  <div>
+                    <label style={lab}>Weekly Rate (AED)</label>
+                    <input style={inp} type="number" step="0.01" value={form.weeklyRate || ''} onChange={e => setForm({ ...form, weeklyRate: e.target.value })} placeholder="0.00" />
+                  </div>
+                  <div>
+                    <label style={lab}>Monthly Rate (AED)</label>
+                    <input style={inp} type="number" step="0.01" value={form.monthlyRate || ''} onChange={e => setForm({ ...form, monthlyRate: e.target.value })} placeholder="0.00" />
+                  </div>
+                </div>
+
+                {/* Salik tag */}
+                <div>
+                  <label style={lab}>Salik Tag Number</label>
+                  <input style={inp} value={form.salikTag || ''} onChange={e => setForm({ ...form, salikTag: e.target.value })} placeholder="Optional" />
+                </div>
+
+                {/* Renter section — only show when rented */}
+                {form.status === 'rented' && (
+                  <>
+                    <div style={{ borderTop: '1px solid hsl(var(--border))', paddingTop: '12px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: 'hsl(var(--text-secondary))', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Current Rental</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                        <div>
+                          <label style={lab}>Renter Name</label>
+                          <input style={inp} value={form.currentRenterName || ''} onChange={e => setForm({ ...form, currentRenterName: e.target.value })} />
+                        </div>
+                        <div>
+                          <label style={lab}>Renter Phone</label>
+                          <input style={inp} value={form.currentRenterPhone || ''} onChange={e => setForm({ ...form, currentRenterPhone: e.target.value })} />
+                        </div>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
+                        <div>
+                          <label style={lab}>Rental Start</label>
+                          <input style={inp} type="date" value={form.rentalStartDate || ''} onChange={e => setForm({ ...form, rentalStartDate: e.target.value })} />
+                        </div>
+                        <div>
+                          <label style={lab}>Rental End</label>
+                          <input style={inp} type="date" value={form.rentalEndDate || ''} onChange={e => setForm({ ...form, rentalEndDate: e.target.value })} />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* Notes */}
+                <div>
+                  <label style={lab}>Notes</label>
+                  <textarea style={{ ...inp, minHeight: '72px', resize: 'vertical' }} value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} />
+                </div>
+              </div>
+
+              <div style={{ padding: '16px 24px', borderTop: '1px solid hsl(var(--border))', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <button type="button" onClick={() => setShowModal(false)}
+                  style={{ padding: '9px 18px', background: 'hsl(var(--surface))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', color: 'hsl(var(--text-primary))' }}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={saving}
+                  style={{ padding: '9px 18px', background: 'hsl(var(--accent))', color: '#fff', border: 'none', borderRadius: 'var(--radius)', fontSize: '14px', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.7 : 1 }}>
+                  {saving ? 'Saving…' : editing ? 'Save Changes' : 'Add Vehicle'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Fleet;

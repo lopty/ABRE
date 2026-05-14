@@ -116,6 +116,7 @@ const Leads: React.FC = () => {
     stage: 'new',
     temperature: 'cold',
     assignedUserId: '',
+    source: '',
   });
 
   useEffect(() => {
@@ -127,6 +128,7 @@ const Leads: React.FC = () => {
         stage: 'new',
         temperature: 'cold',
         assignedUserId: '',
+        source: '',
       });
     }
   }, [showModal]);
@@ -260,7 +262,7 @@ const Leads: React.FC = () => {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead style={{ backgroundColor: 'hsl(var(--surface-active))' }}>
                 <tr>
-                  {['Client Name', 'Phone', 'Deal Type', 'Stage', 'Assigned Agent', 'Budget', 'Beds', 'Areas'].map((h) => (
+                  {['Client Name', 'Phone', 'Deal Type', 'Stage', 'Source', 'Assigned Agent', 'Budget', 'Beds', 'Areas'].map((h) => (
                     <th
                       key={h}
                       style={{
@@ -332,6 +334,9 @@ const Leads: React.FC = () => {
                           title={lead.temperature}
                         />
                       </span>
+                    </td>
+                    <td style={{ padding: '12px 16px', fontSize: '14px', color: 'hsl(var(--text-secondary))', borderBottom: '1px solid hsl(var(--border-subtle))' }}>
+                      {lead.source || '—'}
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '14px', color: 'hsl(var(--text-secondary))', borderBottom: '1px solid hsl(var(--border-subtle))' }}>
                       {lead.assignedUserName || '—'}
@@ -475,6 +480,33 @@ const Leads: React.FC = () => {
                     <option value="hot">Hot</option>
                     <option value="warm">Warm</option>
                     <option value="cold">Cold</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Lead Source</label>
+                  <select
+                    value={formData.source}
+                    onChange={(e) => setFormData({ ...formData, source: e.target.value })}
+                    style={selectStyle}
+                  >
+                    <option value="">Select source</option>
+                    <option value="Property Finder">Property Finder</option>
+                    <option value="Bayut">Bayut</option>
+                    <option value="Dubizzle">Dubizzle</option>
+                    <option value="Dubizzle Pro">Dubizzle Pro</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="Facebook">Facebook</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="LinkedIn">LinkedIn</option>
+                    <option value="Google Ads">Google Ads</option>
+                    <option value="Referral">Referral</option>
+                    <option value="Walk-in">Walk-in</option>
+                    <option value="Cold Call">Cold Call</option>
+                    <option value="Website">Website</option>
+                    <option value="Exhibition">Exhibition / Event</option>
+                    <option value="Developer">Developer</option>
+                    <option value="Other">Other</option>
                   </select>
                 </div>
 
