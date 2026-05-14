@@ -13803,40 +13803,36 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         .returning();
       if (!item) return res.status(404).json({ message: 'Vehicle not found' });
 
-      // Auto-create Car Rental deal when vehicle is rented out and a CRM client is linked
-      const isNewRental = status === 'rented' && existing?.status !== 'rented' && (clientId || existing?.clientId);
-      if (isNewRental) {
+      // Auto-create Car Rental deal whenever vehicle is rented (or already rented) with a CRM client
+      const resolvedClientIdForDeal = clientId || (item.status === 'rented' ? item.clientId : null);
+      if (item.status === 'rented' && resolvedClientIdForDeal) {
         try {
-          const resolvedClientId = clientId || existing?.clientId;
-          const resolvedRentalType = rentalType || existing?.rentalType || 'daily_rental';
+          const resolvedRentalType = rentalType || item.rentalType || 'daily_rental';
           const vehicleName = `${item.make} ${item.model} [${item.plateNumber}]`;
-          const rentalTypeLabel = resolvedRentalType === 'monthly_rental' ? 'Monthly Rental' : resolvedRentalType === 'long_term_lease' ? 'Long-term Lease' : 'Daily Rental';
+          const rentalTypeLabel = resolvedRentalType === 'monthly_rental' ? 'Monthly Rental'
+            : resolvedRentalType === 'long_term_lease' ? 'Long-term Lease' : 'Daily Rental';
           const dealTitle = `${vehicleName} — ${rentalTypeLabel}`;
           const activeStage = resolvedRentalType === 'long_term_lease' ? 'active_lease' : 'active_rental';
 
-          // Check if an active deal already exists for this vehicle+client
+          // Check for existing active deal for this specific vehicle (by plate number in title)
           const activeDealTypes = ['daily_rental', 'monthly_rental', 'long_term_lease'];
-          const existingDeals = await db.select({ id: deals.id }).from(deals)
+          const existingVehicleDeals = await db.select({ id: deals.id, title: deals.title, stage: deals.stage })
+            .from(deals)
             .where(and(
               eq(deals.organizationId, user.organizationId),
-              eq(deals.clientId, resolvedClientId),
-              inArray(deals.dealType, activeDealTypes)
+              inArray(deals.dealType, activeDealTypes),
+              sql`deals.industry = 'car_rental'`
             ));
-          // Filter deals whose title mentions this vehicle plate to avoid duplicates
-          const hasDuplicate = existingDeals.length > 0 && (
-            await db.select({ id: deals.id, title: deals.title }).from(deals)
-              .where(and(
-                eq(deals.organizationId, user.organizationId),
-                eq(deals.clientId, resolvedClientId),
-                inArray(deals.dealType, activeDealTypes),
-                eq(deals.stage, 'active_rental')
-              ))
-          ).some((d: any) => d.title?.includes(item.plateNumber));
+
+          const hasDuplicate = existingVehicleDeals.some((d: any) =>
+            d.title?.includes(item.plateNumber) &&
+            !['closed_won', 'closed_lost'].includes(d.stage)
+          );
 
           if (!hasDuplicate) {
             await db.insert(deals).values({
               organizationId: user.organizationId,
-              clientId: resolvedClientId,
+              clientId: resolvedClientIdForDeal,
               industry: 'car_rental',
               dealType: resolvedRentalType,
               stage: activeStage,
@@ -13845,9 +13841,12 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
               assignedUserId: assignedUserId || item.assignedUserId || user.id,
               notes: notes || null,
             });
+            console.log(`[CarRental] Auto-created deal: ${dealTitle}`);
+          } else {
+            console.log(`[CarRental] Skipped deal creation (duplicate): ${item.plateNumber}`);
           }
         } catch (dealErr) {
-          console.error('Auto-deal creation failed:', dealErr);
+          console.error('[CarRental] Auto-deal creation failed:', dealErr);
         }
       }
 
