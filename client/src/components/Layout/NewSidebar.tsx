@@ -315,13 +315,15 @@ export const NewSidebar: React.FC = () => {
     if (['Admin', 'Organization Owner', 'Branch Manager', 'Finance Manager', 'HR Manager'].includes(role)) {
       return navForRole(role);
     }
-    // For Coordinator / Employee / Intern — check if they're a department coordinator
+    // For any role — check if they're a coordinator of their department
     if (user?.departmentId && Array.isArray(allDepartments)) {
       const dept = allDepartments.find((d: any) => d.id === user.departmentId);
       if (dept) {
-        const isCoordinator = Array.isArray(dept.coordinatorIds) && dept.coordinatorIds.includes(user.id);
+        const isDeptCoordinator = Array.isArray(dept.coordinatorIds) && dept.coordinatorIds.includes(user.id);
         const fns: string[] = Array.isArray(dept.functions) ? dept.functions : [];
-        if (isCoordinator && fns.length > 0) {
+        if (isDeptCoordinator && fns.length > 0) {
+          // HQ-level departments (no branchId) = company-wide scope
+          // This flag can be used by pages to show cross-branch data
           return navForDeptFunctions(fns);
         }
       }

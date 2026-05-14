@@ -202,8 +202,7 @@ export default function OrgStructureCanvas() {
     setShowEditDeptModal(true);
   };
 
-  const openAddDeptModal = (branchId: string) => {
-    setSelectedBranchId(branchId);
+  const openAddDeptModal = (branchId: string | null) => {
     resetAddDeptForm();
     setSelectedBranchId(branchId);
     setShowAddDeptModal(true);
@@ -224,6 +223,9 @@ export default function OrgStructureCanvas() {
     : isBranchManager && user?.branchId
       ? allDepartments.filter(d => d.branchId === user.branchId)
       : allDepartments;
+
+  const getHqDepartments = () =>
+    safeDepartments.filter(d => !d.branchId);
 
   const getDepartmentsForBranch = (branchId: string) =>
     safeDepartments.filter(d => d.branchId === branchId);
@@ -342,7 +344,10 @@ export default function OrgStructureCanvas() {
                 placeholder="e.g. Human Resources, Sales Team"
                 className="w-full px-4 py-2.5 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-[hsl(var(--text-main))] placeholder:text-[hsl(var(--text-sub))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]"
                 autoFocus required />
-              {branchName && <p className="text-xs text-[hsl(var(--text-sub))] mt-1">Adding to: <strong>{branchName}</strong></p>}
+              {branchId === null
+                ? <p className="text-xs text-amber-400 mt-1 font-medium">🏢 Company-Wide — this department oversees all branches</p>
+                : branchName && <p className="text-xs text-[hsl(var(--text-sub))] mt-1">Adding to: <strong>{branchName}</strong></p>
+              }
             </div>
 
             {/* Functions */}
@@ -421,13 +426,62 @@ export default function OrgStructureCanvas() {
 
       {/* Org Chart */}
       <div className="flex flex-col items-center">
-        {/* HQ Card */}
-        <div className="bg-[hsl(var(--surface))] dark:bg-[#1A1B1E] border border-[hsl(var(--border))] rounded-xl p-6 min-w-[280px] text-center shadow-sm">
-          <div className="w-12 h-12 mx-auto mb-3 bg-[hsl(var(--surface-hover))] dark:bg-[#2C2E33] rounded-xl flex items-center justify-center">
-            <Building2 size={24} className="text-[hsl(var(--primary))]" />
+        {/* HQ Card + HQ Departments */}
+        <div className="flex flex-col items-center">
+          <div className="bg-[hsl(var(--surface))] dark:bg-[#1A1B1E] border border-[hsl(var(--border))] rounded-xl p-6 min-w-[280px] text-center shadow-sm">
+            <div className="w-12 h-12 mx-auto mb-3 bg-[hsl(var(--surface-hover))] dark:bg-[#2C2E33] rounded-xl flex items-center justify-center">
+              <Building2 size={24} className="text-[hsl(var(--primary))]" />
+            </div>
+            <h2 className="text-lg font-semibold text-[hsl(var(--text-main))]">{organization?.name || 'Headquarters'}</h2>
+            <p className="text-sm text-[hsl(var(--text-sub))] mt-1">{organization?.description || 'Global Operations'}</p>
+            {canAddBranches && (
+              <div className="mt-3">
+                <button
+                  onClick={() => openAddDeptModal(null)}
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium bg-amber-500/20 text-amber-400 rounded-full hover:bg-amber-500/30 transition-colors border border-amber-500/30"
+                >
+                  <Plus size={12} /> Company Dept
+                </button>
+              </div>
+            )}
           </div>
-          <h2 className="text-lg font-semibold text-[hsl(var(--text-main))]">{organization?.name || 'Headquarters'}</h2>
-          <p className="text-sm text-[hsl(var(--text-sub))] mt-1">{organization?.description || 'Global Operations'}</p>
+
+          {/* HQ-level departments (company-wide) */}
+          {getHqDepartments().length > 0 && (
+            <>
+              <div className="w-px h-4 bg-[hsl(var(--border))]" />
+              <div className="flex flex-col gap-2 mb-2">
+                {getHqDepartments().map(dept => {
+                  const coordinatorUsers = safeUsers.filter(u => (dept.coordinatorIds ?? []).includes(u.id));
+                  return (
+                    <div key={dept.id}
+                      className="bg-[hsl(var(--surface))] dark:bg-[#1A1B1E] border border-amber-500/30 rounded-lg px-4 py-3 min-w-[220px] text-center group">
+                      <div className="flex items-center justify-center gap-1">
+                        <span className="text-sm font-medium text-[hsl(var(--text-main))]">{dept.name}</span>
+                        <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-400">Company-Wide</span>
+                        <span className="text-xs text-[hsl(var(--text-sub))] ml-1">({getUsersInDepartment(dept.id)})</span>
+                        {canAddBranches && (
+                          <button onClick={() => openEditDept(dept)}
+                            className="p-0.5 text-[hsl(var(--text-sub))] opacity-0 group-hover:opacity-100 hover:text-[hsl(var(--text-main))] transition-all ml-1" title="Edit department">
+                            <Pencil size={11} />
+                          </button>
+                        )}
+                      </div>
+                      <FunctionBadges fns={dept.functions} />
+                      {coordinatorUsers.length > 0 && (
+                        <div className="flex items-center justify-center gap-1 mt-1.5 flex-wrap">
+                          <Crown size={10} className="text-amber-400" />
+                          <span className="text-[10px] text-[hsl(var(--text-sub))]">
+                            {coordinatorUsers.map(u => u.name?.split(' ')[0]).join(', ')}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="w-px h-8 bg-[hsl(var(--border))]" />

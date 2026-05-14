@@ -100,7 +100,7 @@ export const departments = pgTable("departments", {
   type: text("type").notNull().default("operations"), // legacy — kept for compatibility
   functions: text("functions").array().default([]),   // DeptFunction[] e.g. ['sales','finance']
   coordinatorIds: text("coordinator_ids").array().default([]), // multiple coordinators allowed
-  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "cascade" }).notNull(),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "cascade" }), // null = company-wide HQ department
   organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

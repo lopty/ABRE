@@ -1769,6 +1769,7 @@ Reply to: ${email}
       const deptData = insertDepartmentSchema.parse({
         ...req.body,
         organizationId: req.user.organizationId,
+        branchId: req.body.branchId || null,
         functions: Array.isArray(req.body.functions) ? req.body.functions : [],
         coordinatorIds: Array.isArray(req.body.coordinatorIds) ? req.body.coordinatorIds : [],
       });

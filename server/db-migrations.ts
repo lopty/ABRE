@@ -62,6 +62,9 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE departments ADD COLUMN IF NOT EXISTS functions TEXT[] DEFAULT '{}'`);
     await db.execute(sql`ALTER TABLE departments ADD COLUMN IF NOT EXISTS coordinator_ids TEXT[] DEFAULT '{}'`);
 
+    // Allow departments to be HQ-level (no branch) — company-wide scope
+    await db.execute(sql`ALTER TABLE departments ALTER COLUMN branch_id DROP NOT NULL`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);
