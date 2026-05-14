@@ -61,7 +61,6 @@ const getManagerNavItems = (role: string): NavItem[] => {
     items.push({
       label: 'Customers', icon: <UsersFour size={20} />, group: true,
       subItems: [
-        { label: 'Team',    path: '/users'  },
         { label: 'Clients', path: '/crm'    },
         { label: 'Leads',   path: '/leads'  },
         { label: 'Deals',   path: '/deals'  },
