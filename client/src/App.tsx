@@ -39,7 +39,6 @@ import Gamification from './pages/Gamification';
 import BehaviorAnalytics from './pages/BehaviorAnalytics';
 import Finance from './pages/Finance';
 import Leave from './pages/Leave';
-import Fleet from './pages/Fleet';
 
 import MobileFloatingMenu from './components/MobileFloatingMenu';
 import { useAuth } from './contexts/AuthContext';
@@ -233,11 +232,6 @@ function App() {
                             <ProtectedRoute><NewAppLayout><Leave /></NewAppLayout></ProtectedRoute>
                           } />
 
-                          <Route path="/fleet" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator', 'Finance Manager']}>
-                              <NewAppLayout><Fleet /></NewAppLayout>
-                            </ProtectedRoute>
-                          } />
                           
                           <Route path="/organization" element={
                             <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'Manager', 'Coordinator']}>

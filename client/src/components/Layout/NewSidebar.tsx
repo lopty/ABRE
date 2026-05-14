@@ -71,7 +71,7 @@ const ADMIN_NAV: NavItem[] = [
   },
   { label: 'Amani AI',  path: '/aria-knowledge',              icon: <Sparkle size={16} />  },
   { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
-  { label: 'Fleet',     path: '/fleet',                        icon: <Car size={16} />      },
+  { label: 'Car Rental', path: '/aria-knowledge?tab=fleet',    icon: <Car size={16} />      },
   {
     label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [
@@ -117,7 +117,7 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
   },
   { label: 'Amani AI',  path: '/aria-knowledge',              icon: <Sparkle size={16} />  },
   { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
-  { label: 'Fleet',     path: '/fleet',                        icon: <Car size={16} />      },
+  { label: 'Car Rental', path: '/aria-knowledge?tab=fleet',    icon: <Car size={16} />      },
   {
     label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [{ label: 'Structure', path: '/organization' }],

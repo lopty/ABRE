@@ -9,7 +9,9 @@ import {
   FolderOpen, Globe, File, X, Loader2, CheckCircle,
   Database, Package, Edit2, Play, AlertCircle,
   Home, Building, MapPin, BedDouble, Bath, Maximize,
-  DollarSign, ExternalLink, Image as ImageIcon, Filter
+  DollarSign, ExternalLink, Image as ImageIcon, Filter,
+  Car, User, CalendarClock, RefreshCw, ShieldAlert, RotateCcw,
+  UserCheck, Phone, ClipboardList, TriangleAlert
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -115,7 +117,7 @@ const formatPrice = (price?: string, currency?: string) => {
   return `${cur} ${num.toLocaleString()}`;
 };
 
-type TabType = 'knowledge' | 'sources' | 'inventory';
+type TabType = 'knowledge' | 'sources' | 'inventory' | 'fleet';
 
 export default function AriaKnowledgeBase() {
   const { user } = useAuth();
@@ -147,7 +149,8 @@ export default function AriaKnowledgeBase() {
   const tabs: { id: TabType; label: string; icon: any }[] = [
     { id: 'knowledge', label: 'Knowledge', icon: BookOpen },
     { id: 'sources', label: 'Inventory Sources', icon: Database },
-    { id: 'inventory', label: 'Inventory', icon: Package },
+    { id: 'inventory', label: 'Real Estate', icon: Package },
+    { id: 'fleet', label: 'Car Rental', icon: Car },
   ];
 
   return (
@@ -187,6 +190,7 @@ export default function AriaKnowledgeBase() {
       {activeTab === 'knowledge' && <KnowledgeTab />}
       {activeTab === 'sources' && <InventorySourcesTab />}
       {activeTab === 'inventory' && <InventoryTab />}
+      {activeTab === 'fleet' && <FleetTab />}
     </div>
   );
 }
@@ -1523,5 +1527,549 @@ function PropertyDetailModal({ item, onClose, onEdit }: { item: InventoryItem; o
         </div>
       </div>
     </div>
+  );
+}
+
+// ─── FLEET / CAR RENTAL TAB ──────────────────────────────────────────────────
+
+interface VehicleItem {
+  id: string;
+  make: string;
+  model: string;
+  year: number | null;
+  color: string | null;
+  plateNumber: string;
+  chassisNumber: string | null;
+  category: string;
+  status: string;
+  dailyRate: string | null;
+  weeklyRate: string | null;
+  monthlyRate: string | null;
+  mileage: number | null;
+  fuelType: string | null;
+  transmission: string | null;
+  seats: number | null;
+  mulkiyaExpiry: string | null;
+  insuranceExpiry: string | null;
+  insuranceCompany: string | null;
+  salikTag: string | null;
+  notes: string | null;
+  currentRenterName: string | null;
+  currentRenterPhone: string | null;
+  rentalStartDate: string | null;
+  rentalEndDate: string | null;
+  clientId: string | null;
+  assignedUserId: string | null;
+  clientName: string | null;
+  clientPhone: string | null;
+  salesRepName: string | null;
+  salesRepEmail: string | null;
+  createdAt: string;
+}
+
+const VSTATUS: Record<string, { bg: string; color: string; label: string }> = {
+  available:   { bg: 'rgba(16,185,129,0.15)', color: '#10b981', label: 'Available' },
+  rented:      { bg: 'rgba(59,130,246,0.15)', color: '#3b82f6', label: 'Rented Out' },
+  maintenance: { bg: 'rgba(245,158,11,0.15)', color: '#f59e0b', label: 'Maintenance' },
+  inactive:    { bg: 'rgba(107,114,128,0.15)', color: '#6b7280', label: 'Inactive' },
+};
+
+const CAT_LABEL: Record<string, string> = {
+  economy: 'Economy', standard: 'Standard', suv: 'SUV', luxury: 'Luxury', van: 'Van',
+};
+
+function FleetTab() {
+  const { user } = useAuth();
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [assignModal, setAssignModal] = useState<VehicleItem | null>(null);
+  const [addModal, setAddModal] = useState(false);
+  const [assignForm, setAssignForm] = useState({
+    clientId: '', clientName: '', clientPhone: '',
+    rentalStartDate: '', rentalEndDate: '',
+    dailyRate: '', monthlyRate: '', notes: '',
+  });
+  const [addForm, setAddForm] = useState({
+    make: '', model: '', year: '', color: '', plateNumber: '', chassisNumber: '',
+    category: 'economy', status: 'available', dailyRate: '', weeklyRate: '', monthlyRate: '',
+    mulkiyaExpiry: '', insuranceExpiry: '', insuranceCompany: 'Gulf Insurance Group',
+    salikTag: '', notes: '', fuelType: 'petrol', transmission: 'automatic', seats: '5',
+  });
+
+  const isAdmin = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
+  const today = new Date();
+
+  const { data: vehicleList = [], isLoading } = useQuery({
+    queryKey: ['/api/vehicles'],
+    queryFn: async () => {
+      const r = await apiRequest('/api/vehicles');
+      return r as VehicleItem[];
+    },
+  });
+
+  const { data: clientsList = [] } = useQuery({
+    queryKey: ['/api/crm/clients'],
+    queryFn: async () => {
+      const r = await apiRequest('/api/crm/clients');
+      return r as any[];
+    },
+    enabled: !!assignModal,
+  });
+
+  const updateMut = useMutation({
+    mutationFn: async ({ id, ...body }: any) => apiRequest('PUT', `/api/vehicles/${id}`, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/vehicles'] });
+      toast.success('Vehicle updated');
+      setAssignModal(null);
+    },
+    onError: () => toast.error('Failed to update vehicle'),
+  });
+
+  const createMut = useMutation({
+    mutationFn: async (body: any) => apiRequest('POST', '/api/vehicles', body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/vehicles'] });
+      toast.success('Vehicle added');
+      setAddModal(false);
+    },
+    onError: () => toast.error('Failed to add vehicle'),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: async (id: string) => apiRequest('DELETE', `/api/vehicles/${id}`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/vehicles'] });
+      toast.success('Vehicle removed');
+    },
+    onError: () => toast.error('Failed to remove vehicle'),
+  });
+
+  // Stats
+  const total       = vehicleList.length;
+  const availableCt = vehicleList.filter(v => v.status === 'available').length;
+  const rentedCt    = vehicleList.filter(v => v.status === 'rented').length;
+  const maintenanceCt = vehicleList.filter(v => v.status === 'maintenance').length;
+  const expiringSoon = vehicleList.filter(v => {
+    if (!v.mulkiyaExpiry) return false;
+    const days = Math.floor((new Date(v.mulkiyaExpiry).getTime() - today.getTime()) / 86400000);
+    return days >= 0 && days <= 30;
+  }).length;
+
+  const filtered = vehicleList.filter(v => {
+    const q = search.toLowerCase();
+    if (q && !`${v.make} ${v.model} ${v.plateNumber} ${v.color || ''}`.toLowerCase().includes(q)) return false;
+    if (statusFilter && v.status !== statusFilter) return false;
+    if (categoryFilter && v.category !== categoryFilter) return false;
+    return true;
+  });
+
+  const openAssign = (v: VehicleItem) => {
+    setAssignForm({
+      clientId: v.clientId || '',
+      clientName: v.currentRenterName || '',
+      clientPhone: v.currentRenterPhone || '',
+      rentalStartDate: v.rentalStartDate ? v.rentalStartDate.substring(0, 10) : '',
+      rentalEndDate:   v.rentalEndDate   ? v.rentalEndDate.substring(0, 10)   : '',
+      dailyRate:    v.dailyRate    || '',
+      monthlyRate:  v.monthlyRate  || '',
+      notes:        v.notes        || '',
+    });
+    setAssignModal(v);
+  };
+
+  const handleAssignSave = () => {
+    if (!assignModal) return;
+    const selClient = clientsList.find((c: any) => c.id === assignForm.clientId);
+    updateMut.mutate({
+      id: assignModal.id,
+      status: 'rented',
+      clientId:        assignForm.clientId || null,
+      assignedUserId:  selClient?.assignedUserId || null,
+      currentRenterName:  assignForm.clientName  || selClient?.name  || null,
+      currentRenterPhone: assignForm.clientPhone || selClient?.phone || null,
+      rentalStartDate: assignForm.rentalStartDate || null,
+      rentalEndDate:   assignForm.rentalEndDate   || null,
+      dailyRate:       assignForm.dailyRate   || null,
+      monthlyRate:     assignForm.monthlyRate || null,
+      notes:           assignForm.notes || null,
+    });
+  };
+
+  const handleRelease = (v: VehicleItem) => {
+    if (!confirm(`Release ${v.make} ${v.model} [${v.plateNumber}] back to available?`)) return;
+    updateMut.mutate({
+      id: v.id, status: 'available',
+      clientId: null, assignedUserId: null,
+      currentRenterName: null, currentRenterPhone: null,
+      rentalStartDate: null, rentalEndDate: null,
+    });
+  };
+
+  const isOverdue = (v: VehicleItem) =>
+    v.status === 'rented' && !!v.rentalEndDate && new Date(v.rentalEndDate) < today;
+
+  const daysLeft = (ds: string | null) =>
+    ds ? Math.floor((new Date(ds).getTime() - today.getTime()) / 86400000) : null;
+
+  const inp = "w-full px-3 py-2 text-sm rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] placeholder-[var(--theme-text-dim)] focus:outline-none focus:border-[#8ab4f8]/50";
+  const lbl = "block text-xs font-medium text-[var(--theme-text-muted)] mb-1";
+
+  return (
+    <>
+      {/* ── Stats row ── */}
+      <div className="px-6 py-4" style={{ borderBottom: '1px solid var(--theme-border)' }}>
+        <div className="max-w-6xl mx-auto grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {[
+            { label: 'Total Fleet',   val: total,         icon: Car,           color: '#8ab4f8' },
+            { label: 'Available',     val: availableCt,   icon: CheckCircle,   color: '#10b981' },
+            { label: 'Rented Out',    val: rentedCt,      icon: CalendarClock, color: '#3b82f6' },
+            { label: 'Maintenance',   val: maintenanceCt, icon: RefreshCw,     color: '#f59e0b' },
+            { label: 'Expiring ≤30d', val: expiringSoon,  icon: ShieldAlert,   color: '#ef4444' },
+          ].map(({ label, val, icon: Icon, color }) => (
+            <div key={label} className="rounded-xl p-3 flex items-center gap-3"
+              style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border-subtle)' }}>
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                style={{ backgroundColor: `${color}20` }}>
+                <Icon className="w-4 h-4" style={{ color }} />
+              </div>
+              <div>
+                <p className="text-xl font-semibold leading-tight" style={{ color }}>{val}</p>
+                <p className="text-xs text-[var(--theme-text-muted)]">{label}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Filters + Add ── */}
+      <div className="px-6 py-3" style={{ borderBottom: '1px solid var(--theme-border)' }}>
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-44">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--theme-text-dim)]" />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search plate, make, model…"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] placeholder-[var(--theme-text-dim)] focus:outline-none focus:border-[#8ab4f8]/50" />
+          </div>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+            className="appearance-none px-3 py-1.5 text-xs rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none">
+            <option value="">All Statuses</option>
+            {Object.entries(VSTATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+          <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}
+            className="appearance-none px-3 py-1.5 text-xs rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none">
+            <option value="">All Categories</option>
+            {Object.entries(CAT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <span className="text-xs text-[var(--theme-text-muted)]">{filtered.length} of {total}</span>
+          <div className="flex-1" />
+          {isAdmin && (
+            <button onClick={() => setAddModal(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors">
+              <Plus className="w-4 h-4" />Add Vehicle
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── Table ── */}
+      <div className="px-6 py-5">
+        <div className="max-w-6xl mx-auto">
+          {isLoading ? (
+            <div className="flex items-center justify-center h-48">
+              <Loader2 className="w-8 h-8 animate-spin text-[var(--theme-accent)]" />
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-16">
+              <Car className="w-10 h-10 mx-auto mb-4 text-[var(--theme-text-dim)]" />
+              <h3 className="text-base font-medium mb-2 text-[var(--theme-text-primary)]">No vehicles found</h3>
+              <p className="text-sm text-[var(--theme-text-muted)] mb-5">Add vehicles to track your car rental fleet.</p>
+              {isAdmin && (
+                <button onClick={() => setAddModal(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-full bg-[var(--theme-accent)] text-[var(--theme-accent-on)]">
+                  <Plus className="w-4 h-4" />Add Vehicle
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--theme-border-subtle)' }}>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr style={{ backgroundColor: 'var(--theme-bg-tertiary)', borderBottom: '1px solid var(--theme-border-subtle)' }}>
+                    {['Vehicle', 'Plate', 'Category', 'Status', 'Client / Renter', 'Sales Rep', 'Return Date', 'Mulkiya', ''].map(h => (
+                      <th key={h} className="px-4 py-3 text-left text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((v, i) => {
+                    const st = VSTATUS[v.status] || VSTATUS.inactive;
+                    const overdue = isOverdue(v);
+                    const mulkDays = daysLeft(v.mulkiyaExpiry);
+                    const mulkExpiring = mulkDays !== null && mulkDays >= 0 && mulkDays <= 30;
+                    return (
+                      <tr key={v.id}
+                        style={{ backgroundColor: i % 2 === 0 ? 'var(--theme-bg-secondary)' : 'var(--theme-bg-primary)', borderBottom: '1px solid var(--theme-border-subtle)' }}
+                        className="hover:bg-[var(--theme-bg-tertiary)] transition-colors">
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-[var(--theme-text-primary)] whitespace-nowrap">{v.year} {v.make} {v.model}</p>
+                          {v.color && <p className="text-xs text-[var(--theme-text-muted)]">{v.color}</p>}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-[var(--theme-text-primary)] whitespace-nowrap">{v.plateNumber}</td>
+                        <td className="px-4 py-3">
+                          <span className="text-xs px-2 py-0.5 rounded-full"
+                            style={{ backgroundColor: 'var(--theme-bg-tertiary)', color: 'var(--theme-text-muted)' }}>
+                            {CAT_LABEL[v.category] || v.category}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="text-xs px-2 py-1 rounded-full font-medium"
+                            style={{ backgroundColor: st.bg, color: st.color }}>
+                            {overdue ? '⚠ Overdue' : st.label}
+                          </span>
+                        </td>
+                        {/* Client */}
+                        <td className="px-4 py-3">
+                          {v.status === 'rented' ? (
+                            <div>
+                              <p className="text-sm font-medium text-[var(--theme-text-primary)] flex items-center gap-1">
+                                <UserCheck className="w-3.5 h-3.5 text-[#3b82f6] flex-shrink-0" />
+                                {v.clientName || v.currentRenterName || '—'}
+                              </p>
+                              {(v.clientPhone || v.currentRenterPhone) && (
+                                <p className="text-xs text-[var(--theme-text-muted)] flex items-center gap-1 mt-0.5">
+                                  <Phone className="w-3 h-3" />{v.clientPhone || v.currentRenterPhone}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-[var(--theme-text-dim)]">—</span>
+                          )}
+                        </td>
+                        {/* Sales Rep */}
+                        <td className="px-4 py-3">
+                          {v.salesRepName ? (
+                            <div>
+                              <p className="text-sm text-[var(--theme-text-primary)] flex items-center gap-1">
+                                <User className="w-3.5 h-3.5 text-[var(--theme-accent)] flex-shrink-0" />{v.salesRepName}
+                              </p>
+                              {v.salesRepEmail && <p className="text-xs text-[var(--theme-text-muted)]">{v.salesRepEmail}</p>}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-[var(--theme-text-dim)]">—</span>
+                          )}
+                        </td>
+                        {/* Return Date */}
+                        <td className="px-4 py-3">
+                          {v.rentalEndDate ? (
+                            <p className={`text-xs font-medium ${overdue ? 'text-red-400' : 'text-[var(--theme-text-primary)]'}`}>
+                              {overdue && <TriangleAlert className="inline w-3 h-3 mr-1" />}
+                              {new Date(v.rentalEndDate).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })}
+                            </p>
+                          ) : <span className="text-xs text-[var(--theme-text-dim)]">—</span>}
+                        </td>
+                        {/* Mulkiya */}
+                        <td className="px-4 py-3">
+                          {v.mulkiyaExpiry ? (
+                            <p className={`text-xs ${mulkExpiring ? 'text-orange-400 font-medium' : 'text-[var(--theme-text-muted)]'}`}>
+                              {mulkExpiring && <TriangleAlert className="inline w-3 h-3 mr-1" />}
+                              {new Date(v.mulkiyaExpiry).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })}
+                              {mulkExpiring && mulkDays !== null && <span className="ml-1">({mulkDays}d)</span>}
+                            </p>
+                          ) : <span className="text-xs text-[var(--theme-text-dim)]">—</span>}
+                        </td>
+                        {/* Actions */}
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1 justify-end">
+                            {isAdmin && v.status === 'available' && (
+                              <button onClick={() => openAssign(v)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#3b82f6]/15 text-[#3b82f6] hover:bg-[#3b82f6]/25 transition-colors whitespace-nowrap">
+                                Rent Out
+                              </button>
+                            )}
+                            {isAdmin && v.status === 'rented' && (
+                              <>
+                                <button onClick={() => openAssign(v)}
+                                  className="p-1.5 rounded-lg text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] hover:bg-white/[0.05] transition-colors">
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button onClick={() => handleRelease(v)}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#10b981]/15 text-[#10b981] hover:bg-[#10b981]/25 transition-colors whitespace-nowrap">
+                                  Release
+                                </button>
+                              </>
+                            )}
+                            {isAdmin && v.status !== 'available' && v.status !== 'rented' && (
+                              <button onClick={() => updateMut.mutate({ id: v.id, status: 'available' })}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#10b981]/15 text-[#10b981] hover:bg-[#10b981]/25 transition-colors"
+                                title="Mark available">
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {isAdmin && (
+                              <button onClick={() => { if (confirm('Delete this vehicle?')) deleteMut.mutate(v.id); }}
+                                className="p-1.5 rounded-lg text-[var(--theme-text-dim)] hover:text-red-400 hover:bg-red-400/10 transition-colors">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Rent Out / Edit Rental Modal ── */}
+      {assignModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+          <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)' }}>
+            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--theme-border)' }}>
+              <div>
+                <h3 className="font-semibold text-[var(--theme-text-primary)]">
+                  {assignModal.status === 'rented' ? 'Edit Rental' : 'Rent Out Vehicle'}
+                </h3>
+                <p className="text-xs text-[var(--theme-text-muted)] mt-0.5">
+                  {assignModal.year} {assignModal.make} {assignModal.model} · {assignModal.plateNumber}
+                </p>
+              </div>
+              <button onClick={() => setAssignModal(null)} className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors">
+                <X className="w-4 h-4 text-[var(--theme-text-muted)]" />
+              </button>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <div>
+                <label className={lbl}>Link to CRM Client (auto-fills Sales Rep)</label>
+                <select value={assignForm.clientId}
+                  onChange={e => {
+                    const c = clientsList.find((x: any) => x.id === e.target.value);
+                    setAssignForm(f => ({ ...f, clientId: e.target.value, clientName: c?.name || f.clientName, clientPhone: c?.phone || f.clientPhone }));
+                  }}
+                  className={inp}>
+                  <option value="">— Select CRM client (optional) —</option>
+                  {clientsList.map((c: any) => (
+                    <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>
+                  ))}
+                </select>
+                {assignForm.clientId && (() => {
+                  const c = clientsList.find((x: any) => x.id === assignForm.clientId);
+                  return c?.assignedUserName ? (
+                    <p className="text-xs text-[#8ab4f8] mt-1 flex items-center gap-1">
+                      <User className="w-3 h-3" />Sales Rep: {c.assignedUserName}
+                    </p>
+                  ) : null;
+                })()}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Renter Name</label>
+                  <input value={assignForm.clientName} onChange={e => setAssignForm(f => ({ ...f, clientName: e.target.value }))} placeholder="Name" className={inp} /></div>
+                <div><label className={lbl}>Renter Phone</label>
+                  <input value={assignForm.clientPhone} onChange={e => setAssignForm(f => ({ ...f, clientPhone: e.target.value }))} placeholder="+971…" className={inp} /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Start Date</label>
+                  <input type="date" value={assignForm.rentalStartDate} onChange={e => setAssignForm(f => ({ ...f, rentalStartDate: e.target.value }))} className={inp} /></div>
+                <div><label className={lbl}>Return Date</label>
+                  <input type="date" value={assignForm.rentalEndDate} onChange={e => setAssignForm(f => ({ ...f, rentalEndDate: e.target.value }))} className={inp} /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Daily Rate (AED)</label>
+                  <input type="number" value={assignForm.dailyRate} onChange={e => setAssignForm(f => ({ ...f, dailyRate: e.target.value }))} placeholder="0" className={inp} /></div>
+                <div><label className={lbl}>Monthly Rate (AED)</label>
+                  <input type="number" value={assignForm.monthlyRate} onChange={e => setAssignForm(f => ({ ...f, monthlyRate: e.target.value }))} placeholder="0" className={inp} /></div>
+              </div>
+              <div><label className={lbl}>Notes</label>
+                <textarea value={assignForm.notes} onChange={e => setAssignForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={`${inp} resize-none`} /></div>
+            </div>
+            <div className="flex items-center justify-end gap-2 px-5 py-4" style={{ borderTop: '1px solid var(--theme-border)' }}>
+              <button onClick={() => setAssignModal(null)} className="px-4 py-2 text-sm rounded-lg text-[var(--theme-text-muted)] hover:bg-white/[0.05] transition-colors">Cancel</button>
+              <button onClick={handleAssignSave} disabled={updateMut.isPending}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] disabled:opacity-50 transition-colors">
+                {updateMut.isPending ? 'Saving…' : 'Confirm Rental'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Add Vehicle Modal ── */}
+      {addModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+          <div className="w-full max-w-lg rounded-2xl shadow-2xl overflow-y-auto max-h-[90vh]"
+            style={{ backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)' }}>
+            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--theme-border)' }}>
+              <h3 className="font-semibold text-[var(--theme-text-primary)]">Add Vehicle</h3>
+              <button onClick={() => setAddModal(false)} className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors">
+                <X className="w-4 h-4 text-[var(--theme-text-muted)]" />
+              </button>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Make *</label>
+                  <input value={addForm.make} onChange={e => setAddForm(f => ({ ...f, make: e.target.value }))} placeholder="e.g. Mitsubishi" className={inp} /></div>
+                <div><label className={lbl}>Model *</label>
+                  <input value={addForm.model} onChange={e => setAddForm(f => ({ ...f, model: e.target.value }))} placeholder="e.g. Attrage" className={inp} /></div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div><label className={lbl}>Year</label>
+                  <input type="number" value={addForm.year} onChange={e => setAddForm(f => ({ ...f, year: e.target.value }))} placeholder="2024" className={inp} /></div>
+                <div><label className={lbl}>Color</label>
+                  <input value={addForm.color} onChange={e => setAddForm(f => ({ ...f, color: e.target.value }))} placeholder="White" className={inp} /></div>
+                <div><label className={lbl}>Plate No. *</label>
+                  <input value={addForm.plateNumber} onChange={e => setAddForm(f => ({ ...f, plateNumber: e.target.value }))} placeholder="12345 AB" className={inp} /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Category</label>
+                  <select value={addForm.category} onChange={e => setAddForm(f => ({ ...f, category: e.target.value }))} className={inp}>
+                    {Object.entries(CAT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select></div>
+                <div><label className={lbl}>Status</label>
+                  <select value={addForm.status} onChange={e => setAddForm(f => ({ ...f, status: e.target.value }))} className={inp}>
+                    {Object.entries(VSTATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  </select></div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div><label className={lbl}>Daily (AED)</label>
+                  <input type="number" value={addForm.dailyRate} onChange={e => setAddForm(f => ({ ...f, dailyRate: e.target.value }))} placeholder="0" className={inp} /></div>
+                <div><label className={lbl}>Weekly (AED)</label>
+                  <input type="number" value={addForm.weeklyRate} onChange={e => setAddForm(f => ({ ...f, weeklyRate: e.target.value }))} placeholder="0" className={inp} /></div>
+                <div><label className={lbl}>Monthly (AED)</label>
+                  <input type="number" value={addForm.monthlyRate} onChange={e => setAddForm(f => ({ ...f, monthlyRate: e.target.value }))} placeholder="0" className={inp} /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Mulkiya Expiry</label>
+                  <input type="date" value={addForm.mulkiyaExpiry} onChange={e => setAddForm(f => ({ ...f, mulkiyaExpiry: e.target.value }))} className={inp} /></div>
+                <div><label className={lbl}>Insurance Expiry</label>
+                  <input type="date" value={addForm.insuranceExpiry} onChange={e => setAddForm(f => ({ ...f, insuranceExpiry: e.target.value }))} className={inp} /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Insurance Co.</label>
+                  <input value={addForm.insuranceCompany} onChange={e => setAddForm(f => ({ ...f, insuranceCompany: e.target.value }))} className={inp} /></div>
+                <div><label className={lbl}>Chassis No.</label>
+                  <input value={addForm.chassisNumber} onChange={e => setAddForm(f => ({ ...f, chassisNumber: e.target.value }))} className={inp} /></div>
+              </div>
+              <div><label className={lbl}>Notes</label>
+                <textarea value={addForm.notes} onChange={e => setAddForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={`${inp} resize-none`} /></div>
+            </div>
+            <div className="flex items-center justify-end gap-2 px-5 py-4" style={{ borderTop: '1px solid var(--theme-border)' }}>
+              <button onClick={() => setAddModal(false)} className="px-4 py-2 text-sm rounded-lg text-[var(--theme-text-muted)] hover:bg-white/[0.05] transition-colors">Cancel</button>
+              <button
+                onClick={() => {
+                  if (!addForm.make || !addForm.model || !addForm.plateNumber) { toast.error('Make, model and plate are required'); return; }
+                  createMut.mutate({ ...addForm, year: addForm.year ? parseInt(addForm.year) : null, seats: addForm.seats ? parseInt(addForm.seats) : 5 });
+                }}
+                disabled={createMut.isPending}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] disabled:opacity-50 transition-colors">
+                {createMut.isPending ? 'Adding…' : 'Add Vehicle'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

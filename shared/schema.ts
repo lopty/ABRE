@@ -1738,10 +1738,20 @@ export const vehicles = pgTable("vehicles", {
   weeklyRate: decimal("weekly_rate", { precision: 10, scale: 2 }),
   monthlyRate: decimal("monthly_rate", { precision: 10, scale: 2 }),
   mileage: integer("mileage"),
-  mulkiyaExpiry: text("mulkiya_expiry"),
-  insuranceExpiry: text("insurance_expiry"),
+  fuelType: text("fuel_type").default("petrol"),
+  transmission: text("transmission").default("automatic"),
+  seats: integer("seats").default(5),
+  mulkiyaExpiry: timestamp("mulkiya_expiry"),
+  insuranceExpiry: timestamp("insurance_expiry"),
+  insuranceCompany: text("insurance_company"),
   salikTag: text("salik_tag"),
   notes: text("notes"),
+  currentRenterName: text("current_renter_name"),
+  currentRenterPhone: text("current_renter_phone"),
+  rentalStartDate: timestamp("rental_start_date"),
+  rentalEndDate: timestamp("rental_end_date"),
+  clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
+  assignedUserId: uuid("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -3060,6 +3070,7 @@ export type InsertWorkboard = z.infer<typeof insertWorkboardSchema>;
 export const ariaKnowledgeBase = pgTable("aria_knowledge_base", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }), // null = org-wide
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   
   // Content Details
@@ -4297,6 +4308,7 @@ export type InsertTimeOffRequest = z.infer<typeof insertTimeOffRequestSchema>;
 export const inventory = pgTable("inventory", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
   createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
   assignedUserId: uuid("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
 

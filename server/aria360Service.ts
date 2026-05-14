@@ -9,7 +9,7 @@ import {
   ariaActionLogs, ariaApprovalQueue, ariaSurveys, ariaSurveyResponses, ariaProactiveAlerts,
   ariaReminders, organizations, branches, departments, auditLogs, anonymousReports,
   timeOffRequests, teamAddonInstallations, pulseSurveyResponses, teamJournalEntries, shoutouts,
-  ariaWorkloadInterventions, emailMessages
+  ariaWorkloadInterventions, emailMessages, vehicles
 } from "@shared/schema";
 import { eq, and, desc, gte, lte, lt, sql, count, avg, sum, or, isNull, isNotNull, inArray, not, ne, ilike } from "drizzle-orm";
 import { sendTeamMemberWelcomeEmail, sendEmail, sendMeetingInvitationEmail } from "./mailgun";
@@ -467,21 +467,27 @@ class Aria360Service {
       const isManager = ['Admin', 'Organization Owner', 'Super Admin', 'Branch Manager', 'Coordinator'].includes(context.userRole);
       
       if (isManager) {
-        // Managers get full knowledge access
+        // Managers get org-wide + their branch knowledge
+        const branchCond = context.branchId
+          ? or(isNull(ariaKnowledgeBase.branchId), eq(ariaKnowledgeBase.branchId, context.branchId))
+          : undefined;
         const knowledgeArticles = await db
-          .select({ title: ariaKnowledgeBase.title, content: ariaKnowledgeBase.content, sourceType: ariaKnowledgeBase.sourceType })
+          .select({ title: ariaKnowledgeBase.title, content: ariaKnowledgeBase.content, sourceType: ariaKnowledgeBase.sourceType, branchId: ariaKnowledgeBase.branchId })
           .from(ariaKnowledgeBase)
-          .where(eq(ariaKnowledgeBase.organizationId, context.organizationId))
-          .limit(10);
+          .where(and(eq(ariaKnowledgeBase.organizationId, context.organizationId), branchCond))
+          .limit(15);
         
-        organizationKnowledge = knowledgeArticles.map(k => `${k.title}: ${k.content?.substring(0, 200) || ''}`);
+        organizationKnowledge = knowledgeArticles.map(k => `${k.title}${k.branchId ? ' [Branch]' : ' [Org]'}: ${k.content?.substring(0, 200) || ''}`);
       } else {
-        // Employees only see public FAQs and policies in the context object
+        // Employees see org-wide + their branch public FAQs and policies
         const publicArticles = await db
           .select({ title: ariaKnowledgeBase.title, content: ariaKnowledgeBase.content })
           .from(ariaKnowledgeBase)
           .where(and(
             eq(ariaKnowledgeBase.organizationId, context.organizationId),
+            context.branchId
+              ? or(isNull(ariaKnowledgeBase.branchId), eq(ariaKnowledgeBase.branchId, context.branchId))
+              : undefined,
             or(
               eq(ariaKnowledgeBase.sourceType, 'faq'),
               eq(ariaKnowledgeBase.sourceType, 'policy')
@@ -1550,6 +1556,55 @@ ${emailConversationContext ? `=== EMAIL CONVERSATIONS (Recent) ===
 You have FULL VISIBILITY of all email conversations with clients/leads. Use this to answer questions about what was discussed, proposed, or inquired about.
 ${emailConversationContext}
 ` : ''}
+
+=== CAR RENTAL FLEET INVENTORY ===
+You have REAL-TIME visibility of all fleet vehicles. When recommending vehicles or answering fleet questions, ALWAYS check availability below. Never recommend a rented vehicle.
+${await (async () => {
+  try {
+    const fleetItems = await db.select({
+      make: vehicles.make,
+      model: vehicles.model,
+      year: vehicles.year,
+      plateNumber: vehicles.plateNumber,
+      category: vehicles.category,
+      status: vehicles.status,
+      dailyRate: vehicles.dailyRate,
+      monthlyRate: vehicles.monthlyRate,
+      rentalEndDate: vehicles.rentalEndDate,
+      currentRenterName: vehicles.currentRenterName,
+      mulkiyaExpiry: vehicles.mulkiyaExpiry,
+    }).from(vehicles).where(eq(vehicles.organizationId, context.organizationId));
+    if (fleetItems.length === 0) return 'No vehicles in fleet.';
+    const available = fleetItems.filter(v => v.status === 'available');
+    const rented = fleetItems.filter(v => v.status === 'rented');
+    const maintenance = fleetItems.filter(v => v.status === 'maintenance');
+    const today = new Date();
+    const expiringSoon = fleetItems.filter(v => {
+      if (!v.mulkiyaExpiry) return false;
+      const d = new Date(v.mulkiyaExpiry);
+      const days = Math.floor((d.getTime() - today.getTime()) / 86400000);
+      return days >= 0 && days <= 30;
+    });
+    let out = `Total fleet: ${fleetItems.length} vehicles | Available: ${available.length} | Rented: ${rented.length} | Maintenance: ${maintenance.length}\n`;
+    if (available.length > 0) {
+      out += `\nAVAILABLE VEHICLES:\n`;
+      out += available.map(v => `  - ${v.year} ${v.make} ${v.model} [${v.plateNumber}] (${v.category}) | Daily: AED ${v.dailyRate || 'N/A'} | Monthly: AED ${v.monthlyRate || 'N/A'}`).join('\n');
+    }
+    if (rented.length > 0) {
+      out += `\n\nCURRENTLY RENTED OUT (NOT available):\n`;
+      out += rented.map(v => {
+        const retDate = v.rentalEndDate ? new Date(v.rentalEndDate) : null;
+        const overdue = retDate && retDate < today;
+        return `  - ${v.year} ${v.make} ${v.model} [${v.plateNumber}]${v.currentRenterName ? ` → rented by: ${v.currentRenterName}` : ''}${retDate ? ` | Return: ${retDate.toDateString()}${overdue ? ' [OVERDUE]' : ''}` : ''}`;
+      }).join('\n');
+    }
+    if (expiringSoon.length > 0) {
+      out += `\n\nEXPIRING MULKIYA (next 30 days):\n`;
+      out += expiringSoon.map(v => `  - ${v.make} ${v.model} [${v.plateNumber}] expires ${v.mulkiyaExpiry}`).join('\n');
+    }
+    return out;
+  } catch { return 'Fleet data unavailable.'; }
+})()}
 
 === CONTEXT ===
 Today's date: ${this.getLocalDateString(context.timezone)} (user's local timezone)

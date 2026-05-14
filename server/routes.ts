@@ -12518,23 +12518,22 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.get('/api/knowledge-base', authenticateToken, async (req: any, res) => {
     try {
       const { category } = req.query;
-      
-      let query = db.select()
-        .from(ariaKnowledgeBase)
-        .where(eq(ariaKnowledgeBase.organizationId, req.user.organizationId))
+      const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(req.user.role);
+      // Branch users see: org-wide entries (null branchId) + their own branch entries
+      const branchCondition = isBranchRestricted && req.user.branchId
+        ? or(isNull(ariaKnowledgeBase.branchId), eq(ariaKnowledgeBase.branchId, req.user.branchId))
+        : undefined;
+
+      const baseWhere = and(
+        eq(ariaKnowledgeBase.organizationId, req.user.organizationId),
+        branchCondition,
+        category && category !== 'all' ? eq(ariaKnowledgeBase.category, category as string) : undefined
+      );
+
+      const items = await db.select().from(ariaKnowledgeBase)
+        .where(baseWhere)
         .orderBy(desc(ariaKnowledgeBase.createdAt));
 
-      if (category && category !== 'all') {
-        query = db.select()
-          .from(ariaKnowledgeBase)
-          .where(and(
-            eq(ariaKnowledgeBase.organizationId, req.user.organizationId),
-            eq(ariaKnowledgeBase.category, category as string)
-          ))
-          .orderBy(desc(ariaKnowledgeBase.createdAt));
-      }
-
-      const items = await query;
       res.json(items);
     } catch (error: any) {
       console.error('Get knowledge base error:', error);
@@ -12544,18 +12543,25 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
 
   app.post('/api/knowledge-base', authenticateToken, async (req: any, res) => {
     try {
-      if (!['Organization Owner', 'Admin'].includes(req.user.role)) {
-        return res.status(403).json({ message: 'Only admins can add knowledge base items' });
+      const canManage = ['Organization Owner', 'Admin', 'Branch Manager', 'Coordinator'].includes(req.user.role);
+      if (!canManage) {
+        return res.status(403).json({ message: 'Only managers can add knowledge base items' });
       }
 
-      const { title, description, content, category, sourceType, sourceUrl, keywords } = req.body;
+      const { title, description, content, category, sourceType, sourceUrl, keywords, branchId } = req.body;
 
       if (!title || !content || !category || !sourceType) {
         return res.status(400).json({ message: 'Missing required fields: title, content, category, sourceType' });
       }
 
+      // Branch Managers can only create entries for their own branch (or org-wide if admin)
+      const resolvedBranchId = BRANCH_FULL_ACCESS.includes(req.user.role)
+        ? (branchId || null)
+        : (req.user.branchId || null);
+
       const [item] = await db.insert(ariaKnowledgeBase).values({
         organizationId: req.user.organizationId,
+        branchId: resolvedBranchId,
         createdBy: req.user.id,
         title,
         description,
@@ -12575,12 +12581,13 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
 
   app.put('/api/knowledge-base/:id', authenticateToken, async (req: any, res) => {
     try {
-      if (!['Organization Owner', 'Admin'].includes(req.user.role)) {
-        return res.status(403).json({ message: 'Only admins can update knowledge base items' });
+      const canManage = ['Organization Owner', 'Admin', 'Branch Manager', 'Coordinator'].includes(req.user.role);
+      if (!canManage) {
+        return res.status(403).json({ message: 'Only managers can update knowledge base items' });
       }
 
       const { id } = req.params;
-      const { title, description, content, category, sourceType, sourceUrl, keywords } = req.body;
+      const { title, description, content, category, sourceType, sourceUrl, keywords, branchId } = req.body;
 
       const [item] = await db.update(ariaKnowledgeBase)
         .set({
@@ -12591,6 +12598,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           sourceType,
           sourceUrl,
           keywords,
+          branchId: BRANCH_FULL_ACCESS.includes(req.user.role) ? (branchId || null) : req.user.branchId,
           updatedAt: new Date(),
         })
         .where(and(
@@ -13212,8 +13220,12 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.get('/api/inventory', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
+      const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(user.role);
+      const branchCond = isBranchRestricted && user.branchId
+        ? or(isNull(inventory.branchId), eq(inventory.branchId, user.branchId))
+        : undefined;
       const items = await db.select().from(inventory)
-        .where(eq(inventory.organizationId, user.organizationId))
+        .where(and(eq(inventory.organizationId, user.organizationId), branchCond))
         .orderBy(desc(inventory.createdAt));
       res.json(items);
     } catch (error) {
@@ -13386,8 +13398,51 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.get('/api/vehicles', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const items = await db.select().from(vehicles)
-        .where(eq(vehicles.organizationId, user.organizationId))
+      const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(user.role);
+      const vehicleBranchCond = isBranchRestricted && user.branchId
+        ? or(isNull(vehicles.branchId), eq(vehicles.branchId, user.branchId))
+        : undefined;
+      const items = await db.select({
+        id: vehicles.id,
+        organizationId: vehicles.organizationId,
+        branchId: vehicles.branchId,
+        make: vehicles.make,
+        model: vehicles.model,
+        year: vehicles.year,
+        color: vehicles.color,
+        plateNumber: vehicles.plateNumber,
+        chassisNumber: vehicles.chassisNumber,
+        category: vehicles.category,
+        status: vehicles.status,
+        dailyRate: vehicles.dailyRate,
+        weeklyRate: vehicles.weeklyRate,
+        monthlyRate: vehicles.monthlyRate,
+        mileage: vehicles.mileage,
+        fuelType: vehicles.fuelType,
+        transmission: vehicles.transmission,
+        seats: vehicles.seats,
+        mulkiyaExpiry: vehicles.mulkiyaExpiry,
+        insuranceExpiry: vehicles.insuranceExpiry,
+        insuranceCompany: vehicles.insuranceCompany,
+        salikTag: vehicles.salikTag,
+        notes: vehicles.notes,
+        currentRenterName: vehicles.currentRenterName,
+        currentRenterPhone: vehicles.currentRenterPhone,
+        rentalStartDate: vehicles.rentalStartDate,
+        rentalEndDate: vehicles.rentalEndDate,
+        clientId: vehicles.clientId,
+        assignedUserId: vehicles.assignedUserId,
+        createdAt: vehicles.createdAt,
+        updatedAt: vehicles.updatedAt,
+        clientName: clients.name,
+        clientPhone: clients.phone,
+        salesRepName: users.name,
+        salesRepEmail: users.email,
+      })
+        .from(vehicles)
+        .leftJoin(clients, eq(vehicles.clientId, clients.id))
+        .leftJoin(users, eq(vehicles.assignedUserId, users.id))
+        .where(and(eq(vehicles.organizationId, user.organizationId), vehicleBranchCond))
         .orderBy(asc(vehicles.make), asc(vehicles.model));
       res.json(items);
     } catch (error) {
@@ -13412,7 +13467,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.post('/api/vehicles', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate } = req.body;
+      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate, clientId, assignedUserId } = req.body;
       if (!make || !model || !plateNumber) return res.status(400).json({ message: 'make, model, and plateNumber are required' });
       const [item] = await db.insert(vehicles).values({
         organizationId: user.organizationId,
@@ -13434,6 +13489,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         currentRenterName, currentRenterPhone,
         rentalStartDate: rentalStartDate ? new Date(rentalStartDate) : null,
         rentalEndDate: rentalEndDate ? new Date(rentalEndDate) : null,
+        clientId: clientId || null,
+        assignedUserId: assignedUserId || null,
       }).returning();
       res.status(201).json(item);
     } catch (error) {
@@ -13445,7 +13502,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.put('/api/vehicles/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate } = req.body;
+      const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate, clientId, assignedUserId } = req.body;
       const updates: any = { updatedAt: new Date() };
       if (make !== undefined) updates.make = make;
       if (model !== undefined) updates.model = model;
@@ -13471,6 +13528,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (currentRenterPhone !== undefined) updates.currentRenterPhone = currentRenterPhone;
       if (rentalStartDate !== undefined) updates.rentalStartDate = rentalStartDate ? new Date(rentalStartDate) : null;
       if (rentalEndDate !== undefined) updates.rentalEndDate = rentalEndDate ? new Date(rentalEndDate) : null;
+      if (clientId !== undefined) updates.clientId = clientId || null;
+      if (assignedUserId !== undefined) updates.assignedUserId = assignedUserId || null;
       const [item] = await db.update(vehicles).set(updates)
         .where(and(eq(vehicles.id, req.params.id), eq(vehicles.organizationId, user.organizationId)))
         .returning();
