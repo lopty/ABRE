@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
-import { TrendingUp, TrendingDown, Clock, Plus, Edit, Trash2, X, DollarSign } from 'lucide-react';
+import { TrendingUp, TrendingDown, Clock, Plus, Edit, Trash2, X, DollarSign, Trophy, Users, Wallet, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { INDUSTRY_CONFIG, INDUSTRY_ORDER, type IndustryKey } from '@shared/schema';
 
@@ -125,6 +125,16 @@ const Finance: React.FC = () => {
     queryFn: () => fetch('/api/expenses', { headers }).then(r => r.json()),
   });
 
+  const { data: usersList = [] } = useQuery<any[]>({
+    queryKey: ['/api/users'],
+    queryFn: () => fetch('/api/users', { headers }).then(r => r.json()),
+  });
+
+  const { data: clientsList = [] } = useQuery<any[]>({
+    queryKey: ['/api/crm/clients'],
+    queryFn: () => fetch('/api/crm/clients', { headers }).then(r => r.json()),
+  });
+
   const industryData = useMemo(() => buildIndustrySummary(allDeals), [allDeals]);
 
   const totalWon       = Object.values(industryData).reduce((s, v) => s + v.wonValue, 0);
@@ -135,7 +145,42 @@ const Finance: React.FC = () => {
   const totalDeals     = allDeals.length;
   const wonDeals       = allDeals.filter(d => WON_STAGES.has(d.stage)).length;
 
-  const commPaid       = commissionsList.filter(c => c.status === 'paid').reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0);
+  const commPaid        = commissionsList.filter(c => c.status === 'paid').reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0);
+  const commOutstanding = commissionsList.filter(c => ['expected','invoiced'].includes(c.status)).reduce((s, c) => s + parseFloat(c.totalCommission || '0'), 0);
+
+  const userMap   = useMemo(() => Object.fromEntries(usersList.map((u: any) => [u.id, u])),   [usersList]);
+  const clientMap = useMemo(() => Object.fromEntries(clientsList.map((c: any) => [c.id, c])), [clientsList]);
+
+  const recentWonDeals = useMemo(() =>
+    allDeals
+      .filter(d => WON_STAGES.has(d.stage))
+      .sort((a, b) => new Date(b.updatedAt ?? b.createdAt).getTime() - new Date(a.updatedAt ?? a.createdAt).getTime())
+      .slice(0, 12),
+    [allDeals]
+  );
+
+  const agentLeaderboard = useMemo(() => {
+    const map: Record<string, { userId: string; dealsWon: number; totalValue: number; totalDeals: number; commEarned: number; commPaidAmt: number }> = {};
+    for (const d of allDeals) {
+      const uid = d.assignedUserId ?? '__unassigned__';
+      if (!map[uid]) map[uid] = { userId: uid, dealsWon: 0, totalValue: 0, totalDeals: 0, commEarned: 0, commPaidAmt: 0 };
+      map[uid].totalDeals++;
+      if (WON_STAGES.has(d.stage)) {
+        map[uid].dealsWon++;
+        map[uid].totalValue += dealVal(d);
+        const dealComms = commissionsList.filter((c: any) => c.dealId === d.id);
+        for (const c of dealComms) {
+          const total = parseFloat(c.totalCommission || '0');
+          const agentPct = parseFloat(c.agentShare || '0') / 100;
+          map[uid].commEarned += total * agentPct;
+          if (c.status === 'paid') map[uid].commPaidAmt += total * agentPct;
+        }
+      }
+    }
+    return Object.values(map)
+      .filter(a => a.totalDeals > 0)
+      .sort((a, b) => b.dealsWon - a.dealsWon || b.totalValue - a.totalValue);
+  }, [allDeals, commissionsList]);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => fetch('/api/expenses', { method: 'POST', headers, body: JSON.stringify(data) }).then(r => r.json()),
@@ -249,9 +294,211 @@ const Finance: React.FC = () => {
         {activeTab === 'overview' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
 
-            {/* Industry comparison table */}
+            {/* ── Money Flow Tracker ── */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+              {[
+                { label: 'Commission Collected',  value: fmt(commPaid),        sub: `${commissionsList.filter(c=>c.status==='paid').length} records paid`,     icon: Wallet,       accent: '#22c55e', bg: '#22c55e12' },
+                { label: 'Outstanding Balance',   value: fmt(commOutstanding), sub: `${commissionsList.filter(c=>['expected','invoiced'].includes(c.status)).length} pending`,         icon: AlertCircle,  accent: '#f59e0b', bg: '#f59e0b12' },
+                { label: 'Pending Expenses',      value: fmt(totalExpPending), sub: `${expensesList.filter(e=>['pending','approved'].includes(e.status)).length} awaiting approval`,   icon: TrendingDown, accent: '#ef4444', bg: '#ef444412' },
+                { label: 'Total Revenue Won',     value: fmt(totalWon),        sub: `across ${wonDeals} closed deals`,                                           icon: TrendingUp,   accent: '#3b82f6', bg: '#3b82f612' },
+              ].map(c => (
+                <div key={c.label} style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', padding: '18px 20px', backgroundColor: c.bg }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                    <c.icon size={14} color={c.accent} />
+                    <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: c.accent }}>{c.label}</span>
+                  </div>
+                  <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--theme-text-primary)' }}>{c.value}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '4px' }}>{c.sub}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* ── Recently Won Deals ── */}
             <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', overflow: 'hidden' }}>
-              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--theme-border)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--theme-border)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Trophy size={14} color="#22c55e" />
+                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)' }}>Recently Won Deals</span>
+                <span style={{ fontSize: '11px', color: 'var(--theme-text-dim)', marginLeft: 'auto' }}>{recentWonDeals.length} closed</span>
+              </div>
+              {recentWonDeals.length === 0 ? (
+                <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--theme-text-muted)', fontSize: '13px' }}>No won deals yet. Close a deal to see it here.</div>
+              ) : (
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--theme-border)' }}>
+                      {['Deal', 'Client', 'Industry', 'Agent / Rep', 'Deal Value', 'Commission', 'Comm. Status', 'Closed'].map(h => (
+                        <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--theme-text-dim)', whiteSpace: 'nowrap' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentWonDeals.map(d => {
+                      const agent    = d.assignedUserId ? userMap[d.assignedUserId] : null;
+                      const client   = d.clientId ? clientMap[d.clientId] : null;
+                      const indCfg   = INDUSTRY_CONFIG[(d.industry ?? 'real_estate') as IndustryKey] ?? INDUSTRY_CONFIG.real_estate;
+                      const dealComm = commissionsList.find((c: any) => c.dealId === d.id);
+                      const commAmt  = dealComm ? parseFloat(dealComm.totalCommission || '0') : null;
+                      const commSt   = dealComm?.status;
+                      const stColor  = commSt === 'paid' ? '#22c55e' : commSt === 'invoiced' ? '#3b82f6' : commSt === 'expected' ? '#f59e0b' : '#6b7280';
+                      const agentName = agent ? `${agent.firstName ?? ''} ${agent.lastName ?? ''}`.trim() || agent.email : '—';
+                      const clientName = client ? `${client.firstName ?? ''} ${client.lastName ?? ''}`.trim() || client.email : '—';
+                      const closedDate = d.updatedAt ? new Date(d.updatedAt).toLocaleDateString('en-AE', { day:'2-digit', month:'short', year:'2-digit' }) : '—';
+                      return (
+                        <tr key={d.id} style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}
+                          onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)')}
+                          onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}>
+                          <td style={{ padding: '12px 16px' }}>
+                            <div style={{ fontWeight: 500, color: 'var(--theme-text-primary)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.title}</div>
+                            <div style={{ fontSize: '11px', color: 'var(--theme-text-dim)' }}>{indCfg.dealTypes[d.dealType] ?? d.dealType}</div>
+                          </td>
+                          <td style={{ padding: '12px 16px', color: 'var(--theme-text-muted)', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{clientName}</td>
+                          <td style={{ padding: '12px 16px' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', backgroundColor: `${indCfg.color}20`, color: indCfg.color }}>{indCfg.label}</span>
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <div style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: 'var(--theme-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 700, color: '#fff', flexShrink: 0 }}>
+                                {agentName !== '—' ? agentName.charAt(0).toUpperCase() : '?'}
+                              </div>
+                              <span style={{ color: 'var(--theme-text-primary)', fontWeight: 500 }}>{agentName}</span>
+                            </div>
+                          </td>
+                          <td style={{ padding: '12px 16px', fontWeight: 700, color: '#22c55e' }}>{fmt(dealVal(d))}</td>
+                          <td style={{ padding: '12px 16px', color: commAmt !== null ? 'var(--theme-text-primary)' : 'var(--theme-text-dim)', fontWeight: commAmt !== null ? 600 : 400 }}>
+                            {commAmt !== null ? fmt(commAmt) : '—'}
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
+                            {commSt ? (
+                              <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '12px', backgroundColor: `${stColor}18`, color: stColor }}>
+                                {commSt.charAt(0).toUpperCase() + commSt.slice(1)}
+                              </span>
+                            ) : <span style={{ color: 'var(--theme-text-dim)', fontSize: '12px' }}>No record</span>}
+                          </td>
+                          <td style={{ padding: '12px 16px', color: 'var(--theme-text-dim)', fontSize: '12px', whiteSpace: 'nowrap' }}>{closedDate}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {/* ── Agent Leaderboard + Commission Pipeline side by side ── */}
+            <div style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '20px' }}>
+
+              {/* Agent Leaderboard */}
+              <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', overflow: 'hidden' }}>
+                <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--theme-border)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Users size={14} color="var(--theme-accent)" />
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)' }}>Agent Leaderboard</span>
+                </div>
+                {agentLeaderboard.length === 0 ? (
+                  <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--theme-text-muted)', fontSize: '13px' }}>No agent data yet.</div>
+                ) : (
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--theme-border)' }}>
+                        {['#', 'Agent', 'Deals Won', 'Total Value', 'Comm. Earned', 'Comm. Paid', 'Win Rate'].map(h => (
+                          <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--theme-text-dim)', whiteSpace: 'nowrap' }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {agentLeaderboard.map((a, idx) => {
+                        const u = userMap[a.userId];
+                        const name = u ? `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.email : 'Unassigned';
+                        const winRate = a.totalDeals > 0 ? Math.round((a.dealsWon / a.totalDeals) * 100) : 0;
+                        const rankColors = ['#f59e0b', '#9ca3af', '#cd7c39'];
+                        const rankColor = rankColors[idx] ?? 'var(--theme-text-dim)';
+                        const rankEmoji = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+                        return (
+                          <tr key={a.userId} style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}
+                            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)')}
+                            onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}>
+                            <td style={{ padding: '12px 16px', fontWeight: 700, color: rankColor, fontSize: '14px' }}>{rankEmoji}</td>
+                            <td style={{ padding: '12px 16px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'var(--theme-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, color: '#fff', flexShrink: 0 }}>
+                                  {name.charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                  <div style={{ fontWeight: 600, color: 'var(--theme-text-primary)' }}>{name}</div>
+                                  {u?.role && <div style={{ fontSize: '10px', color: 'var(--theme-text-dim)' }}>{u.role}</div>}
+                                </div>
+                              </div>
+                            </td>
+                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#22c55e' }}>{a.dealsWon}</td>
+                            <td style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--theme-text-primary)' }}>{fmt(a.totalValue)}</td>
+                            <td style={{ padding: '12px 16px', color: 'var(--theme-text-primary)' }}>{a.commEarned > 0 ? fmt(a.commEarned) : '—'}</td>
+                            <td style={{ padding: '12px 16px', color: '#22c55e' }}>{a.commPaidAmt > 0 ? fmt(a.commPaidAmt) : '—'}</td>
+                            <td style={{ padding: '12px 16px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <div style={{ flex: 1, height: '5px', borderRadius: '3px', backgroundColor: 'var(--theme-border)', overflow: 'hidden', minWidth: '40px' }}>
+                                  <div style={{ height: '100%', backgroundColor: winRate >= 60 ? '#22c55e' : winRate >= 30 ? '#f59e0b' : '#ef4444', borderRadius: '3px', width: `${winRate}%` }} />
+                                </div>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-text-primary)', minWidth: '30px' }}>{winRate}%</span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              {/* Commission Pipeline + Expenses stacked */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', padding: '20px' }}>
+                  <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: '16px' }}>Commission Pipeline</h3>
+                  {[
+                    { label: 'Expected', value: commissionsList.filter(c=>c.status==='expected').reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0), color:'#f59e0b', count: commissionsList.filter(c=>c.status==='expected').length },
+                    { label: 'Invoiced', value: commissionsList.filter(c=>c.status==='invoiced').reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0), color:'#3b82f6', count: commissionsList.filter(c=>c.status==='invoiced').length },
+                    { label: 'Paid',     value: commPaid, color:'#22c55e', count: commissionsList.filter(c=>c.status==='paid').length },
+                  ].map(row => {
+                    const total = commissionsList.reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0);
+                    return (
+                      <div key={row.label} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: row.color, flexShrink: 0 }} />
+                        <span style={{ fontSize: '12px', color: 'var(--theme-text-muted)', width: '60px' }}>{row.label}</span>
+                        <div style={{ flex: 1, height: '6px', borderRadius: '3px', backgroundColor: 'var(--theme-border)', overflow: 'hidden' }}>
+                          <div style={{ height: '100%', backgroundColor: row.color, borderRadius: '3px', width: `${total > 0 ? (row.value/total)*100 : 0}%`, transition: 'width 0.4s' }} />
+                        </div>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-text-primary)', width: '110px', textAlign: 'right' }}>{fmt(row.value)}</span>
+                        <span style={{ fontSize: '11px', color: 'var(--theme-text-dim)', width: '20px', textAlign: 'right' }}>{row.count}</span>
+                      </div>
+                    );
+                  })}
+                  {commissionsList.length === 0 && (
+                    <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)', textAlign: 'center', padding: '8px 0' }}>No commission records yet.</p>
+                  )}
+                </div>
+
+                <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', padding: '20px' }}>
+                  <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: '16px' }}>Expenses by Category</h3>
+                  {EXPENSE_CATEGORIES.map(cat => {
+                    const total = expensesList.filter(e=>e.category===cat.value).reduce((s,e)=>s+parseFloat(e.amount||'0'),0);
+                    if (total === 0) return null;
+                    const allTotal = expensesList.reduce((s,e)=>s+parseFloat(e.amount||'0'),0);
+                    return (
+                      <div key={cat.value} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: cat.color, flexShrink: 0 }} />
+                        <span style={{ fontSize: '12px', color: 'var(--theme-text-muted)', width: '100px' }}>{cat.label}</span>
+                        <div style={{ flex: 1, height: '6px', borderRadius: '3px', backgroundColor: 'var(--theme-border)', overflow: 'hidden' }}>
+                          <div style={{ height: '100%', backgroundColor: cat.color, borderRadius: '3px', width: `${allTotal > 0 ? (total/allTotal)*100 : 0}%` }} />
+                        </div>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-text-primary)', width: '110px', textAlign: 'right' }}>{fmt(total)}</span>
+                      </div>
+                    );
+                  })}
+                  {expensesList.length === 0 && <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)', textAlign: 'center', padding: '8px 0' }}>No expenses recorded yet.</p>}
+                </div>
+              </div>
+            </div>
+
+            {/* ── Revenue by Business Unit ── */}
+            <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', overflow: 'hidden' }}>
+              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--theme-border)' }}>
                 <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)' }}>Revenue by Business Unit</span>
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
@@ -291,54 +538,6 @@ const Finance: React.FC = () => {
               </table>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-              {/* Commission pipeline */}
-              <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', padding: '20px' }}>
-                <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: '16px' }}>Commission Pipeline</h3>
-                {[
-                  { label: 'Expected', value: commissionsList.filter(c=>c.status==='expected').reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0), color:'#f59e0b', count: commissionsList.filter(c=>c.status==='expected').length },
-                  { label: 'Invoiced', value: commissionsList.filter(c=>c.status==='invoiced').reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0), color:'#3b82f6', count: commissionsList.filter(c=>c.status==='invoiced').length },
-                  { label: 'Paid',     value: commPaid, color:'#22c55e', count: commissionsList.filter(c=>c.status==='paid').length },
-                ].map(row => {
-                  const total = commissionsList.reduce((s,c)=>s+parseFloat(c.totalCommission||'0'),0);
-                  return (
-                    <div key={row.label} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                      <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: row.color, flexShrink: 0 }} />
-                      <span style={{ fontSize: '12px', color: 'var(--theme-text-muted)', width: '64px' }}>{row.label}</span>
-                      <div style={{ flex: 1, height: '6px', borderRadius: '3px', backgroundColor: 'var(--theme-border)', overflow: 'hidden' }}>
-                        <div style={{ height: '100%', backgroundColor: row.color, borderRadius: '3px', width: `${total > 0 ? (row.value/total)*100 : 0}%`, transition: 'width 0.4s' }} />
-                      </div>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-text-primary)', width: '130px', textAlign: 'right' }}>{fmt(row.value)}</span>
-                      <span style={{ fontSize: '11px', color: 'var(--theme-text-dim)', width: '24px', textAlign: 'right' }}>{row.count}</span>
-                    </div>
-                  );
-                })}
-                {commissionsList.length === 0 && (
-                  <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)', textAlign: 'center', padding: '16px 0' }}>No commission records yet. Add them from a deal's detail panel.</p>
-                )}
-              </div>
-
-              {/* Expenses by category */}
-              <div style={{ borderRadius: '10px', border: '1px solid var(--theme-border)', padding: '20px' }}>
-                <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: '16px' }}>Expenses by Category</h3>
-                {EXPENSE_CATEGORIES.map(cat => {
-                  const total = expensesList.filter(e=>e.category===cat.value).reduce((s,e)=>s+parseFloat(e.amount||'0'),0);
-                  if (total === 0) return null;
-                  const allTotal = expensesList.reduce((s,e)=>s+parseFloat(e.amount||'0'),0);
-                  return (
-                    <div key={cat.value} style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                      <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: cat.color, flexShrink: 0 }} />
-                      <span style={{ fontSize: '12px', color: 'var(--theme-text-muted)', width: '110px' }}>{cat.label}</span>
-                      <div style={{ flex: 1, height: '6px', borderRadius: '3px', backgroundColor: 'var(--theme-border)', overflow: 'hidden' }}>
-                        <div style={{ height: '100%', backgroundColor: cat.color, borderRadius: '3px', width: `${allTotal > 0 ? (total/allTotal)*100 : 0}%` }} />
-                      </div>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--theme-text-primary)', width: '130px', textAlign: 'right' }}>{fmt(total)}</span>
-                    </div>
-                  );
-                })}
-                {expensesList.length === 0 && <p style={{ fontSize: '12px', color: 'var(--theme-text-muted)', textAlign: 'center', padding: '16px 0' }}>No expenses recorded yet.</p>}
-              </div>
-            </div>
           </div>
         )}
 
