@@ -397,6 +397,21 @@ export async function runMigrations() {
     `);
     await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS external_agent_id UUID REFERENCES external_agents(id) ON DELETE SET NULL`);
 
+    // Branch-level branding & settings columns
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS company_display_name TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS email_signature_enabled BOOLEAN DEFAULT false`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS social_linkedin TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS social_instagram TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS social_facebook TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS social_twitter TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS social_youtube TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS aria_auto_reply_enabled BOOLEAN DEFAULT false`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS aria_auto_reply_after_minutes INTEGER DEFAULT 30`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS business_hours_start TEXT DEFAULT '09:00'`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS business_hours_end TEXT DEFAULT '18:00'`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS business_timezone TEXT DEFAULT 'Asia/Dubai'`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS business_days TEXT[] DEFAULT '{monday,tuesday,wednesday,thursday,friday}'`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

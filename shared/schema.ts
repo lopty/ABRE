@@ -62,6 +62,21 @@ export const branches = pgTable("branches", {
   phone: text("phone").default(""),
   address: text("address").default(""),
   workSchedule: jsonb("work_schedule"), // Per-day schedule: { monday: { start: "09:00", end: "17:00", isWorkDay: true }, ... }
+  // Branch-level branding & signature
+  companyDisplayName: text("company_display_name").default(""),
+  emailSignatureEnabled: boolean("email_signature_enabled").default(false),
+  socialLinkedin: text("social_linkedin").default(""),
+  socialInstagram: text("social_instagram").default(""),
+  socialFacebook: text("social_facebook").default(""),
+  socialTwitter: text("social_twitter").default(""),
+  socialYoutube: text("social_youtube").default(""),
+  // ARIA auto-reply settings
+  ariaAutoReplyEnabled: boolean("aria_auto_reply_enabled").default(false),
+  ariaAutoReplyAfterMinutes: integer("aria_auto_reply_after_minutes").default(30),
+  businessHoursStart: text("business_hours_start").default("09:00"),
+  businessHoursEnd: text("business_hours_end").default("18:00"),
+  businessTimezone: text("business_timezone").default("Asia/Dubai"),
+  businessDays: text("business_days").array().default(['monday','tuesday','wednesday','thursday','friday']),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

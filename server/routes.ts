@@ -1753,6 +1753,101 @@ Reply to: ${email}
     }
   });
 
+  // Branch branding — Branch Manager can only edit their own branch
+  app.get('/api/branches/:id/branding', authenticateToken, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const requestingUser = req.user;
+      // Branch managers can only read their own branch
+      if (requestingUser.role === 'branch_manager' && requestingUser.branchId !== id) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+      const rows = await db.execute(
+        sql`SELECT id, name, logo, primary_color, website, phone, address, industry,
+                   company_display_name, email_signature_enabled,
+                   social_linkedin, social_instagram, social_facebook, social_twitter, social_youtube,
+                   aria_auto_reply_enabled, aria_auto_reply_after_minutes,
+                   business_hours_start, business_hours_end, business_timezone, business_days
+            FROM branches WHERE id = ${id}`
+      );
+      const branch = (rows as any).rows?.[0] ?? rows[0];
+      if (!branch) return res.status(404).json({ message: 'Branch not found' });
+      res.json({
+        id: branch.id,
+        name: branch.name,
+        logoData: branch.logo,
+        primaryColor: branch.primary_color || '#2563eb',
+        website: branch.website || '',
+        phone: branch.phone || '',
+        address: branch.address || '',
+        industry: branch.industry || 'general',
+        companyDisplayName: branch.company_display_name || '',
+        emailSignatureEnabled: branch.email_signature_enabled || false,
+        socialLinkedin: branch.social_linkedin || '',
+        socialInstagram: branch.social_instagram || '',
+        socialFacebook: branch.social_facebook || '',
+        socialTwitter: branch.social_twitter || '',
+        socialYoutube: branch.social_youtube || '',
+        ariaAutoReplyEnabled: branch.aria_auto_reply_enabled || false,
+        ariaAutoReplyAfterMinutes: branch.aria_auto_reply_after_minutes || 30,
+        businessHoursStart: branch.business_hours_start || '09:00',
+        businessHoursEnd: branch.business_hours_end || '18:00',
+        businessTimezone: branch.business_timezone || 'Asia/Dubai',
+        businessDays: branch.business_days || ['monday','tuesday','wednesday','thursday','friday'],
+      });
+    } catch (error) {
+      console.error('Get branch branding error:', error);
+      res.status(500).json({ message: 'Failed to get branch branding' });
+    }
+  });
+
+  app.put('/api/branches/:id/branding', authenticateToken, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const requestingUser = req.user;
+      // Branch managers can only update their own branch
+      if (requestingUser.role === 'branch_manager' && requestingUser.branchId !== id) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+      const {
+        name, logoData, primaryColor, website, phone, address,
+        companyDisplayName, emailSignatureEnabled,
+        socialLinkedin, socialInstagram, socialFacebook, socialTwitter, socialYoutube,
+        ariaAutoReplyEnabled, ariaAutoReplyAfterMinutes,
+        businessHoursStart, businessHoursEnd, businessTimezone, businessDays,
+      } = req.body;
+
+      const updates: Record<string, any> = {};
+      if (name !== undefined) updates.name = name;
+      if (logoData !== undefined) updates.logo = logoData;
+      if (primaryColor !== undefined) updates.primaryColor = primaryColor;
+      if (website !== undefined) updates.website = website;
+      if (phone !== undefined) updates.phone = phone;
+      if (address !== undefined) updates.address = address;
+      if (companyDisplayName !== undefined) updates.companyDisplayName = companyDisplayName;
+      if (emailSignatureEnabled !== undefined) updates.emailSignatureEnabled = emailSignatureEnabled;
+      if (socialLinkedin !== undefined) updates.socialLinkedin = socialLinkedin;
+      if (socialInstagram !== undefined) updates.socialInstagram = socialInstagram;
+      if (socialFacebook !== undefined) updates.socialFacebook = socialFacebook;
+      if (socialTwitter !== undefined) updates.socialTwitter = socialTwitter;
+      if (socialYoutube !== undefined) updates.socialYoutube = socialYoutube;
+      if (ariaAutoReplyEnabled !== undefined) updates.ariaAutoReplyEnabled = ariaAutoReplyEnabled;
+      if (ariaAutoReplyAfterMinutes !== undefined) updates.ariaAutoReplyAfterMinutes = ariaAutoReplyAfterMinutes;
+      if (businessHoursStart !== undefined) updates.businessHoursStart = businessHoursStart;
+      if (businessHoursEnd !== undefined) updates.businessHoursEnd = businessHoursEnd;
+      if (businessTimezone !== undefined) updates.businessTimezone = businessTimezone;
+      if (businessDays !== undefined) updates.businessDays = businessDays;
+
+      if (Object.keys(updates).length === 0) return res.status(400).json({ message: 'No fields to update' });
+
+      const updated = await storage.updateBranch(id, updates);
+      res.json({ message: 'Branch branding updated', branch: updated });
+    } catch (error) {
+      console.error('Update branch branding error:', error);
+      res.status(500).json({ message: 'Failed to update branch branding' });
+    }
+  });
+
   // Branch schedule management
   app.get('/api/branches/:id/schedule', authenticateToken, async (req, res) => {
     try {

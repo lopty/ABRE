@@ -29,6 +29,7 @@ import AllComplaints from './pages/AllComplaints';
 import ProblemLog from './pages/ProblemLog';
 import BranchManagement from './pages/BranchManagement';
 import OrganizationSettings from './pages/OrganizationSettings';
+import BranchSettings from './pages/BranchSettings';
 import BranchScheduleSettings from './pages/BranchScheduleSettings';
 import AriaKnowledgeBase from './pages/AriaKnowledgeBase';
 import DealsPage from './pages/Deals';
@@ -270,8 +271,14 @@ function App() {
                           } />
                           
                           <Route path="/organization-settings" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'HR Manager']}>
+                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'HR Manager']}>
                               <NewAppLayout><OrganizationSettings /></NewAppLayout>
+                            </ProtectedRoute>
+                          } />
+
+                          <Route path="/branch-settings" element={
+                            <ProtectedRoute allowedRoles={['Branch Manager']}>
+                              <NewAppLayout><BranchSettings /></NewAppLayout>
                             </ProtectedRoute>
                           } />
                           

@@ -117,8 +117,8 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
   {
     label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [
-      { label: 'Structure', path: '/organization'          },
-      { label: 'Settings',  path: '/organization-settings' },
+      { label: 'Structure',        path: '/organization'     },
+      { label: 'Branch Settings',  path: '/branch-settings'  },
     ],
   },
 ];
