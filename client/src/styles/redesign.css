@@ -1906,3 +1906,128 @@ button, a, input, textarea, select {
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+
+/* ============================================================= */
+/*  LIGHT-MODE: OVERRIDE HARDCODED DARK TAILWIND CLASSES        */
+/*  Many pages write dark-mode-specific Tailwind (text-white,   */
+/*  bg-gray-700 etc.) which breaks in light mode. These rules   */
+/*  remap those classes to warm design-token equivalents.       */
+/* ============================================================= */
+
+/* ─── Text colours ─────────────────────────────────────────── */
+html.light .text-white   { color: var(--theme-text-primary)   !important; }
+html.light .text-gray-50 { color: var(--theme-text-primary)   !important; }
+html.light .text-gray-100{ color: var(--theme-text-primary)   !important; }
+html.light .text-gray-200{ color: var(--theme-text-primary)   !important; }
+html.light .text-gray-300{ color: var(--theme-text-secondary) !important; }
+html.light .text-gray-400{ color: var(--theme-text-secondary) !important; }
+html.light .text-gray-500{ color: var(--theme-text-muted)     !important; }
+html.light .text-gray-600{ color: var(--theme-text-muted)     !important; }
+
+/* Restore white text on intentionally coloured bg buttons / badges */
+html.light .bg-blue-500   .text-white,
+html.light .bg-blue-600   .text-white,
+html.light .bg-blue-700   .text-white,
+html.light .bg-green-500  .text-white,
+html.light .bg-green-600  .text-white,
+html.light .bg-red-500    .text-white,
+html.light .bg-red-600    .text-white,
+html.light .bg-purple-500 .text-white,
+html.light .bg-purple-600 .text-white,
+html.light .bg-indigo-500 .text-white,
+html.light .bg-indigo-600 .text-white,
+html.light .bg-emerald-500 .text-white,
+html.light .bg-emerald-600 .text-white,
+html.light .bg-amber-500  .text-white,
+html.light .bg-orange-500 .text-white { color: #ffffff !important; }
+
+/* ─── Background fills ─────────────────────────────────────── */
+html.light .bg-gray-700      { background-color: hsl(var(--muted))           !important; }
+html.light .bg-gray-800      { background-color: hsl(var(--card))            !important; }
+html.light .bg-gray-900      { background-color: hsl(var(--background))      !important; }
+html.light .bg-gray-950      { background-color: hsl(var(--background))      !important; }
+html.light .bg-zinc-700      { background-color: hsl(var(--muted))           !important; }
+html.light .bg-zinc-800      { background-color: hsl(var(--card))            !important; }
+html.light .bg-zinc-900      { background-color: hsl(var(--background))      !important; }
+html.light .bg-neutral-700   { background-color: hsl(var(--muted))           !important; }
+html.light .bg-neutral-800   { background-color: hsl(var(--card))            !important; }
+html.light .bg-neutral-900   { background-color: hsl(var(--background))      !important; }
+html.light .bg-slate-700     { background-color: hsl(var(--muted))           !important; }
+html.light .bg-slate-800     { background-color: hsl(var(--card))            !important; }
+html.light .bg-slate-900     { background-color: hsl(var(--background))      !important; }
+
+/* Opacity-modifier variants commonly used as panel overlays */
+html.light .bg-gray-700\/30  { background-color: hsl(var(--accent))          !important; }
+html.light .bg-gray-800\/50  { background-color: hsl(var(--muted))           !important; }
+html.light .bg-white\/5      { background-color: hsl(var(--accent))          !important; }
+html.light .bg-white\/10     { background-color: hsl(var(--muted))           !important; }
+html.light .bg-white\/20     { background-color: hsl(var(--secondary))       !important; }
+html.light .bg-black\/5      { background-color: hsl(var(--accent))          !important; }
+html.light .bg-black\/10     { background-color: hsl(var(--muted))           !important; }
+html.light .bg-black\/60     { background-color: hsl(0 0% 0% / 0.45)        !important; }
+
+/* ─── Border colours ───────────────────────────────────────── */
+html.light .border-gray-700  { border-color: hsl(var(--border))              !important; }
+html.light .border-gray-600  { border-color: hsl(var(--border))              !important; }
+html.light .border-gray-800  { border-color: hsl(var(--border))              !important; }
+html.light .border-zinc-700  { border-color: hsl(var(--border))              !important; }
+html.light .border-zinc-800  { border-color: hsl(var(--border))              !important; }
+html.light .border-white\/5  { border-color: hsl(var(--border))              !important; }
+html.light .border-white\/10 { border-color: hsl(var(--border))              !important; }
+html.light .border-white\/20 { border-color: hsl(var(--border))              !important; }
+
+/* ─── Hover state overrides (light mode) ───────────────────── */
+html.light .hover\:bg-gray-700:hover  { background-color: hsl(var(--muted))  !important; }
+html.light .hover\:bg-gray-600:hover  { background-color: hsl(var(--muted))  !important; }
+html.light .hover\:bg-gray-700\/30:hover { background-color: hsl(var(--accent)) !important; }
+html.light .hover\:bg-white\/5:hover  { background-color: hsl(var(--accent)) !important; }
+html.light .hover\:bg-white\/10:hover { background-color: hsl(var(--muted))  !important; }
+html.light .hover\:text-white:hover   { color: var(--theme-text-primary)     !important; }
+html.light .hover\:text-gray-300:hover{ color: var(--theme-text-secondary)   !important; }
+
+/* ─── DARK MODE: Replace blueish Tailwind grays with warm palette ─ */
+/* Tailwind gray-700/800/900 are blue-tinted and clash with our warm dark palette */
+.bg-gray-900   { background-color: hsl(var(--background))      !important; }
+.bg-gray-800   { background-color: hsl(var(--surface))         !important; }
+.bg-gray-700   { background-color: hsl(var(--surface-raised))  !important; }
+.border-gray-700 { border-color: hsl(var(--border))            !important; }
+.border-gray-600 { border-color: hsl(var(--border))            !important; }
+.border-gray-700\/50 { border-color: hsl(var(--border) / 0.5) !important; }
+.hover\:bg-gray-700\/30:hover { background-color: hsl(var(--surface-hover)) !important; }
+.hover\:bg-gray-700:hover     { background-color: hsl(var(--surface-hover)) !important; }
+.hover\:bg-gray-600:hover     { background-color: hsl(var(--surface-hover)) !important; }
+
+/* ─── Finance page specific tab bar fix ────────────────────── */
+/* Active tab: border-blue-500 stays blue, but text-white must be foreground */
+.border-blue-500.text-white,
+html.light .border-blue-500.text-white {
+  color: var(--theme-text-primary) !important;
+}
+/* Inactive tab: restore proper muted colour */
+html.light .border-transparent.text-gray-400 {
+  color: var(--theme-text-muted) !important;
+}
+
+/* ─── Modal / form inputs fix ──────────────────────────────── */
+/* Inputs that were styled bg-gray-700 should be surface-raised */
+html.light input.bg-gray-700,
+html.light select.bg-gray-700,
+html.light textarea.bg-gray-700 {
+  background-color: hsl(var(--surface-raised)) !important;
+  border-color: hsl(var(--input))              !important;
+  color: hsl(var(--foreground))                !important;
+}
+html.light input.border-gray-600,
+html.light select.border-gray-600,
+html.light textarea.border-gray-600 {
+  border-color: hsl(var(--input))  !important;
+}
+
+/* ─── Add Expense / primary action buttons (white bg, black text) ─ */
+/* Already handled globally but Finance has inline style version */
+button[style*="background-color: rgb(255, 255, 255)"][style*="color: rgb(0, 0, 0)"],
+button[style*="backgroundColor: '#ffffff'"][style*="color: '#000000'"] {
+  background-color: hsl(var(--primary)) !important;
+  color: #ffffff                         !important;
+}
+

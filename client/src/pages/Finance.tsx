@@ -182,10 +182,15 @@ const Finance: React.FC = () => {
       <div className="max-w-[1600px] mx-auto px-8 pt-6 space-y-6">
 
         {/* Tabs */}
-        <div className="flex gap-1" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+        <div className="flex gap-1" style={{ borderBottom: '1px solid var(--theme-border)' }}>
           {(['overview', 'revenue', 'expenses'] as const).map(tab => (
             <button key={tab} onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2.5 text-sm font-medium capitalize transition-colors border-b-2 -mb-px ${activeTab === tab ? 'border-blue-500 text-white' : 'border-transparent text-gray-400 hover:text-gray-300'}`}>
+              style={{
+                padding: '10px 16px', fontSize: '14px', fontWeight: 500,
+                background: 'none', border: 'none', borderBottom: activeTab === tab ? '2px solid var(--theme-accent)' : '2px solid transparent',
+                marginBottom: '-1px', cursor: 'pointer', transition: 'color 0.15s',
+                color: activeTab === tab ? 'var(--theme-accent)' : 'var(--theme-text-muted)',
+              }}>
               {tab === 'overview' ? 'Overview' : tab === 'revenue' ? 'Revenue / Commissions' : 'Expenses'}
             </button>
           ))}
