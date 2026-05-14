@@ -118,7 +118,10 @@ router.post('/', async (req: any, res) => {
 
     let result;
     try {
-      [result] = await db.insert(leads).values(data).returning();
+      [result] = await db.insert(leads).values({
+        ...data,
+        ...(req.body.industry ? { industry: req.body.industry } : {}),
+      } as any).returning();
     } catch (dbError: any) {
       if (dbError?.code === '23505' && dbError?.constraint?.includes('unique_org_client_lead')) {
         return res.status(409).json({ message: 'A lead already exists for this contact in your organization' });

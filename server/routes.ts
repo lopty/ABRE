@@ -12572,7 +12572,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (dealType) conditions.push(eq(deals.dealType, dealType as string));
       if (stage) conditions.push(eq(deals.stage, stage as string));
       if (assignedUserId) conditions.push(eq(deals.assignedUserId, assignedUserId as string));
-      if (industry) conditions.push(eq((deals as any).industry, industry as string));
+      if (industry) conditions.push(sql`deals.industry = ${industry as string}`);
       const items = await db.select().from(deals).where(and(...conditions)).orderBy(desc(deals.createdAt));
       res.json(items);
     } catch (error) {

@@ -48,6 +48,7 @@ export default function OrgStructureCanvas() {
   const [showAddDeptModal, setShowAddDeptModal] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [newBranchName, setNewBranchName] = useState('');
+  const [newBranchIndustry, setNewBranchIndustry] = useState('real_estate');
   const [newDeptName, setNewDeptName] = useState('');
   const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
   const [editBranchName, setEditBranchName] = useState('');
@@ -64,14 +65,14 @@ export default function OrgStructureCanvas() {
   const canRenameDepartments = isAdmin || isBranchManager;
   
   const createBranchMutation = useMutation({
-    mutationFn: async (name: string) => {
+    mutationFn: async ({ name, industry }: { name: string; industry: string }) => {
       const response = await fetch('/api/branches', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${localStorage.getItem('token')}`,
         },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, industry }),
       });
       if (!response.ok) throw new Error('Failed to create branch');
       return response.json();
@@ -81,6 +82,7 @@ export default function OrgStructureCanvas() {
       toast.success('Branch created successfully');
       setShowAddBranchModal(false);
       setNewBranchName('');
+      setNewBranchIndustry('real_estate');
     },
     onError: () => {
       toast.error('Failed to create branch');
@@ -163,7 +165,7 @@ export default function OrgStructureCanvas() {
   const handleAddBranch = (e: React.FormEvent) => {
     e.preventDefault();
     if (newBranchName.trim()) {
-      createBranchMutation.mutate(newBranchName.trim());
+      createBranchMutation.mutate({ name: newBranchName.trim(), industry: newBranchIndustry });
     }
   };
   
@@ -473,15 +475,32 @@ export default function OrgStructureCanvas() {
               </button>
             </div>
             <form onSubmit={handleAddBranch}>
-              <input
-                type="text"
-                value={newBranchName}
-                onChange={(e) => setNewBranchName(e.target.value)}
-                placeholder="Branch name (e.g., New York Office)"
-                className="w-full px-4 py-2 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-[hsl(var(--text-main))] placeholder:text-[hsl(var(--text-sub))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]"
-                autoFocus
-                required
-              />
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  value={newBranchName}
+                  onChange={(e) => setNewBranchName(e.target.value)}
+                  placeholder="Branch name (e.g., Dubai Real Estate Office)"
+                  className="w-full px-4 py-2 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-[hsl(var(--text-main))] placeholder:text-[hsl(var(--text-sub))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]"
+                  autoFocus
+                  required
+                />
+                <div>
+                  <label className="block text-xs font-semibold text-[hsl(var(--text-sub))] uppercase tracking-wider mb-1.5">Industry</label>
+                  <select
+                    value={newBranchIndustry}
+                    onChange={(e) => setNewBranchIndustry(e.target.value)}
+                    className="w-full px-4 py-2 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-[hsl(var(--text-main))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]"
+                  >
+                    <option value="real_estate">Real Estate</option>
+                    <option value="car_rental">Car Rental</option>
+                    <option value="travel_tour">Travel &amp; Tourism</option>
+                    <option value="holding">Holding</option>
+                    <option value="general">General</option>
+                  </select>
+                  <p className="text-xs text-[hsl(var(--text-sub))] mt-1">Sets which deal pipeline this branch uses</p>
+                </div>
+              </div>
               <div className="flex gap-3 mt-4">
                 <button
                   type="button"

@@ -10,20 +10,21 @@ import {
   TIMELINE_OPTIONS,
   FINANCE_TYPE_OPTIONS,
   LOST_REASON_LABELS,
+  INDUSTRY_CONFIG,
+  INDUSTRY_ORDER,
+  type IndustryKey,
 } from '@shared/schema';
-
-const DEAL_TYPES: Record<string, string> = {
-  secondary: 'Secondary Market',
-  offplan: 'Off-Plan',
-  rental: 'Rental',
-};
 
 const LEGACY_DEAL_TYPES: Record<string, string> = {
   secondary_sale: 'Secondary Sale',
   secondary_rental: 'Secondary Rental',
 };
 
-const ALL_DEAL_TYPE_LABELS: Record<string, string> = { ...DEAL_TYPES, ...LEGACY_DEAL_TYPES };
+// Flat map of ALL deal type keys → labels across all industries (for display of legacy/unknown types)
+const ALL_DEAL_TYPE_LABELS: Record<string, string> = {
+  ...Object.values(INDUSTRY_CONFIG).reduce((acc, cfg) => ({ ...acc, ...cfg.dealTypes }), {} as Record<string, string>),
+  ...LEGACY_DEAL_TYPES,
+};
 
 const STAGES: Record<string, string> = {
   new: 'New',
@@ -110,6 +111,7 @@ const Leads: React.FC = () => {
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     clientId: '',
+    industry: 'real_estate' as IndustryKey,
     dealType: 'secondary',
     stage: 'new',
     temperature: 'cold',
@@ -120,6 +122,7 @@ const Leads: React.FC = () => {
     if (!showModal) {
       setFormData({
         clientId: '',
+        industry: 'real_estate' as IndustryKey,
         dealType: 'secondary',
         stage: 'new',
         temperature: 'cold',
@@ -430,14 +433,31 @@ const Leads: React.FC = () => {
                 </div>
 
                 <div>
+                  <label style={labelStyle}>Industry</label>
+                  <select
+                    value={formData.industry}
+                    onChange={(e) => {
+                      const ind = e.target.value as IndustryKey;
+                      const firstType = Object.keys(INDUSTRY_CONFIG[ind].dealTypes)[0];
+                      setFormData({ ...formData, industry: ind, dealType: firstType });
+                    }}
+                    style={selectStyle}
+                  >
+                    {INDUSTRY_ORDER.map(ind => (
+                      <option key={ind} value={ind}>{INDUSTRY_CONFIG[ind].label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
                   <label style={labelStyle}>Deal Type</label>
                   <select
                     value={formData.dealType}
                     onChange={(e) => setFormData({ ...formData, dealType: e.target.value })}
                     style={selectStyle}
                   >
-                    {Object.entries(DEAL_TYPES).map(([val, label]) => (
-                      <option key={val} value={val}>{label}</option>
+                    {Object.entries(INDUSTRY_CONFIG[formData.industry]?.dealTypes ?? {}).map(([val, label]) => (
+                      <option key={val} value={val}>{label as string}</option>
                     ))}
                   </select>
                 </div>
@@ -557,7 +577,12 @@ function LeadDetailPanel({ lead, users, onClose, onSaved, token }: LeadDetailPan
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [areaInput, setAreaInput] = useState('');
   const [showConvertModal, setShowConvertModal] = useState(false);
-  const [convertDealType, setConvertDealType] = useState(lead.dealType || 'secondary');
+  const [convertIndustry, setConvertIndustry] = useState<IndustryKey>((lead.industry || 'real_estate') as IndustryKey);
+  const [convertDealType, setConvertDealType] = useState(() => {
+    const ind = (lead.industry || 'real_estate') as IndustryKey;
+    const cfg = INDUSTRY_CONFIG[ind];
+    return cfg?.dealTypes[lead.dealType] ? lead.dealType : Object.keys(cfg?.dealTypes ?? {})[0] || 'secondary';
+  });
   const [convertStage, setConvertStage] = useState('');
   const [isConverting, setIsConverting] = useState(false);
 
@@ -662,47 +687,27 @@ function LeadDetailPanel({ lead, users, onClose, onSaved, token }: LeadDetailPan
     }
   };
 
-  const DEAL_STAGES: Record<string, Array<{ value: string; label: string }>> = {
-    secondary: [
-      { value: 'offer_made', label: 'Offer Made' },
-      { value: 'negotiation', label: 'Negotiation' },
-      { value: 'offer_accepted', label: 'Offer Accepted' },
-      { value: 'contract_a_signed', label: 'Contract A Signed' },
-      { value: 'mou_signed', label: 'MOU Signed' },
-      { value: 'deposit_collected', label: 'Deposit Collected' },
-      { value: 'dld_transfer', label: 'DLD Transfer' },
-      { value: 'commission_received', label: 'Commission Received' },
-    ],
-    offplan: [
-      { value: 'unit_reserved', label: 'Unit Reserved' },
-      { value: 'booking_form_signed', label: 'Booking Form Signed' },
-      { value: 'oqood_issued', label: 'OQOOD Issued' },
-      { value: 'spa_signed', label: 'SPA Signed' },
-      { value: 'installment_tracking', label: 'Installment Tracking' },
-      { value: 'handover', label: 'Handover' },
-      { value: 'commission_paid', label: 'Commission Paid' },
-    ],
-    rental: [
-      { value: 'viewing_scheduled', label: 'Viewing Scheduled' },
-      { value: 'offer_submitted', label: 'Offer Submitted' },
-      { value: 'offer_accepted', label: 'Offer Accepted' },
-      { value: 'tenancy_contract_signed', label: 'Tenancy Contract Signed' },
-      { value: 'commission_received', label: 'Commission Received' },
-    ],
-  };
+  // Dynamic stages from INDUSTRY_CONFIG — no local hard-coded list needed
+  const getConvertStages = (ind: IndustryKey, dt: string) =>
+    (INDUSTRY_CONFIG[ind]?.stages?.[dt] ?? []).map(v => ({
+      value: v,
+      label: INDUSTRY_CONFIG[ind]?.stageLabels?.[v] ?? v,
+    }));
 
-  const defaultStage = (dealType: string) => DEAL_STAGES[dealType]?.[0]?.value || '';
+  const defaultStage = (ind: IndustryKey, dt: string) => getConvertStages(ind, dt)[0]?.value || '';
 
   const handleConvertToDeal = async () => {
-    const stage = convertStage || defaultStage(convertDealType);
+    const stage = convertStage || defaultStage(convertIndustry, convertDealType);
+    const dealTypeLabel = INDUSTRY_CONFIG[convertIndustry]?.dealTypes?.[convertDealType] ?? convertDealType;
     setIsConverting(true);
     try {
       await apiCall('/api/deals', {
         method: 'POST',
         body: {
-          title: `${lead.clientName} — ${convertDealType === 'secondary' ? 'Secondary Market' : convertDealType === 'offplan' ? 'Off-Plan' : 'Rental'}`,
+          title: `${lead.clientName} — ${dealTypeLabel}`,
           clientId: lead.clientId,
           leadId: lead.id,
+          industry: convertIndustry,
           dealType: convertDealType,
           stage,
         },
@@ -1218,61 +1223,75 @@ function LeadDetailPanel({ lead, users, onClose, onSaved, token }: LeadDetailPan
             </div>
 
             <p style={{ fontSize: '13px', color: 'hsl(var(--text-secondary))', marginBottom: '20px', lineHeight: 1.5 }}>
-              Create a deal for <strong style={{ color: 'hsl(var(--text-primary))' }}>{lead.clientName}</strong>. Choose the deal type and starting stage.
+              Create a deal for <strong style={{ color: 'hsl(var(--text-primary))' }}>{lead.clientName}</strong>.
             </p>
 
+            {/* Industry */}
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'hsl(var(--text-secondary))', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Deal Type
+                Industry
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
-                {[
-                  { value: 'secondary', label: 'Secondary Market' },
-                  { value: 'offplan', label: 'Off-Plan' },
-                  { value: 'rental', label: 'Rental' },
-                ].map((type) => (
-                  <button
-                    key={type.value}
-                    onClick={() => { setConvertDealType(type.value); setConvertStage(''); }}
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {INDUSTRY_ORDER.map(ind => (
+                  <button key={ind}
+                    onClick={() => {
+                      setConvertIndustry(ind);
+                      const firstType = Object.keys(INDUSTRY_CONFIG[ind].dealTypes)[0];
+                      setConvertDealType(firstType);
+                      setConvertStage('');
+                    }}
                     style={{
-                      padding: '8px 6px',
-                      borderRadius: '8px',
-                      border: convertDealType === type.value ? '1px solid hsl(var(--primary))' : '1px solid hsl(var(--border))',
-                      backgroundColor: convertDealType === type.value ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--surface-active))',
-                      color: convertDealType === type.value ? 'hsl(var(--primary))' : 'hsl(var(--text-secondary))',
-                      fontSize: '12px',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                      textAlign: 'center',
+                      padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 500, cursor: 'pointer',
+                      border: convertIndustry === ind ? `1px solid ${INDUSTRY_CONFIG[ind].color}` : '1px solid hsl(var(--border))',
+                      backgroundColor: convertIndustry === ind ? `${INDUSTRY_CONFIG[ind].color}22` : 'hsl(var(--surface-active))',
+                      color: convertIndustry === ind ? INDUSTRY_CONFIG[ind].color : 'hsl(var(--text-secondary))',
                     }}
                   >
-                    {type.label}
+                    {INDUSTRY_CONFIG[ind].label}
                   </button>
                 ))}
               </div>
             </div>
 
+            {/* Deal Type */}
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'hsl(var(--text-secondary))', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Deal Type
+              </label>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {Object.entries(INDUSTRY_CONFIG[convertIndustry]?.dealTypes ?? {}).map(([val, lbl]) => (
+                  <button key={val}
+                    onClick={() => { setConvertDealType(val); setConvertStage(''); }}
+                    style={{
+                      padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 500, cursor: 'pointer',
+                      border: convertDealType === val ? '1px solid hsl(var(--primary))' : '1px solid hsl(var(--border))',
+                      backgroundColor: convertDealType === val ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--surface-active))',
+                      color: convertDealType === val ? 'hsl(var(--primary))' : 'hsl(var(--text-secondary))',
+                    }}
+                  >
+                    {lbl as string}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Starting Stage */}
             <div style={{ marginBottom: '24px' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'hsl(var(--text-secondary))', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 Starting Stage
               </label>
               <select
-                value={convertStage || defaultStage(convertDealType)}
+                value={convertStage || defaultStage(convertIndustry, convertDealType)}
                 onChange={(e) => setConvertStage(e.target.value)}
                 style={{
-                  width: '100%',
-                  padding: '10px 12px',
+                  width: '100%', padding: '10px 12px',
                   backgroundColor: 'hsl(var(--surface-active))',
-                  border: '1px solid hsl(var(--border))',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  color: 'hsl(var(--text-primary))',
-                  outline: 'none',
-                  appearance: 'none',
-                  cursor: 'pointer',
+                  border: '1px solid hsl(var(--border))', borderRadius: '8px',
+                  fontSize: '13px', color: 'hsl(var(--text-primary))',
+                  outline: 'none', appearance: 'none', cursor: 'pointer',
                 }}
               >
-                {(DEAL_STAGES[convertDealType] || []).map((s) => (
+                {getConvertStages(convertIndustry, convertDealType).map(s => (
                   <option key={s.value} value={s.value}>{s.label}</option>
                 ))}
               </select>
