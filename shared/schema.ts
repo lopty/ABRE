@@ -4325,6 +4325,7 @@ export const inventory = pgTable("inventory", {
   price: decimal("price", { precision: 14, scale: 2 }),
   currency: text("currency").default("AED"),
   priceType: text("price_type").default("sale"),
+  listingCategory: text("listing_category").default("secondary"),
 
   bedrooms: integer("bedrooms"),
   bathrooms: integer("bathrooms"),

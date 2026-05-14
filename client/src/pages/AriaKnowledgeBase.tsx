@@ -61,6 +61,7 @@ interface InventoryItem {
   price?: string;
   currency?: string;
   priceType?: string;
+  listingCategory?: string;
   bedrooms?: number;
   bathrooms?: number;
   sizeSqft?: string;
@@ -633,6 +634,7 @@ function InventoryTab() {
   const [openREDropdown, setOpenREDropdown] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     type: '',
+    listingCategory: '',
     bedrooms: '',
     area: '',
     priceMin: '',
@@ -670,6 +672,7 @@ function InventoryTab() {
 
   const filteredItems = inventoryItems.filter(item => {
     if (filters.type && item.type !== filters.type) return false;
+    if (filters.listingCategory && (item.listingCategory || 'secondary') !== filters.listingCategory) return false;
     if (filters.bedrooms && item.bedrooms !== parseInt(filters.bedrooms)) return false;
     if (filters.area && item.area !== filters.area) return false;
     if (filters.priceMin && parseFloat(item.price || '0') < parseFloat(filters.priceMin)) return false;
@@ -738,6 +741,16 @@ function InventoryTab() {
         <div className="px-6 py-3" style={{ borderBottom: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-bg-tertiary)' }}>
           <div className="max-w-6xl mx-auto flex flex-wrap items-center gap-3">
             <select
+              value={filters.listingCategory}
+              onChange={e => setFilters(f => ({ ...f, listingCategory: e.target.value }))}
+              className="appearance-none px-3 py-1.5 text-xs rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[#8ab4f8]/50"
+            >
+              <option value="">All Categories</option>
+              <option value="secondary">Secondary Market</option>
+              <option value="offplan">Off-Plan</option>
+              <option value="rental">Rental</option>
+            </select>
+            <select
               value={filters.type}
               onChange={e => setFilters(f => ({ ...f, type: e.target.value }))}
               className="appearance-none px-3 py-1.5 text-xs rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[#8ab4f8]/50"
@@ -794,7 +807,7 @@ function InventoryTab() {
               {sources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             <button
-              onClick={() => setFilters({ type: '', bedrooms: '', area: '', priceMin: '', priceMax: '', sourceId: '', status: '' })}
+              onClick={() => setFilters({ type: '', listingCategory: '', bedrooms: '', area: '', priceMin: '', priceMax: '', sourceId: '', status: '' })}
               className="px-3 py-1.5 text-xs rounded-lg text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] hover:bg-white/[0.05] transition-colors"
             >
               Clear
@@ -845,9 +858,20 @@ function InventoryTab() {
                         </div>
                       )}
                       <div className="absolute top-2 left-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--theme-accent)] text-[var(--theme-accent-on)]">
-                          {item.priceType === 'rent' ? 'Rent' : 'Sale'}
-                        </span>
+                        {(() => {
+                          const cat = item.listingCategory || (item.priceType === 'rent' ? 'rental' : 'secondary');
+                          const catStyle = cat === 'rental'
+                            ? { bg: 'rgba(59,130,246,0.85)', label: 'RENTAL' }
+                            : cat === 'offplan'
+                            ? { bg: 'rgba(139,92,246,0.85)', label: 'OFF-PLAN' }
+                            : { bg: 'rgba(16,185,129,0.85)', label: 'SECONDARY' };
+                          return (
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white"
+                              style={{ backgroundColor: catStyle.bg }}>
+                              {catStyle.label}
+                            </span>
+                          );
+                        })()}
                       </div>
                       <div className="absolute top-2 right-2">
                         <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: st.bg, color: st.color }}>
@@ -1311,6 +1335,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
     price: editItem?.price || '',
     currency: editItem?.currency || 'AED',
     priceType: editItem?.priceType || 'sale',
+    listingCategory: editItem?.listingCategory || 'secondary',
     bedrooms: editItem?.bedrooms !== undefined && editItem?.bedrooms !== null ? String(editItem.bedrooms) : '',
     bathrooms: editItem?.bathrooms !== undefined && editItem?.bathrooms !== null ? String(editItem.bathrooms) : '',
     sizeSqft: editItem?.sizeSqft || '',
@@ -1451,6 +1476,17 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                 </select>
                 <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
               </div>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Listing Category</label>
+            <div className="relative">
+              <select value={form.listingCategory} onChange={e => updateField('listingCategory', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
+                <option value="secondary" className="bg-[var(--theme-bg-tertiary)]">Secondary Market</option>
+                <option value="offplan" className="bg-[var(--theme-bg-tertiary)]">Off-Plan</option>
+                <option value="rental" className="bg-[var(--theme-bg-tertiary)]">Rental</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-4">

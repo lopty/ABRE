@@ -13248,6 +13248,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         price: inventory.price,
         currency: inventory.currency,
         priceType: inventory.priceType,
+        listingCategory: inventory.listingCategory,
         bedrooms: inventory.bedrooms,
         bathrooms: inventory.bathrooms,
         sizeSqft: inventory.sizeSqft,
