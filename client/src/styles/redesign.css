@@ -41,12 +41,12 @@
   --text-sub: var(--text-secondary);
   --surface-highlight: var(--surface-active);
   
-  /* Primary - Purple (Brand) */
-  --primary: 262 83% 65%;
-  --primary-hover: 262 83% 70%;
-  --primary-active: 262 83% 60%;
-  --primary-subtle: 262 50% 20%;
-  --primary-muted: 262 40% 50%;
+  /* Primary - Periwinkle Blue (Brand) */
+  --primary: 217 65% 65%;
+  --primary-hover: 217 65% 72%;
+  --primary-active: 217 65% 58%;
+  --primary-subtle: 217 40% 18%;
+  --primary-muted: 217 40% 48%;
   
   /* Semantic Colors */
   --success: 152 50% 50%;
@@ -93,8 +93,25 @@
   --sidebar-bg-color: hsl(var(--surface));
   --hover-bg-color: hsl(var(--surface-hover));
   --active-bg-color: hsl(var(--surface-active));
-  --purple-color: hsl(262, 83%, 65%);
+  --purple-color: hsl(217, 65%, 65%);
   --secondary-bg-color: hsl(220, 13%, 16%);
+
+  /* Shadcn/UI Variable Bridge — dark mode */
+  --foreground: 0 0% 95%;
+  --card: 240 3% 15%;
+  --card-foreground: 0 0% 95%;
+  --popover: 240 3% 15%;
+  --popover-foreground: 0 0% 95%;
+  --secondary: 240 3% 18%;
+  --secondary-foreground: 0 0% 95%;
+  --muted: 240 3% 16%;
+  --muted-foreground: 0 0% 55%;
+  --accent: 240 3% 21%;
+  --accent-foreground: 0 0% 95%;
+  --destructive: 355 55% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 240 5% 20%;
+  --ring: 217 65% 65%;
 
   /* Theme-aware color tokens (hex-based for inline styles) */
   --theme-bg-primary: #1C1C1F;
@@ -195,6 +212,23 @@ html.light {
   --active-bg-color: hsl(var(--surface-active));
   --purple-color: hsl(220, 65%, 55%);
   --secondary-bg-color: hsl(36, 12%, 88%);
+
+  /* Shadcn/UI Variable Bridge — light mode */
+  --foreground: 240 6% 12%;
+  --card: 36 20% 97%;
+  --card-foreground: 240 6% 12%;
+  --popover: 36 20% 97%;
+  --popover-foreground: 240 6% 12%;
+  --secondary: 36 10% 87%;
+  --secondary-foreground: 240 6% 12%;
+  --muted: 36 10% 87%;
+  --muted-foreground: 30 4% 52%;
+  --accent: 36 10% 87%;
+  --accent-foreground: 240 6% 12%;
+  --destructive: 355 55% 48%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 36 8% 82%;
+  --ring: 220 65% 55%;
 
   /* Theme-aware color tokens (hex-based for inline styles) */
   --theme-bg-primary: #EDEAE4;
@@ -530,7 +564,7 @@ input:focus,
 textarea:focus,
 select:focus {
   border-color: hsl(var(--primary)) !important;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2) !important;
+  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.25) !important;
   outline: none;
 }
 
@@ -1310,3 +1344,565 @@ html.light .bg-green-500.text-white,
 html.light .bg-indigo-600.text-white {
   color: #ffffff !important;
 }
+
+/* ============================================================= */
+/*  ABRE COMPREHENSIVE DESIGN SYSTEM — FULL COMPONENT COVERAGE  */
+/*  Every component type: cards, buttons, tables, modals,        */
+/*  badges, graphs, icons, typography, page containers           */
+/* ============================================================= */
+
+/* ─── Page container transparency ──────────────────────────── */
+/* Outermost page divs let the warm canvas + dot-grid show      */
+/* !important required to override inline style={{ backgroundColor }} */
+.app-content > div {
+  background-color: transparent !important;
+}
+/* Restore intentionally colored sections within pages */
+.app-content > div [style*="background-color: rgb(107"],
+.app-content > div [style*="background-color: rgb(74"],
+.app-content > div [style*="background-color: rgb(34, 197"] {
+  background-color: unset;
+}
+
+/* ─── Shadcn Card ─────────────────────────────────────────── */
+[data-slot="card"],
+.shadcn-card {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--card-foreground));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-1);
+}
+
+/* ─── Shadcn Dialog / Modal ───────────────────────────────── */
+[role="dialog"] {
+  background-color: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-radius: var(--radius-xl) !important;
+  box-shadow: var(--elevation-4) !important;
+}
+/* Dialog overlay */
+[data-radix-dialog-overlay],
+[class*="DialogOverlay"] {
+  background-color: hsl(0 0% 0% / 0.45) !important;
+  backdrop-filter: blur(4px) !important;
+}
+/* Dialog content */
+[data-radix-dialog-content],
+[class*="DialogContent"] {
+  background-color: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-xl) !important;
+  box-shadow: var(--elevation-4) !important;
+  color: hsl(var(--foreground)) !important;
+}
+
+/* ─── Shadcn Sheet ────────────────────────────────────────── */
+[data-radix-sheet-overlay],
+[class*="SheetOverlay"] {
+  background-color: hsl(0 0% 0% / 0.40) !important;
+  backdrop-filter: blur(4px) !important;
+}
+[data-radix-sheet-content],
+[class*="SheetContent"] {
+  background-color: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+  color: hsl(var(--foreground)) !important;
+}
+
+/* ─── Shadcn Popover ──────────────────────────────────────── */
+[data-radix-popover-content],
+[class*="PopoverContent"] {
+  background-color: hsl(var(--popover)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--elevation-3) !important;
+  color: hsl(var(--popover-foreground)) !important;
+}
+
+/* ─── Shadcn Select Dropdown ──────────────────────────────── */
+[data-radix-select-content],
+[class*="SelectContent"] {
+  background-color: hsl(var(--popover)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--elevation-3) !important;
+  color: hsl(var(--popover-foreground)) !important;
+}
+
+/* ─── Shadcn Command / Combobox ───────────────────────────── */
+[cmdk-root],
+[class*="CommandDialog"] [role="dialog"] {
+  background-color: hsl(var(--popover)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+[cmdk-input] {
+  background: transparent !important;
+  color: hsl(var(--foreground)) !important;
+}
+
+/* ─── Shadcn Tabs ─────────────────────────────────────────── */
+[role="tablist"] {
+  background-color: hsl(var(--muted)) !important;
+  border-radius: var(--radius-lg) !important;
+  padding: 3px !important;
+}
+[role="tab"] {
+  border-radius: 6px !important;
+  color: hsl(var(--muted-foreground)) !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  transition: all 0.15s ease !important;
+}
+[role="tab"][data-state="active"] {
+  background-color: hsl(var(--card)) !important;
+  color: hsl(var(--foreground)) !important;
+  box-shadow: var(--elevation-1) !important;
+}
+
+/* ─── Shadcn Button System ────────────────────────────────── */
+/* Primary buttons — periwinkle fill */
+button.bg-primary,
+[class*="Button"][data-variant="default"],
+.btn-primary {
+  background-color: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground, 0 0% 100%)) !important;
+  border: none !important;
+}
+button.bg-primary:hover { background-color: hsl(var(--primary-hover)) !important; }
+
+/* Destructive buttons */
+button.bg-destructive,
+[class*="Button"][data-variant="destructive"] {
+  background-color: hsl(var(--destructive)) !important;
+  color: hsl(var(--destructive-foreground)) !important;
+}
+
+/* Outline buttons */
+button.border.bg-background,
+[class*="Button"][data-variant="outline"] {
+  border: 1px solid hsl(var(--border)) !important;
+  background-color: transparent !important;
+  color: hsl(var(--foreground)) !important;
+}
+button.border.bg-background:hover,
+[class*="Button"][data-variant="outline"]:hover {
+  background-color: hsl(var(--accent)) !important;
+}
+
+/* Ghost buttons */
+[class*="Button"][data-variant="ghost"] {
+  background-color: transparent !important;
+  color: hsl(var(--foreground)) !important;
+}
+[class*="Button"][data-variant="ghost"]:hover {
+  background-color: hsl(var(--accent)) !important;
+}
+
+/* Secondary buttons */
+[class*="Button"][data-variant="secondary"] {
+  background-color: hsl(var(--secondary)) !important;
+  color: hsl(var(--secondary-foreground)) !important;
+}
+
+/* Fix focus ring on all buttons */
+button:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)) !important;
+}
+
+/* ─── Table — Clean minimal style ─────────────────────────── */
+/* Table container */
+.table-container,
+[class*="table-container"] {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+/* thead row */
+thead tr,
+thead {
+  background-color: hsl(var(--muted)) !important;
+  border-bottom: 1px solid hsl(var(--border)) !important;
+}
+/* th cells */
+th {
+  color: hsl(var(--muted-foreground)) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+  padding: 10px 16px !important;
+}
+/* td cells */
+td {
+  color: hsl(var(--foreground)) !important;
+  font-size: 13px !important;
+  padding: 11px 16px !important;
+  border-bottom: 1px solid hsl(var(--border) / 0.5) !important;
+}
+/* Row hover */
+tbody tr:hover {
+  background-color: hsl(var(--accent)) !important;
+}
+tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+/* ─── Badge / Chip System — pill style ───────────────────── */
+.badge,
+[class*="badge"],
+[class*="Badge"] {
+  border-radius: var(--radius-full) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  padding: 2px 9px !important;
+  white-space: nowrap;
+}
+/* Stage / status badges common patterns */
+span[class*="px-2"][class*="py-1"][class*="rounded"],
+span[class*="px-2"][class*="py-0.5"][class*="rounded"] {
+  border-radius: var(--radius-full) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+
+/* ─── Input — clean, periwinkle focus ─────────────────────── */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  background-color: hsl(var(--surface-raised)) !important;
+  border: 1px solid hsl(var(--input)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-radius: var(--radius) !important;
+  font-size: 13px !important;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus {
+  border-color: hsl(var(--ring)) !important;
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.18) !important;
+  outline: none !important;
+}
+textarea {
+  background-color: hsl(var(--surface-raised)) !important;
+  border: 1px solid hsl(var(--input)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-radius: var(--radius) !important;
+  font-size: 13px !important;
+  resize: vertical;
+}
+textarea:focus {
+  border-color: hsl(var(--ring)) !important;
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.18) !important;
+  outline: none !important;
+}
+
+/* ─── Stat Cards (Dashboard metric panels) ───────────────── */
+.stats-card,
+.stat-card {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  box-shadow: var(--elevation-1);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.stats-card:hover,
+.stat-card:hover {
+  box-shadow: var(--elevation-2);
+  transform: translateY(-1px);
+}
+
+/* ─── Kanban columns ──────────────────────────────────────── */
+[class*="kanban"][class*="column"],
+[class*="KanbanColumn"],
+.kanban-col {
+  background-color: hsl(var(--muted)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-lg) !important;
+}
+/* Kanban cards inside columns */
+[class*="kanban"][class*="card"],
+.deal-card,
+.lead-card,
+.kanban-card {
+  background-color: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--elevation-1) !important;
+  transition: box-shadow 0.15s, transform 0.15s !important;
+}
+[class*="kanban"][class*="card"]:hover,
+.deal-card:hover,
+.kanban-card:hover {
+  box-shadow: var(--elevation-2) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* ─── Chart / Graph containers ────────────────────────────── */
+.recharts-wrapper,
+[class*="recharts"] {
+  border-radius: var(--radius-lg);
+}
+/* Chart tooltip */
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  background-color: hsl(var(--popover)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--elevation-2) !important;
+  color: hsl(var(--foreground)) !important;
+}
+.recharts-default-tooltip .recharts-tooltip-label {
+  color: hsl(var(--foreground)) !important;
+  font-weight: 600 !important;
+}
+.recharts-default-tooltip .recharts-tooltip-item {
+  color: hsl(var(--muted-foreground)) !important;
+}
+/* Chart grid lines */
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: hsl(var(--border)) !important;
+  stroke-opacity: 0.7 !important;
+}
+/* Chart axis text */
+.recharts-text.recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--muted-foreground)) !important;
+  font-size: 11px !important;
+}
+/* Override hardcoded blue chart colours to use the accent */
+.recharts-bar-rectangle path,
+.recharts-area-area,
+.recharts-line-curve {
+  fill-opacity: 1;
+}
+
+/* ─── Progress bars ───────────────────────────────────────── */
+[role="progressbar"],
+.progress-bar,
+progress {
+  background-color: hsl(var(--muted)) !important;
+  border-radius: var(--radius-full) !important;
+  overflow: hidden;
+}
+[role="progressbar"] > *,
+.progress-bar > *,
+.progress-fill {
+  background-color: hsl(var(--primary)) !important;
+  border-radius: var(--radius-full) !important;
+  transition: width 0.5s ease;
+}
+/* Tailwind progress track */
+.bg-gray-200 { background-color: hsl(var(--muted)) !important; }
+.bg-gray-300 { background-color: hsl(var(--muted)) !important; }
+
+/* ─── Avatar ring ─────────────────────────────────────────── */
+[class*="ring-"],
+[class*="ring-offset-"] {
+  --tw-ring-color: hsl(var(--ring));
+  --tw-ring-offset-color: hsl(var(--background));
+}
+
+/* ─── Skeleton / loading states ───────────────────────────── */
+[class*="skeleton"],
+[class*="Skeleton"],
+.animate-pulse > * {
+  background-color: hsl(var(--muted)) !important;
+  border-radius: var(--radius) !important;
+}
+
+/* ─── Typography system-wide polish ──────────────────────── */
+/* Primary text always reads clearly */
+h1, h2, h3, h4, h5, h6 {
+  color: hsl(var(--foreground)) !important;
+  letter-spacing: -0.02em;
+}
+/* Label text */
+label {
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 500;
+}
+/* Paragraph / body copy */
+p { color: hsl(var(--foreground)); }
+/* Muted / helper text */
+.text-muted-foreground { color: hsl(var(--muted-foreground)) !important; }
+/* Small labels */
+.text-xs { font-size: 11px; }
+
+/* ─── Icon colour alignment ───────────────────────────────── */
+/* Default icons — secondary colour */
+svg[class*="lucide"],
+svg[class*="phosphor"],
+svg[data-testid*="icon"] {
+  color: inherit;
+}
+/* Icon inside active nav item → accent */
+.active svg,
+[data-state="active"] svg,
+[aria-current="page"] svg {
+  color: hsl(var(--primary)) !important;
+}
+
+/* ─── Scrollbar polish ────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
+
+/* ─── Focus ring for keyboard nav ────────────────────────── */
+*:focus-visible {
+  outline: 2px solid hsl(var(--ring)) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid hsl(var(--ring)) !important;
+  outline-offset: 2px !important;
+}
+
+/* ─── Page header sections ────────────────────────────────── */
+.page-header,
+[class*="page-header"] {
+  background-color: transparent;
+  padding: 24px 32px 16px;
+}
+
+/* ─── Empty states ────────────────────────────────────────── */
+[class*="empty-state"],
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+.empty-state svg { color: hsl(var(--muted-foreground)); margin-bottom: 12px; }
+
+/* ─── Separator / Divider ─────────────────────────────────── */
+hr,
+[role="separator"],
+.separator,
+[class*="Separator"] {
+  border-color: hsl(var(--border)) !important;
+  opacity: 1 !important;
+}
+
+/* ─── Notification badge ──────────────────────────────────── */
+.notification-badge,
+[class*="notification"][class*="badge"] {
+  background-color: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+
+/* ─── Tag / Label chips ───────────────────────────────────── */
+[class*="tag"],
+[class*="Tag"],
+[class*="chip"],
+[class*="Chip"] {
+  border-radius: var(--radius-full) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 2px 9px !important;
+}
+
+/* ─── Toast notifications ─────────────────────────────────── */
+[data-sonner-toast],
+[class*="Toaster"] [class*="toast"] {
+  background-color: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-lg) !important;
+  color: hsl(var(--foreground)) !important;
+  box-shadow: var(--elevation-3) !important;
+}
+
+/* ─── Context menu ────────────────────────────────────────── */
+[data-radix-context-menu-content],
+[class*="ContextMenuContent"] {
+  background-color: hsl(var(--popover)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--elevation-3) !important;
+  color: hsl(var(--popover-foreground)) !important;
+}
+
+/* ─── Comprehensive Tailwind class overrides ──────────────── */
+/* Every common bg/text/border pattern used across all pages  */
+
+/* Background patterns */
+.bg-background { background-color: hsl(var(--background)) !important; }
+.bg-foreground { background-color: hsl(var(--foreground)) !important; }
+.bg-card { background-color: hsl(var(--card)) !important; }
+.bg-popover { background-color: hsl(var(--popover)) !important; }
+.bg-primary { background-color: hsl(var(--primary)) !important; }
+.bg-secondary { background-color: hsl(var(--secondary)) !important; }
+.bg-muted { background-color: hsl(var(--muted)) !important; }
+.bg-accent { background-color: hsl(var(--accent)) !important; }
+.bg-destructive { background-color: hsl(var(--destructive)) !important; }
+
+/* Text patterns */
+.text-foreground { color: hsl(var(--foreground)) !important; }
+.text-card-foreground { color: hsl(var(--card-foreground)) !important; }
+.text-primary { color: hsl(var(--primary)) !important; }
+.text-secondary { color: hsl(var(--secondary-foreground)) !important; }
+.text-muted-foreground { color: hsl(var(--muted-foreground)) !important; }
+.text-accent-foreground { color: hsl(var(--accent-foreground)) !important; }
+.text-destructive { color: hsl(var(--destructive)) !important; }
+
+/* Border patterns */
+.border { border-color: hsl(var(--border)) !important; }
+.border-input { border-color: hsl(var(--input)) !important; }
+.border-primary { border-color: hsl(var(--primary)) !important; }
+.border-destructive { border-color: hsl(var(--destructive)) !important; }
+.border-muted { border-color: hsl(var(--muted)) !important; }
+
+/* Hover patterns */
+.hover\:bg-accent:hover { background-color: hsl(var(--accent)) !important; }
+.hover\:bg-primary:hover { background-color: hsl(var(--primary)) !important; }
+.hover\:bg-muted:hover { background-color: hsl(var(--muted)) !important; }
+.hover\:text-accent-foreground:hover { color: hsl(var(--accent-foreground)) !important; }
+.hover\:text-foreground:hover { color: hsl(var(--foreground)) !important; }
+.hover\:text-primary:hover { color: hsl(var(--primary)) !important; }
+
+/* Sidebar active nav item — periwinkle pill */
+.sidebar-item.active,
+[aria-current="page"].sidebar-item {
+  background-color: hsl(var(--primary) / 0.12) !important;
+  color: hsl(var(--primary)) !important;
+}
+.sidebar-item.active svg,
+[aria-current="page"].sidebar-item svg {
+  color: hsl(var(--primary)) !important;
+}
+
+/* ─── Card elevation hover lift ──────────────────────────── */
+.card-solid:hover,
+.surface-card:hover,
+.stats-card:hover,
+.meta-card:hover,
+.nickelfox-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--elevation-2);
+}
+
+/* ─── Transition defaults ─────────────────────────────────── */
+button, a, input, textarea, select {
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
