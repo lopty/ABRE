@@ -217,13 +217,28 @@ const EMPLOYEE_NAV: NavItem[] = [
 //  DEPARTMENT-FUNCTION → NAV
 // ─────────────────────────────────────────────────────────────────
 
-/** Build nav from a department's function list. Used for coordinators. */
+/**
+ * Universal baseline every department member gets regardless of function:
+ *   Dashboard · Clients (CRM for emails) · Work (Tasks + Calendar)
+ *
+ * Additional items layered on top per function:
+ *   sales    → Leads, Deals, Inventory
+ *   finance  → Deals, Finance group (Finance, Reports, Analytics)
+ *   hr       → People group, Org Structure
+ *   operations → already covered by baseline Work group
+ */
 function navForDeptFunctions(functions: string[]): NavItem[] {
+  const hasSales   = functions.includes('sales');
+  const hasFinance = functions.includes('finance');
+  const hasHr      = functions.includes('hr');
+
   const items: NavItem[] = [
     { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
   ];
 
-  if (functions.includes('sales')) {
+  // ── Customers block ──────────────────────────────────────────────
+  if (hasSales) {
+    // Sales sees full customers: Clients + Leads + Deals
     items.push({
       label: 'Customers', icon: <UsersFour size={20} />, group: true,
       subItems: [
@@ -232,10 +247,31 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
         { label: 'Deals',   path: '/deals' },
       ],
     });
-    items.push({ label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> });
+  } else if (hasFinance) {
+    // Finance sees Clients + Deals (they work with paying clients)
+    items.push({
+      label: 'Customers', icon: <UsersFour size={20} />, group: true,
+      subItems: [
+        { label: 'Clients', path: '/crm'   },
+        { label: 'Deals',   path: '/deals' },
+      ],
+    });
+  } else {
+    // Everyone else: Clients only (for email comms)
+    items.push({ label: 'Clients', path: '/crm', icon: <Briefcase size={20} /> });
   }
 
-  if (functions.includes('finance')) {
+  // ── Work (universal baseline — Tasks + Calendar) ─────────────────
+  items.push({
+    label: 'Work', icon: <CheckSquare size={20} />, group: true,
+    subItems: [
+      { label: 'Tasks',    path: '/tasks'    },
+      { label: 'Calendar', path: '/calendar' },
+    ],
+  });
+
+  // ── Finance pillar ───────────────────────────────────────────────
+  if (hasFinance) {
     items.push({
       label: 'Finance', icon: <CurrencyDollar size={20} />, group: true,
       subItems: [
@@ -246,7 +282,8 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     });
   }
 
-  if (functions.includes('hr')) {
+  // ── HR pillar ────────────────────────────────────────────────────
+  if (hasHr) {
     items.push({
       label: 'People', icon: <Users size={20} />, group: true,
       subItems: [
@@ -259,21 +296,9 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     items.push({ label: 'Org Structure', path: '/organization', icon: <Buildings size={20} /> });
   }
 
-  if (functions.includes('operations') || functions.length === 0) {
-    items.push({
-      label: 'Work', icon: <CheckSquare size={20} />, group: true,
-      subItems: [
-        { label: 'Tasks',    path: '/tasks'    },
-        { label: 'Calendar', path: '/calendar' },
-      ],
-    });
-  }
-
-  // Reports always useful for coordinators
-  if (functions.includes('sales') || functions.includes('finance')) {
-    if (!items.find(i => i.path === '/reports' || i.subItems?.find(s => s.path === '/reports'))) {
-      items.push({ label: 'Reports', path: '/reports', icon: <FileText size={20} /> });
-    }
+  // ── Inventory for sales ──────────────────────────────────────────
+  if (hasSales) {
+    items.push({ label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> });
   }
 
   return items;
