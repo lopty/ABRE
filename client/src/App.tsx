@@ -270,7 +270,7 @@ function App() {
                           } />
                           
                           <Route path="/organization-settings" element={
-                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner']}>
+                            <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager', 'HR Manager']}>
                               <NewAppLayout><OrganizationSettings /></NewAppLayout>
                             </ProtectedRoute>
                           } />

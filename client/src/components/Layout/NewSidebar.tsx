@@ -116,7 +116,10 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
   { label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
   {
     label: 'Organization', icon: <Buildings size={16} />, group: true,
-    subItems: [{ label: 'Structure', path: '/organization' }],
+    subItems: [
+      { label: 'Structure', path: '/organization'          },
+      { label: 'Settings',  path: '/organization-settings' },
+    ],
   },
 ];
 
