@@ -58,6 +58,9 @@ export const branches = pgTable("branches", {
   industry: text("industry").default("general"), // 'real_estate' | 'car_rental' | 'travel_tour' | 'holding' | 'general'
   logo: text("logo").default(""),
   primaryColor: text("primary_color").default("#2563eb"),
+  website: text("website").default(""),
+  phone: text("phone").default(""),
+  address: text("address").default(""),
   workSchedule: jsonb("work_schedule"), // Per-day schedule: { monday: { start: "09:00", end: "17:00", isWorkDay: true }, ... }
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -1708,6 +1711,7 @@ export const expenses = pgTable("expenses", {
   date: timestamp("date").notNull(),
   receiptUrl: text("receipt_url"),
   notes: text("notes"),
+  maintenanceTicketId: uuid("maintenance_ticket_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1751,6 +1755,8 @@ export const vehicles = pgTable("vehicles", {
   currentRenterPhone: text("current_renter_phone"),
   rentalStartDate: timestamp("rental_start_date"),
   rentalEndDate: timestamp("rental_end_date"),
+  securityDeposit: decimal("security_deposit", { precision: 10, scale: 2 }),
+  rentalAmount: decimal("rental_amount", { precision: 10, scale: 2 }),
   clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
   assignedUserId: uuid("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow(),
@@ -4399,3 +4405,42 @@ export const insertInventorySourceSchema = createInsertSchema(inventorySources).
 
 export type InventorySource = typeof inventorySources.$inferSelect;
 export type InsertInventorySource = z.infer<typeof insertInventorySourceSchema>;
+
+// ==================
+// MAINTENANCE TICKETS TABLE
+// ==================
+
+export const maintenanceTickets = pgTable("maintenance_tickets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  type: text("type").notNull().default("vehicle"), // vehicle | property
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id, { onDelete: "set null" }),
+  propertyId: uuid("property_id").references(() => inventory.id, { onDelete: "set null" }),
+  dealId: uuid("deal_id").references(() => deals.id, { onDelete: "set null" }),
+  clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  description: text("description"),
+  category: text("category").default("other"), // ac|plumbing|electrical|appliance|structural|engine|tires|bodywork|pest|cleaning|other
+  priority: text("priority").default("normal"), // urgent|high|normal|low
+  status: text("status").default("open"), // open|in_progress|scheduled|resolved|cancelled
+  responsibility: text("responsibility").default("company"), // landlord|tenant|company|insurance
+  assignedUserId: uuid("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
+  scheduledDate: timestamp("scheduled_date"),
+  completedDate: timestamp("completed_date"),
+  estimatedCost: decimal("estimated_cost", { precision: 10, scale: 2 }),
+  actualCost: decimal("actual_cost", { precision: 10, scale: 2 }),
+  billTo: text("bill_to").default("company"), // landlord|tenant|company|insurance
+  invoiceUrl: text("invoice_url"),
+  notes: text("notes"),
+  source: text("source").default("manual"), // email|manual|whatsapp
+  createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMaintenanceTicketSchema = createInsertSchema(maintenanceTickets).omit({
+  id: true, createdAt: true, updatedAt: true,
+});
+export type MaintenanceTicket = typeof maintenanceTickets.$inferSelect;
+export type InsertMaintenanceTicket = z.infer<typeof insertMaintenanceTicketSchema>;

@@ -13,6 +13,7 @@ import {
   Pencil,
   Check,
   Crown,
+  Settings,
 } from 'lucide-react';
 import {
   DEPT_FUNCTIONS,
@@ -27,6 +28,11 @@ interface Branch {
   location?: string;
   isActive?: boolean;
   industry?: string;
+  logo?: string;
+  website?: string;
+  phone?: string;
+  address?: string;
+  primaryColor?: string;
 }
 
 interface Department {
@@ -76,6 +82,10 @@ export default function OrgStructureCanvas() {
 
   const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
   const [editBranchName, setEditBranchName] = useState('');
+
+  const [showBranchSettingsModal, setShowBranchSettingsModal] = useState(false);
+  const [branchSettingsBranch, setBranchSettingsBranch] = useState<Branch | null>(null);
+  const [branchSettingsForm, setBranchSettingsForm] = useState({ website: '', phone: '', address: '', logo: '', primaryColor: '' });
 
   const isAdmin = user?.role === 'Super Admin' || user?.role === 'Admin' || user?.role === 'Organization Owner';
   const isBranchManager = user?.role === 'Branch Manager';
@@ -148,6 +158,21 @@ export default function OrgStructureCanvas() {
     onError: () => toast.error('Failed to rename branch'),
   });
 
+  const updateBranchSettingsMutation = useMutation({
+    mutationFn: async ({ id, ...data }: { id: string; website?: string; phone?: string; address?: string; logo?: string; primaryColor?: string }) => {
+      const r = await fetch(`/api/branches/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(data) });
+      if (!r.ok) throw new Error('Failed to update branch settings');
+      return r.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/branches'] });
+      toast.success('Branch branding saved');
+      setShowBranchSettingsModal(false);
+      setBranchSettingsBranch(null);
+    },
+    onError: () => toast.error('Failed to save branch branding'),
+  });
+
   // ── Helpers ────────────────────────────────────────────────────
 
   const resetAddDeptForm = () => {
@@ -206,6 +231,18 @@ export default function OrgStructureCanvas() {
     resetAddDeptForm();
     setSelectedBranchId(branchId);
     setShowAddDeptModal(true);
+  };
+
+  const openBranchSettings = (branch: Branch) => {
+    setBranchSettingsBranch(branch);
+    setBranchSettingsForm({
+      website: branch.website || '',
+      phone: branch.phone || '',
+      address: branch.address || '',
+      logo: branch.logo || '',
+      primaryColor: branch.primaryColor || '',
+    });
+    setShowBranchSettingsModal(true);
   };
 
   // ── Data ───────────────────────────────────────────────────────
@@ -526,6 +563,12 @@ export default function OrgStructureCanvas() {
                             <Pencil size={12} />
                           </button>
                         )}
+                        {isAdmin && (
+                          <button onClick={() => openBranchSettings(branch)}
+                            className="p-0.5 text-[hsl(var(--text-sub))] opacity-0 group-hover:opacity-100 hover:text-[hsl(var(--primary))] transition-all" title="Branch branding settings">
+                            <Settings size={12} />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -675,6 +718,81 @@ export default function OrgStructureCanvas() {
           onSubmit={handleEditDepartment} onClose={() => { setShowEditDeptModal(false); setEditingDept(null); }}
           isPending={updateDepartmentMutation.isPending} submitLabel="Save Changes"
         />
+      )}
+
+      {/* Branch Branding Settings Modal */}
+      {showBranchSettingsModal && branchSettingsBranch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-[hsl(var(--surface))] dark:bg-[#1A1B1E] rounded-xl border border-[hsl(var(--border))] p-6 w-full max-w-md shadow-2xl">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-lg font-semibold text-[hsl(var(--text-main))]">Branch Branding</h3>
+                <p className="text-xs text-[hsl(var(--text-sub))] mt-0.5">{branchSettingsBranch.name} — used on invoices &amp; quotations</p>
+              </div>
+              <button onClick={() => { setShowBranchSettingsModal(false); setBranchSettingsBranch(null); }}
+                className="text-[hsl(var(--text-sub))] hover:text-[hsl(var(--text-main))]"><X size={20} /></button>
+            </div>
+            <form onSubmit={e => {
+              e.preventDefault();
+              updateBranchSettingsMutation.mutate({ id: branchSettingsBranch.id, ...branchSettingsForm });
+            }} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[hsl(var(--text-sub))] uppercase tracking-wider mb-1.5">Website</label>
+                <input type="url" value={branchSettingsForm.website}
+                  onChange={e => setBranchSettingsForm(f => ({ ...f, website: e.target.value }))}
+                  placeholder="https://www.example.com"
+                  className="w-full px-3 py-2 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-sm text-[hsl(var(--text-main))] placeholder:text-[hsl(var(--text-sub))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[hsl(var(--text-sub))] uppercase tracking-wider mb-1.5">Phone</label>
+                <input type="text" value={branchSettingsForm.phone}
+                  onChange={e => setBranchSettingsForm(f => ({ ...f, phone: e.target.value }))}
+                  placeholder="+971 4 123 4567"
+                  className="w-full px-3 py-2 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-sm text-[hsl(var(--text-main))] placeholder:text-[hsl(var(--text-sub))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[hsl(var(--text-sub))] uppercase tracking-wider mb-1.5">Address</label>
+                <textarea value={branchSettingsForm.address}
+                  onChange={e => setBranchSettingsForm(f => ({ ...f, address: e.target.value }))}
+                  placeholder="Office address shown on documents"
+                  rows={2}
+                  className="w-full px-3 py-2 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-sm text-[hsl(var(--text-main))] placeholder:text-[hsl(var(--text-sub))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] resize-none" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[hsl(var(--text-sub))] uppercase tracking-wider mb-1.5">Logo URL</label>
+                <input type="url" value={branchSettingsForm.logo}
+                  onChange={e => setBranchSettingsForm(f => ({ ...f, logo: e.target.value }))}
+                  placeholder="https://cdn.example.com/logo.png"
+                  className="w-full px-3 py-2 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-sm text-[hsl(var(--text-main))] placeholder:text-[hsl(var(--text-sub))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+                {branchSettingsForm.logo && (
+                  <img src={branchSettingsForm.logo} alt="Logo preview"
+                    className="mt-2 h-10 object-contain rounded border border-[hsl(var(--border))]"
+                    onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[hsl(var(--text-sub))] uppercase tracking-wider mb-1.5">Brand Colour</label>
+                <div className="flex items-center gap-3">
+                  <input type="color" value={branchSettingsForm.primaryColor || '#6366f1'}
+                    onChange={e => setBranchSettingsForm(f => ({ ...f, primaryColor: e.target.value }))}
+                    className="h-9 w-14 rounded cursor-pointer border border-[hsl(var(--border))] bg-transparent" />
+                  <input type="text" value={branchSettingsForm.primaryColor}
+                    onChange={e => setBranchSettingsForm(f => ({ ...f, primaryColor: e.target.value }))}
+                    placeholder="#6366f1"
+                    className="flex-1 px-3 py-2 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-sm text-[hsl(var(--text-main))] placeholder:text-[hsl(var(--text-sub))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+                </div>
+              </div>
+              <div className="flex gap-3 pt-1">
+                <button type="button" onClick={() => { setShowBranchSettingsModal(false); setBranchSettingsBranch(null); }}
+                  className="flex-1 px-4 py-2 border border-[hsl(var(--border))] rounded-lg text-[hsl(var(--text-main))] hover:bg-[hsl(var(--surface-hover))] transition-colors text-sm">Cancel</button>
+                <button type="submit" disabled={updateBranchSettingsMutation.isPending}
+                  className="flex-1 px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity text-sm">
+                  {updateBranchSettingsMutation.isPending ? 'Saving…' : 'Save Branding'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -110,6 +110,46 @@ export async function runMigrations() {
     // Inventory listing category (secondary | offplan | rental)
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS listing_category TEXT DEFAULT 'secondary'`);
 
+    // Branch branding fields for invoices/quotations
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS website TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS phone TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS address TEXT DEFAULT ''`);
+
+    // Maintenance tickets + vehicle rental enhancements
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS security_deposit DECIMAL(10,2)`);
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS rental_amount DECIMAL(10,2)`);
+    await db.execute(sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS maintenance_ticket_id UUID`);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS maintenance_tickets (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        branch_id UUID REFERENCES branches(id) ON DELETE SET NULL,
+        type TEXT NOT NULL DEFAULT 'vehicle',
+        vehicle_id UUID REFERENCES vehicles(id) ON DELETE SET NULL,
+        property_id UUID REFERENCES inventory(id) ON DELETE SET NULL,
+        deal_id UUID REFERENCES deals(id) ON DELETE SET NULL,
+        client_id UUID REFERENCES clients(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        category TEXT DEFAULT 'other',
+        priority TEXT DEFAULT 'normal',
+        status TEXT DEFAULT 'open',
+        responsibility TEXT DEFAULT 'company',
+        assigned_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        scheduled_date TIMESTAMP,
+        completed_date TIMESTAMP,
+        estimated_cost DECIMAL(10,2),
+        actual_cost DECIMAL(10,2),
+        bill_to TEXT DEFAULT 'company',
+        invoice_url TEXT,
+        notes TEXT,
+        source TEXT DEFAULT 'manual',
+        created_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
     // Phase 3C: Car Rental Fleet module
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS vehicles (

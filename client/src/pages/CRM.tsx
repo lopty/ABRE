@@ -2208,8 +2208,17 @@ const CRM: React.FC = () => {
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-1">
                   Tags
-                  <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">Press Enter to add</span>
+                  <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">Click preset or press Enter</span>
                 </label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {['Tenant', 'Car Renter', 'Buyer', 'Off-Plan Investor', 'VIP'].map(preset => (
+                    <button key={preset} type="button"
+                      onClick={() => { if (!formData.tags.includes(preset)) setFormData({ ...formData, tags: [...formData.tags, preset] }); }}
+                      className={`px-2 py-0.5 text-xs rounded-full border transition-colors ${formData.tags.includes(preset) ? 'bg-purple-600 border-purple-600 text-white' : 'border-purple-500/50 text-purple-400 hover:bg-purple-900/30'}`}>
+                      {formData.tags.includes(preset) ? '✓' : '+'} {preset}
+                    </button>
+                  ))}
+                </div>
                 <div className="flex flex-wrap gap-2 mb-2">
                   {formData.tags.map((tag, idx) => (
                     <span
@@ -2464,8 +2473,17 @@ const CRM: React.FC = () => {
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-1">
                   Tags
-                  <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">Press Enter to add</span>
+                  <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">Click preset or press Enter</span>
                 </label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {['Tenant', 'Car Renter', 'Buyer', 'Off-Plan Investor', 'VIP'].map(preset => (
+                    <button key={preset} type="button"
+                      onClick={() => { if (!formData.tags.includes(preset)) setFormData({ ...formData, tags: [...formData.tags, preset] }); }}
+                      className={`px-2 py-0.5 text-xs rounded-full border transition-colors ${formData.tags.includes(preset) ? 'bg-purple-600 border-purple-600 text-white' : 'border-purple-500/50 text-purple-400 hover:bg-purple-900/30'}`}>
+                      {formData.tags.includes(preset) ? '✓' : '+'} {preset}
+                    </button>
+                  ))}
+                </div>
                 <div className="flex flex-wrap gap-2 mb-2">
                   {formData.tags.map((tag, idx) => (
                     <span

@@ -57,7 +57,7 @@ import { EmailAutomationService, type DeveloperActivity } from "./emailAutomatio
 import { EmailCampaignService } from "./emailCampaignService";
 import { db } from "./db";
 import { sql, eq, and, or, desc, asc, gte, inArray } from "drizzle-orm";
-import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
+import { users, messages, ariaActionLogs, ariaReminders, businessEmailConfigs, emailMessages, ariaKnowledgeBase, workboards, clients, inventory, inventorySources, deals, commissions, dealStageHistory, leads, expenses, timeOffRequests, vehicles, vehicleFines, maintenanceTickets, DEAL_STAGES, DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LEAD_STAGES, LEAD_STAGE_LABELS, DEAL_TYPES, LOST_REASON_VALUES, getIndustryStages, getIndustryTransitions } from "../shared/schema";
 import { BusinessEmailService, getBusinessEmailConfig, createBusinessEmailService, getEmailConversationHistory } from "./businessEmailService";
 import { AIService } from "./aiService";
 import * as calendarService from "./calendarService";
@@ -65,6 +65,7 @@ import * as outlookService from "./outlookService";
 import { telegramBot } from "./telegramBot";
 import { telegramAccounts, userProfiles, ariaEmployeeEngagements, ariaEngagementMessages, tasks, userNotifications } from "@shared/schema";
 import { notificationService } from "./notificationService";
+import { notificationEvents, NOTIFICATION_EVENTS } from "./notificationEvents";
 
 // ─── Branch-scoped filtering helper ──────────────────────────────────────────
 const BRANCH_FULL_ACCESS = ['Admin', 'Organization Owner', 'Administrator', 'Finance Manager', 'HR Manager', 'Super Admin'];
@@ -13336,6 +13337,128 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       res.status(500).json({ message: 'Failed to update property' });
     }
   });
+
+  // ── Maintenance Tickets ──────────────────────────────────────────────────────
+  app.get('/api/maintenance-tickets', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const tickets = await db.select({
+        id: maintenanceTickets.id,
+        organizationId: maintenanceTickets.organizationId,
+        branchId: maintenanceTickets.branchId,
+        type: maintenanceTickets.type,
+        vehicleId: maintenanceTickets.vehicleId,
+        propertyId: maintenanceTickets.propertyId,
+        dealId: maintenanceTickets.dealId,
+        clientId: maintenanceTickets.clientId,
+        title: maintenanceTickets.title,
+        description: maintenanceTickets.description,
+        category: maintenanceTickets.category,
+        priority: maintenanceTickets.priority,
+        status: maintenanceTickets.status,
+        responsibility: maintenanceTickets.responsibility,
+        assignedUserId: maintenanceTickets.assignedUserId,
+        scheduledDate: maintenanceTickets.scheduledDate,
+        completedDate: maintenanceTickets.completedDate,
+        estimatedCost: maintenanceTickets.estimatedCost,
+        actualCost: maintenanceTickets.actualCost,
+        billTo: maintenanceTickets.billTo,
+        invoiceUrl: maintenanceTickets.invoiceUrl,
+        notes: maintenanceTickets.notes,
+        source: maintenanceTickets.source,
+        createdByUserId: maintenanceTickets.createdByUserId,
+        createdAt: maintenanceTickets.createdAt,
+        updatedAt: maintenanceTickets.updatedAt,
+        clientName: clients.name,
+        clientPhone: clients.phone,
+        assignedUserName: users.name,
+        vehicleMake: vehicles.make,
+        vehicleModel: vehicles.model,
+        vehiclePlate: vehicles.plateNumber,
+        propertyTitle: inventory.title,
+        propertyArea: inventory.area,
+      })
+      .from(maintenanceTickets)
+      .leftJoin(clients, eq(maintenanceTickets.clientId, clients.id))
+      .leftJoin(users, eq(maintenanceTickets.assignedUserId, users.id))
+      .leftJoin(vehicles, eq(maintenanceTickets.vehicleId, vehicles.id))
+      .leftJoin(inventory, eq(maintenanceTickets.propertyId, inventory.id))
+      .where(eq(maintenanceTickets.organizationId, user.organizationId))
+      .orderBy(desc(maintenanceTickets.createdAt));
+      res.json(tickets);
+    } catch (error) {
+      console.error('Get maintenance tickets error:', error);
+      res.status(500).json({ message: 'Failed to fetch maintenance tickets' });
+    }
+  });
+
+  app.post('/api/maintenance-tickets', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [ticket] = await db.insert(maintenanceTickets).values({
+        ...req.body,
+        organizationId: user.organizationId,
+        createdByUserId: user.id,
+      }).returning();
+
+      // Notify branch managers in the organization
+      try {
+        const branchManagers = await db.select({ id: users.id, branchId: users.branchId })
+          .from(users)
+          .where(and(
+            eq(users.organizationId, user.organizationId),
+            eq(users.role, 'Branch Manager')
+          ));
+        for (const manager of branchManagers) {
+          notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
+            userId: manager.id,
+            organizationId: user.organizationId,
+            title: 'New Maintenance Ticket',
+            message: `A new maintenance ticket has been raised: "${ticket.title || 'Maintenance Request'}" (${ticket.priority || 'normal'} priority).`,
+            type: 'maintenance',
+            actionUrl: '/aria-knowledge-base',
+            metadata: { ticketId: ticket.id },
+          });
+        }
+      } catch (notifyErr) {
+        console.error('Failed to notify branch managers of maintenance ticket:', notifyErr);
+      }
+
+      res.status(201).json(ticket);
+    } catch (error) {
+      console.error('Create maintenance ticket error:', error);
+      res.status(500).json({ message: 'Failed to create maintenance ticket' });
+    }
+  });
+
+  app.put('/api/maintenance-tickets/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { id, organizationId, createdAt, ...updateData } = req.body;
+      const [ticket] = await db.update(maintenanceTickets)
+        .set({ ...updateData, updatedAt: new Date() })
+        .where(and(eq(maintenanceTickets.id, req.params.id), eq(maintenanceTickets.organizationId, user.organizationId)))
+        .returning();
+      if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+      res.json(ticket);
+    } catch (error) {
+      console.error('Update maintenance ticket error:', error);
+      res.status(500).json({ message: 'Failed to update maintenance ticket' });
+    }
+  });
+
+  app.delete('/api/maintenance-tickets/:id', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      await db.delete(maintenanceTickets)
+        .where(and(eq(maintenanceTickets.id, req.params.id), eq(maintenanceTickets.organizationId, user.organizationId)));
+      res.json({ message: 'Ticket deleted' });
+    } catch (error) {
+      console.error('Delete maintenance ticket error:', error);
+      res.status(500).json({ message: 'Failed to delete maintenance ticket' });
+    }
+  });
+  // ─────────────────────────────────────────────────────────────────────────────
 
   app.delete('/api/inventory/:id', authenticateToken, async (req, res) => {
     try {

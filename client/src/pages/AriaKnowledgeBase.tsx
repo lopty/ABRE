@@ -125,7 +125,7 @@ const formatPrice = (price?: string, currency?: string) => {
   return `${cur} ${num.toLocaleString()}`;
 };
 
-type TabType = 'knowledge' | 'sources' | 'inventory' | 'fleet';
+type TabType = 'knowledge' | 'sources' | 'inventory' | 'fleet' | 'maintenance';
 
 export default function AriaKnowledgeBase() {
   const { user } = useAuth();
@@ -159,6 +159,7 @@ export default function AriaKnowledgeBase() {
     { id: 'sources', label: 'Inventory Sources', icon: Database },
     { id: 'inventory', label: 'Real Estate', icon: Package },
     { id: 'fleet', label: 'Car Rental', icon: Car },
+    { id: 'maintenance', label: 'Maintenance', icon: Wrench },
   ];
 
   return (
@@ -199,6 +200,7 @@ export default function AriaKnowledgeBase() {
       {activeTab === 'sources' && <InventorySourcesTab />}
       {activeTab === 'inventory' && <InventoryTab />}
       {activeTab === 'fleet' && <FleetTab />}
+      {activeTab === 'maintenance' && <MaintenanceTab />}
     </div>
   );
 }
@@ -1850,6 +1852,8 @@ interface VehicleItem {
   currentRenterPhone: string | null;
   rentalStartDate: string | null;
   rentalEndDate: string | null;
+  securityDeposit: string | null;
+  rentalAmount: string | null;
   clientId: string | null;
   assignedUserId: string | null;
   clientName: string | null;
@@ -1859,6 +1863,91 @@ interface VehicleItem {
   images: string[] | null;
   createdAt: string;
 }
+
+// ── MAINTENANCE TICKET TYPES ─────────────────────────────────────────────────
+interface TicketItem {
+  id: string;
+  organizationId: string;
+  branchId?: string;
+  type: string;
+  vehicleId?: string;
+  propertyId?: string;
+  dealId?: string;
+  clientId?: string;
+  title: string;
+  description?: string;
+  category?: string;
+  priority?: string;
+  status?: string;
+  responsibility?: string;
+  assignedUserId?: string;
+  scheduledDate?: string;
+  completedDate?: string;
+  estimatedCost?: string;
+  actualCost?: string;
+  billTo?: string;
+  invoiceUrl?: string;
+  notes?: string;
+  source?: string;
+  createdByUserId?: string;
+  createdAt: string;
+  updatedAt?: string;
+  clientName?: string;
+  clientPhone?: string;
+  assignedUserName?: string;
+  vehicleMake?: string;
+  vehicleModel?: string;
+  vehiclePlate?: string;
+  propertyTitle?: string;
+  propertyArea?: string;
+}
+
+const TICKET_CATEGORIES_VEHICLE = [
+  { value: 'service', label: 'Service / Oil Change' },
+  { value: 'engine', label: 'Engine' },
+  { value: 'tires', label: 'Tires / Wheels' },
+  { value: 'bodywork', label: 'Bodywork / Paint' },
+  { value: 'electrical', label: 'Electrical' },
+  { value: 'ac', label: 'A/C' },
+  { value: 'brakes', label: 'Brakes' },
+  { value: 'accident', label: 'Accident / Damage' },
+  { value: 'other', label: 'Other' },
+];
+
+const TICKET_CATEGORIES_PROPERTY = [
+  { value: 'ac', label: 'A/C' },
+  { value: 'plumbing', label: 'Plumbing' },
+  { value: 'electrical', label: 'Electrical' },
+  { value: 'appliance', label: 'Appliance' },
+  { value: 'structural', label: 'Structural' },
+  { value: 'pest', label: 'Pest Control' },
+  { value: 'cleaning', label: 'Cleaning' },
+  { value: 'painting', label: 'Painting' },
+  { value: 'other', label: 'Other' },
+];
+
+const PRIORITY_META: Record<string, { label: string; color: string; bg: string }> = {
+  urgent: { label: 'Urgent', color: '#ef4444', bg: 'rgba(239,68,68,0.15)' },
+  high:   { label: 'High',   color: '#f97316', bg: 'rgba(249,115,22,0.15)' },
+  normal: { label: 'Normal', color: '#3b82f6', bg: 'rgba(59,130,246,0.15)' },
+  low:    { label: 'Low',    color: '#6b7280', bg: 'rgba(107,114,128,0.15)' },
+};
+
+const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
+  open:        { label: 'Open',        color: '#eab308', bg: 'rgba(234,179,8,0.15)' },
+  in_progress: { label: 'In Progress', color: '#3b82f6', bg: 'rgba(59,130,246,0.15)' },
+  scheduled:   { label: 'Scheduled',   color: '#8b5cf6', bg: 'rgba(139,92,246,0.15)' },
+  resolved:    { label: 'Resolved',    color: '#10b981', bg: 'rgba(16,185,129,0.15)' },
+  cancelled:   { label: 'Cancelled',   color: '#6b7280', bg: 'rgba(107,114,128,0.15)' },
+};
+
+const defaultTicketForm = {
+  type: 'vehicle', vehicleId: '', propertyId: '', clientId: '', title: '',
+  description: '', category: 'other', priority: 'normal', status: 'open',
+  responsibility: 'company', assignedUserId: '', scheduledDate: '',
+  completedDate: '', estimatedCost: '', actualCost: '', billTo: 'company',
+  invoiceUrl: '', notes: '',
+};
 
 const VSTATUS: Record<string, { bg: string; color: string; label: string }> = {
   available:   { bg: 'rgba(16,185,129,0.15)', color: '#10b981', label: 'Available' },
@@ -1882,7 +1971,8 @@ function FleetTab() {
   const [assignForm, setAssignForm] = useState({
     clientId: '', clientName: '', clientPhone: '',
     rentalStartDate: '', rentalEndDate: '',
-    dailyRate: '', monthlyRate: '', notes: '',
+    dailyRate: '', monthlyRate: '',
+    securityDeposit: '', rentalAmount: '', notes: '',
   });
   const [addForm, setAddForm] = useState({
     make: '', model: '', year: '', color: '', plateNumber: '', chassisNumber: '',
@@ -1969,9 +2059,11 @@ function FleetTab() {
       clientPhone: v.currentRenterPhone || '',
       rentalStartDate: v.rentalStartDate ? v.rentalStartDate.substring(0, 10) : '',
       rentalEndDate:   v.rentalEndDate   ? v.rentalEndDate.substring(0, 10)   : '',
-      dailyRate:    v.dailyRate    || '',
-      monthlyRate:  v.monthlyRate  || '',
-      notes:        v.notes        || '',
+      dailyRate:       v.dailyRate       || '',
+      monthlyRate:     v.monthlyRate     || '',
+      securityDeposit: v.securityDeposit || '',
+      rentalAmount:    v.rentalAmount    || '',
+      notes:           v.notes           || '',
     });
     setAssignModal(v);
   };
@@ -1988,9 +2080,11 @@ function FleetTab() {
       currentRenterPhone: assignForm.clientPhone || selClient?.phone || null,
       rentalStartDate: assignForm.rentalStartDate || null,
       rentalEndDate:   assignForm.rentalEndDate   || null,
-      dailyRate:       assignForm.dailyRate   || null,
-      monthlyRate:     assignForm.monthlyRate || null,
-      notes:           assignForm.notes || null,
+      dailyRate:        assignForm.dailyRate       || null,
+      monthlyRate:      assignForm.monthlyRate     || null,
+      securityDeposit:  assignForm.securityDeposit || null,
+      rentalAmount:     assignForm.rentalAmount    || null,
+      notes:            assignForm.notes           || null,
     });
   };
 
@@ -2443,6 +2537,12 @@ function FleetTab() {
                 <div><label className={lbl}>Monthly Rate (AED)</label>
                   <input type="number" value={assignForm.monthlyRate} onChange={e => setAssignForm(f => ({ ...f, monthlyRate: e.target.value }))} placeholder="0" className={inp} /></div>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Security Deposit (AED)</label>
+                  <input type="number" value={assignForm.securityDeposit} onChange={e => setAssignForm(f => ({ ...f, securityDeposit: e.target.value }))} placeholder="0" className={inp} /></div>
+                <div><label className={lbl}>Total Rental Amount (AED)</label>
+                  <input type="number" value={assignForm.rentalAmount} onChange={e => setAssignForm(f => ({ ...f, rentalAmount: e.target.value }))} placeholder="0" className={inp} /></div>
+              </div>
               <div><label className={lbl}>Notes</label>
                 <textarea value={assignForm.notes} onChange={e => setAssignForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={`${inp} resize-none`} /></div>
             </div>
@@ -2559,5 +2659,541 @@ function FleetTab() {
         </div>
       )}
     </>
+  );
+}
+
+// ─── MAINTENANCE TAB ──────────────────────────────────────────────────────────
+function MaintenanceTab() {
+  const { user } = useAuth();
+  const [search, setSearch] = useState('');
+  const [filterType, setFilterType] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterPriority, setFilterPriority] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [editingTicket, setEditingTicket] = useState<TicketItem | null>(null);
+  const [form, setForm] = useState({ ...defaultTicketForm });
+  const [createExpense, setCreateExpense] = useState(false);
+
+  const isAdmin = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
+
+  const { data: tickets = [], isLoading } = useQuery({
+    queryKey: ['/api/maintenance-tickets'],
+    queryFn: async () => (await apiRequest('/api/maintenance-tickets')) as TicketItem[],
+  });
+
+  const { data: vehicleList = [] } = useQuery({
+    queryKey: ['/api/vehicles'],
+    queryFn: async () => (await apiRequest('/api/vehicles')) as any[],
+  });
+
+  const { data: inventoryList = [] } = useQuery({
+    queryKey: ['/api/inventory'],
+    queryFn: async () => (await apiRequest('/api/inventory')) as any[],
+  });
+
+  const { data: clientsList = [] } = useQuery({
+    queryKey: ['/api/crm/clients'],
+    queryFn: async () => (await apiRequest('/api/crm/clients')) as any[],
+  });
+
+  const { data: teamMembers = [] } = useQuery({
+    queryKey: ['/api/users'],
+    queryFn: async () => (await apiRequest('/api/users')) as any[],
+  });
+
+  const createMut = useMutation({
+    mutationFn: async (body: any) => {
+      const ticket: any = await apiRequest('POST', '/api/maintenance-tickets', body);
+      if (createExpense && body.actualCost) {
+        await apiRequest('POST', '/api/expenses', {
+          title: body.title,
+          amount: body.actualCost,
+          category: 'maintenance',
+          status: 'paid',
+          date: new Date().toISOString(),
+          notes: body.notes || '',
+          maintenanceTicketId: ticket.id,
+        });
+      }
+      return ticket;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/maintenance-tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/expenses'] });
+      toast.success('Ticket created');
+      setShowCreate(false);
+      setForm({ ...defaultTicketForm });
+      setCreateExpense(false);
+    },
+    onError: () => toast.error('Failed to create ticket'),
+  });
+
+  const updateMut = useMutation({
+    mutationFn: async ({ id, body }: any) => {
+      const ticket = await apiRequest('PUT', `/api/maintenance-tickets/${id}`, body);
+      if (createExpense && body.actualCost) {
+        await apiRequest('POST', '/api/expenses', {
+          title: body.title,
+          amount: body.actualCost,
+          category: 'maintenance',
+          status: 'paid',
+          date: new Date().toISOString(),
+          notes: body.notes || '',
+          maintenanceTicketId: id,
+        });
+      }
+      return ticket;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/maintenance-tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/expenses'] });
+      toast.success('Ticket updated');
+      setEditingTicket(null);
+      setCreateExpense(false);
+    },
+    onError: () => toast.error('Failed to update ticket'),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: async (id: string) => apiRequest('DELETE', `/api/maintenance-tickets/${id}`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/maintenance-tickets'] });
+      toast.success('Ticket deleted');
+    },
+    onError: () => toast.error('Failed to delete ticket'),
+  });
+
+  const openCt      = tickets.filter(t => t.status === 'open').length;
+  const inProgCt    = tickets.filter(t => t.status === 'in_progress').length;
+  const scheduledCt = tickets.filter(t => t.status === 'scheduled').length;
+  const resolvedCt  = tickets.filter(t => t.status === 'resolved').length;
+
+  const filtered = tickets.filter(t => {
+    if (filterType !== 'all' && t.type !== filterType) return false;
+    if (filterStatus && t.status !== filterStatus) return false;
+    if (filterPriority && t.priority !== filterPriority) return false;
+    if (search) {
+      const q = search.toLowerCase();
+      if (!`${t.title} ${t.clientName || ''} ${t.vehiclePlate || ''} ${t.propertyTitle || ''}`.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  const openModal = (ticket?: TicketItem) => {
+    if (ticket) {
+      setForm({
+        type: ticket.type || 'vehicle',
+        vehicleId: ticket.vehicleId || '',
+        propertyId: ticket.propertyId || '',
+        clientId: ticket.clientId || '',
+        title: ticket.title,
+        description: ticket.description || '',
+        category: ticket.category || 'other',
+        priority: ticket.priority || 'normal',
+        status: ticket.status || 'open',
+        responsibility: ticket.responsibility || 'company',
+        assignedUserId: ticket.assignedUserId || '',
+        scheduledDate: ticket.scheduledDate ? ticket.scheduledDate.substring(0, 10) : '',
+        completedDate: ticket.completedDate ? ticket.completedDate.substring(0, 10) : '',
+        estimatedCost: ticket.estimatedCost || '',
+        actualCost: ticket.actualCost || '',
+        billTo: ticket.billTo || 'company',
+        invoiceUrl: ticket.invoiceUrl || '',
+        notes: ticket.notes || '',
+      });
+      setEditingTicket(ticket);
+    } else {
+      setForm({ ...defaultTicketForm });
+      setShowCreate(true);
+    }
+    setCreateExpense(false);
+  };
+
+  const handleSave = () => {
+    if (!form.title.trim()) { toast.error('Title is required'); return; }
+    const body = {
+      ...form,
+      vehicleId:      form.vehicleId      || null,
+      propertyId:     form.propertyId     || null,
+      clientId:       form.clientId       || null,
+      assignedUserId: form.assignedUserId || null,
+      scheduledDate:  form.scheduledDate  || null,
+      completedDate:  form.completedDate  || null,
+      estimatedCost:  form.estimatedCost  || null,
+      actualCost:     form.actualCost     || null,
+    };
+    if (editingTicket) {
+      updateMut.mutate({ id: editingTicket.id, body });
+    } else {
+      createMut.mutate(body);
+    }
+  };
+
+  const categories = form.type === 'vehicle' ? TICKET_CATEGORIES_VEHICLE : TICKET_CATEGORIES_PROPERTY;
+  const showModal = showCreate || !!editingTicket;
+
+  const inp = `w-full px-3 py-2 rounded-lg text-sm text-[var(--theme-text-primary)] bg-[var(--theme-bg-tertiary)] border border-[var(--theme-border-subtle)] focus:outline-none focus:border-[var(--theme-accent)] transition-colors`;
+  const lbl = `block text-xs font-medium text-[var(--theme-text-muted)] mb-1`;
+
+  return (
+    <div className="max-w-6xl mx-auto px-6 py-6">
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        {([
+          { label: 'Open',        count: openCt,      color: '#eab308', icon: AlertCircle },
+          { label: 'In Progress', count: inProgCt,    color: '#3b82f6', icon: Loader2 },
+          { label: 'Scheduled',   count: scheduledCt, color: '#8b5cf6', icon: CalendarClock },
+          { label: 'Resolved',    count: resolvedCt,  color: '#10b981', icon: CheckCircle },
+        ] as const).map(({ label, count, color, icon: Icon }) => (
+          <div key={label} className="rounded-xl px-4 py-3 flex items-center gap-3"
+            style={{ backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)' }}>
+            <Icon className="w-5 h-5 shrink-0" style={{ color }} />
+            <div>
+              <div className="text-2xl font-bold" style={{ color }}>{count}</div>
+              <div className="text-xs text-[var(--theme-text-muted)]">{label}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="relative flex-1 min-w-[180px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--theme-text-dim)]" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tickets…"
+            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm bg-[var(--theme-bg-primary)] border border-[var(--theme-border)] text-[var(--theme-text-primary)] focus:outline-none" />
+        </div>
+        <select value={filterType} onChange={e => setFilterType(e.target.value)}
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--theme-bg-primary)] border border-[var(--theme-border)] text-[var(--theme-text-primary)] focus:outline-none cursor-pointer">
+          <option value="all">All Types</option>
+          <option value="vehicle">Vehicle</option>
+          <option value="property">Property</option>
+        </select>
+        <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--theme-bg-primary)] border border-[var(--theme-border)] text-[var(--theme-text-primary)] focus:outline-none cursor-pointer">
+          <option value="">All Statuses</option>
+          {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </select>
+        <select value={filterPriority} onChange={e => setFilterPriority(e.target.value)}
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--theme-bg-primary)] border border-[var(--theme-border)] text-[var(--theme-text-primary)] focus:outline-none cursor-pointer">
+          <option value="">All Priorities</option>
+          {Object.entries(PRIORITY_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </select>
+        {isAdmin && (
+          <button onClick={() => openModal()}
+            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg ml-auto"
+            style={{ backgroundColor: 'var(--theme-accent)', color: 'var(--theme-accent-on)' }}>
+            <Plus className="w-4 h-4" />New Ticket
+          </button>
+        )}
+      </div>
+
+      {/* Table */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-6 h-6 animate-spin text-[var(--theme-accent)]" />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-16">
+          <Wrench className="w-10 h-10 mx-auto mb-3 text-[var(--theme-text-dim)]" />
+          <p className="text-[var(--theme-text-muted)]">No maintenance tickets found</p>
+          {isAdmin && (
+            <button onClick={() => openModal()} className="mt-3 text-sm text-[var(--theme-accent)] hover:underline">
+              Create the first ticket
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--theme-border)' }}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr style={{ backgroundColor: 'var(--theme-bg-tertiary)', borderBottom: '1px solid var(--theme-border)' }}>
+                  <th className="text-left px-4 py-3 text-[var(--theme-text-muted)] font-medium">Title / Asset</th>
+                  <th className="text-left px-4 py-3 text-[var(--theme-text-muted)] font-medium">Category</th>
+                  <th className="text-left px-4 py-3 text-[var(--theme-text-muted)] font-medium">Priority</th>
+                  <th className="text-left px-4 py-3 text-[var(--theme-text-muted)] font-medium">Status</th>
+                  <th className="text-left px-4 py-3 text-[var(--theme-text-muted)] font-medium">Client</th>
+                  <th className="text-left px-4 py-3 text-[var(--theme-text-muted)] font-medium">Assigned To</th>
+                  <th className="text-left px-4 py-3 text-[var(--theme-text-muted)] font-medium">Scheduled</th>
+                  <th className="text-left px-4 py-3 text-[var(--theme-text-muted)] font-medium">Est. Cost</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((ticket, i) => {
+                  const pMeta = PRIORITY_META[ticket.priority || 'normal'] || PRIORITY_META.normal;
+                  const sMeta = STATUS_META[ticket.status || 'open'] || STATUS_META.open;
+                  const assetLabel = ticket.type === 'vehicle'
+                    ? (ticket.vehicleMake ? `${ticket.vehicleMake} ${ticket.vehicleModel} · ${ticket.vehiclePlate}` : '—')
+                    : (ticket.propertyTitle || '—');
+                  return (
+                    <tr key={ticket.id} style={{ backgroundColor: i % 2 === 0 ? 'var(--theme-bg-primary)' : 'var(--theme-bg-secondary)', borderBottom: '1px solid var(--theme-border)' }}>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-[var(--theme-text-primary)] truncate max-w-[200px]">{ticket.title}</div>
+                        <div className="text-xs text-[var(--theme-text-muted)] flex items-center gap-1 mt-0.5">
+                          {ticket.type === 'vehicle' ? <Car className="w-3 h-3 shrink-0" /> : <Home className="w-3 h-3 shrink-0" />}
+                          <span className="truncate max-w-[180px]">{assetLabel}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-[var(--theme-text-muted)] capitalize text-xs">
+                        {(ticket.category || 'other').replace(/_/g, ' ')}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium"
+                          style={{ color: pMeta.color, backgroundColor: pMeta.bg }}>
+                          {pMeta.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium"
+                          style={{ color: sMeta.color, backgroundColor: sMeta.bg }}>
+                          {sMeta.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-[var(--theme-text-muted)] text-xs">{ticket.clientName || '—'}</td>
+                      <td className="px-4 py-3 text-[var(--theme-text-muted)] text-xs">{ticket.assignedUserName || '—'}</td>
+                      <td className="px-4 py-3 text-[var(--theme-text-muted)] text-xs">
+                        {ticket.scheduledDate ? new Date(ticket.scheduledDate).toLocaleDateString('en-GB') : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-[var(--theme-text-muted)] text-xs">
+                        {ticket.estimatedCost ? `AED ${parseFloat(ticket.estimatedCost).toLocaleString()}` : '—'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1">
+                          <button onClick={() => openModal(ticket)}
+                            className="p-1.5 rounded-lg hover:bg-white/[0.06] text-[var(--theme-text-muted)] transition-colors" title="Edit">
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          {isAdmin && (
+                            <button onClick={() => { if (confirm('Delete this ticket?')) deleteMut.mutate(ticket.id); }}
+                              className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--theme-text-dim)] hover:text-red-400 transition-colors" title="Delete">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Create / Edit Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+          <div className="w-full max-w-2xl rounded-2xl shadow-2xl overflow-y-auto max-h-[92vh]"
+            style={{ backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)' }}>
+            <div className="flex items-center justify-between px-5 py-4"
+              style={{ borderBottom: '1px solid var(--theme-border)' }}>
+              <div className="flex items-center gap-2">
+                <Wrench className="w-4 h-4 text-[var(--theme-accent)]" />
+                <h3 className="font-semibold text-[var(--theme-text-primary)]">
+                  {editingTicket ? 'Edit Maintenance Ticket' : 'New Maintenance Ticket'}
+                </h3>
+              </div>
+              <button onClick={() => { setShowCreate(false); setEditingTicket(null); }}
+                className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors">
+                <X className="w-4 h-4 text-[var(--theme-text-muted)]" />
+              </button>
+            </div>
+
+            <div className="px-5 py-4 space-y-4">
+              {/* Type selector */}
+              <div className="flex gap-2">
+                {[
+                  { v: 'vehicle', icon: Car, label: 'Vehicle' },
+                  { v: 'property', icon: Home, label: 'Property' },
+                ].map(({ v, icon: Icon, label }) => (
+                  <button key={v} type="button"
+                    onClick={() => setForm(f => ({ ...f, type: v, vehicleId: '', propertyId: '' }))}
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all"
+                    style={{
+                      backgroundColor: form.type === v ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)',
+                      color: form.type === v ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)',
+                      border: '1px solid',
+                      borderColor: form.type === v ? 'var(--theme-accent)' : 'var(--theme-border-subtle)',
+                    }}>
+                    <Icon className="w-4 h-4" />{label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Asset + Client */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={lbl}>{form.type === 'vehicle' ? 'Vehicle' : 'Property'}</label>
+                  {form.type === 'vehicle' ? (
+                    <select value={form.vehicleId} onChange={e => setForm(f => ({ ...f, vehicleId: e.target.value }))}
+                      className={`${inp} cursor-pointer`}>
+                      <option value="">— Select vehicle —</option>
+                      {vehicleList.map((v: any) => (
+                        <option key={v.id} value={v.id}>{v.year} {v.make} {v.model} · {v.plateNumber}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <select value={form.propertyId} onChange={e => setForm(f => ({ ...f, propertyId: e.target.value }))}
+                      className={`${inp} cursor-pointer`}>
+                      <option value="">— Select property —</option>
+                      {inventoryList.map((p: any) => (
+                        <option key={p.id} value={p.id}>{p.title}{p.area ? ` · ${p.area}` : ''}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <div>
+                  <label className={lbl}>CRM Client</label>
+                  <select value={form.clientId} onChange={e => setForm(f => ({ ...f, clientId: e.target.value }))}
+                    className={`${inp} cursor-pointer`}>
+                    <option value="">— Optional —</option>
+                    {clientsList.map((c: any) => (
+                      <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Title + Category */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={lbl}>Title *</label>
+                  <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                    placeholder="Brief issue description" className={inp} />
+                </div>
+                <div>
+                  <label className={lbl}>Category</label>
+                  <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                    className={`${inp} cursor-pointer`}>
+                    {categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {/* Priority + Status + Responsibility */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className={lbl}>Priority</label>
+                  <select value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}
+                    className={`${inp} cursor-pointer`}>
+                    {Object.entries(PRIORITY_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={lbl}>Status</label>
+                  <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
+                    className={`${inp} cursor-pointer`}>
+                    {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={lbl}>Responsibility</label>
+                  <select value={form.responsibility} onChange={e => setForm(f => ({ ...f, responsibility: e.target.value }))}
+                    className={`${inp} cursor-pointer`}>
+                    <option value="company">Company</option>
+                    <option value="tenant">Tenant</option>
+                    <option value="landlord">Landlord</option>
+                    <option value="insurance">Insurance</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Assigned + Scheduled */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={lbl}>Assigned Agent</label>
+                  <select value={form.assignedUserId} onChange={e => setForm(f => ({ ...f, assignedUserId: e.target.value }))}
+                    className={`${inp} cursor-pointer`}>
+                    <option value="">— Unassigned —</option>
+                    {teamMembers.map((m: any) => (
+                      <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={lbl}>Scheduled Date</label>
+                  <input type="date" value={form.scheduledDate} onChange={e => setForm(f => ({ ...f, scheduledDate: e.target.value }))} className={inp} />
+                </div>
+              </div>
+
+              {/* Costs + Bill To */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className={lbl}>Est. Cost (AED)</label>
+                  <input type="number" value={form.estimatedCost} onChange={e => setForm(f => ({ ...f, estimatedCost: e.target.value }))} placeholder="0" className={inp} />
+                </div>
+                <div>
+                  <label className={lbl}>Actual Cost (AED)</label>
+                  <input type="number" value={form.actualCost} onChange={e => setForm(f => ({ ...f, actualCost: e.target.value }))} placeholder="0" className={inp} />
+                </div>
+                <div>
+                  <label className={lbl}>Bill To</label>
+                  <select value={form.billTo} onChange={e => setForm(f => ({ ...f, billTo: e.target.value }))}
+                    className={`${inp} cursor-pointer`}>
+                    <option value="company">Company</option>
+                    <option value="tenant">Tenant</option>
+                    <option value="landlord">Landlord</option>
+                    <option value="insurance">Insurance</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Invoice URL + Completed Date */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={lbl}>Vendor Invoice URL</label>
+                  <input value={form.invoiceUrl} onChange={e => setForm(f => ({ ...f, invoiceUrl: e.target.value }))}
+                    placeholder="https://…" className={inp} />
+                </div>
+                <div>
+                  <label className={lbl}>Completed Date</label>
+                  <input type="date" value={form.completedDate} onChange={e => setForm(f => ({ ...f, completedDate: e.target.value }))} className={inp} />
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className={lbl}>Description</label>
+                <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+                  rows={2} placeholder="Detailed description of the issue…" className={`${inp} resize-none`} />
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className={lbl}>Internal Notes</label>
+                <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+                  rows={2} className={`${inp} resize-none`} />
+              </div>
+
+              {/* Auto-create expense */}
+              {form.actualCost && parseFloat(form.actualCost) > 0 && (
+                <label className="flex items-center gap-2 text-sm text-[var(--theme-text-muted)] cursor-pointer p-3 rounded-lg"
+                  style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border-subtle)' }}>
+                  <input type="checkbox" checked={createExpense} onChange={e => setCreateExpense(e.target.checked)}
+                    className="rounded accent-[var(--theme-accent)]" />
+                  <DollarSign className="w-4 h-4 text-[var(--theme-accent)]" />
+                  Auto-create an expense of AED {parseFloat(form.actualCost).toLocaleString()} linked to this ticket
+                </label>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-5 py-4"
+              style={{ borderTop: '1px solid var(--theme-border)' }}>
+              <button onClick={() => { setShowCreate(false); setEditingTicket(null); }}
+                className="px-4 py-2 text-sm rounded-lg text-[var(--theme-text-muted)] hover:bg-white/[0.05] transition-colors">
+                Cancel
+              </button>
+              <button onClick={handleSave} disabled={createMut.isPending || updateMut.isPending}
+                className="px-4 py-2 text-sm font-medium rounded-lg disabled:opacity-50 transition-colors"
+                style={{ backgroundColor: 'var(--theme-accent)', color: 'var(--theme-accent-on)' }}>
+                {(createMut.isPending || updateMut.isPending) ? 'Saving…' : editingTicket ? 'Save Changes' : 'Create Ticket'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
