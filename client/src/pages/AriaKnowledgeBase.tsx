@@ -12,7 +12,7 @@ import {
   DollarSign, ExternalLink, Image as ImageIcon, Filter,
   Car, User, CalendarClock, RefreshCw, ShieldAlert, RotateCcw,
   UserCheck, Phone, ClipboardList, TriangleAlert,
-  LayoutGrid, List
+  LayoutGrid, List, MoreVertical, XCircle, Wrench
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -630,6 +630,7 @@ function InventoryTab() {
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [openREDropdown, setOpenREDropdown] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     type: '',
     bedrooms: '',
@@ -640,6 +641,14 @@ function InventoryTab() {
     status: '',
   });
   const [showFilters, setShowFilters] = useState(false);
+
+  const deleteInvMut = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest(`/api/inventory/${id}`, { method: 'DELETE' });
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/inventory'] }); toast.success('Property deleted'); },
+    onError: () => toast.error('Failed to delete property'),
+  });
 
   const { data: inventoryItems = [], isLoading } = useQuery({
     queryKey: ['/api/inventory'],
@@ -875,13 +884,30 @@ function InventoryTab() {
                       )}
                       <div className="mt-2 pt-2 border-t border-white/[0.04] flex items-center justify-between">
                         <span className="text-[10px] text-[var(--theme-text-muted)] capitalize">{item.salesRepName || item.type}</span>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); setEditingItem(item); }}
-                          className="p-1 rounded hover:bg-white/[0.08] text-[var(--theme-text-muted)] hover:text-[var(--theme-accent)] transition-colors"
-                          title="Edit property"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
+                        {isAdmin && (
+                          <div className="relative">
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setOpenREDropdown(openREDropdown === item.id ? null : item.id); }}
+                              className="p-1 rounded hover:bg-white/[0.08] text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] transition-colors"
+                            >
+                              <MoreVertical className="w-3.5 h-3.5" />
+                            </button>
+                            {openREDropdown === item.id && (
+                              <div className="absolute right-0 bottom-7 z-30 w-36 rounded-xl shadow-2xl py-1 overflow-hidden"
+                                style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border-subtle)' }}
+                                onClick={e => e.stopPropagation()}>
+                                <button onClick={() => { setEditingItem(item); setOpenREDropdown(null); }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
+                                  <Edit2 className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" /> Edit
+                                </button>
+                                <button onClick={() => { if (confirm('Delete this property? This cannot be undone.')) { deleteInvMut.mutate(item.id); setOpenREDropdown(null); } }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 transition-colors">
+                                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -968,12 +994,30 @@ function InventoryTab() {
                           ) : <span className="text-xs text-[var(--theme-text-dim)]">—</span>}
                         </td>
                         <td className="px-4 py-2.5">
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setEditingItem(item); }}
-                            className="p-1.5 rounded hover:bg-white/[0.08] text-[var(--theme-text-muted)] hover:text-[var(--theme-accent)] transition-colors"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isAdmin && (
+                            <div className="relative flex justify-end">
+                              <button
+                                onClick={(e) => { e.stopPropagation(); setOpenREDropdown(openREDropdown === item.id ? null : item.id); }}
+                                className="p-1.5 rounded hover:bg-white/[0.08] text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] transition-colors"
+                              >
+                                <MoreVertical className="w-3.5 h-3.5" />
+                              </button>
+                              {openREDropdown === item.id && (
+                                <div className="absolute right-0 top-7 z-30 w-36 rounded-xl shadow-2xl py-1 overflow-hidden"
+                                  style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border-subtle)' }}
+                                  onClick={e => e.stopPropagation()}>
+                                  <button onClick={() => { setEditingItem(item); setOpenREDropdown(null); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
+                                    <Edit2 className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" /> Edit
+                                  </button>
+                                  <button onClick={() => { if (confirm('Delete this property? This cannot be undone.')) { deleteInvMut.mutate(item.id); setOpenREDropdown(null); } }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 transition-colors">
+                                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1810,6 +1854,7 @@ function FleetTab() {
   });
   const [addVehicleImages, setAddVehicleImages] = useState<string[]>([]);
   const [addVehicleImgInput, setAddVehicleImgInput] = useState('');
+  const [openVehicleDropdown, setOpenVehicleDropdown] = useState<string | null>(null);
 
   const isAdmin = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
   const today = new Date();
@@ -2080,38 +2125,66 @@ function FleetTab() {
                         </p>
                       )}
                       {isAdmin && (
-                        <div className="mt-3 pt-2 border-t border-white/[0.04] flex items-center gap-1.5">
-                          {v.status === 'available' && (
-                            <button onClick={() => openAssign(v)}
-                              className="flex-1 px-2 py-1 rounded-lg text-xs font-medium bg-[#3b82f6]/15 text-[#3b82f6] hover:bg-[#3b82f6]/25 transition-colors text-center">
-                              Rent Out
+                        <div className="mt-3 pt-2 border-t border-white/[0.04] flex items-center justify-between">
+                          {/* Primary action label */}
+                          <span className="text-[10px] text-[var(--theme-text-dim)] truncate">
+                            {v.status === 'available' ? 'Available' : v.status === 'rented' ? 'Rented' : v.status === 'maintenance' ? 'Maintenance' : 'Inactive'}
+                          </span>
+                          {/* 3-dot menu */}
+                          <div className="relative">
+                            <button
+                              onClick={() => setOpenVehicleDropdown(openVehicleDropdown === v.id ? null : v.id)}
+                              className="p-1.5 rounded-lg text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] hover:bg-white/[0.08] transition-colors"
+                            >
+                              <MoreVertical className="w-4 h-4" />
                             </button>
-                          )}
-                          {v.status === 'rented' && (
-                            <>
-                              <button onClick={() => openAssign(v)}
-                                className="p-1.5 rounded-lg text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] hover:bg-white/[0.05] transition-colors">
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button onClick={() => handleRelease(v)}
-                                className="flex-1 px-2 py-1 rounded-lg text-xs font-medium bg-[#10b981]/15 text-[#10b981] hover:bg-[#10b981]/25 transition-colors text-center">
-                                Release
-                              </button>
-                            </>
-                          )}
-                          {(v.status === 'maintenance' || v.status === 'inactive') && (
-                            <select value="" onChange={e => { if (e.target.value) updateMut.mutate({ id: v.id, status: e.target.value }); }}
-                              className="flex-1 appearance-none px-2 py-1 rounded-lg text-xs bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-muted)] cursor-pointer focus:outline-none">
-                              <option value="">Change status…</option>
-                              <option value="available">→ Available</option>
-                              {v.status !== 'maintenance' && <option value="maintenance">→ Maintenance</option>}
-                              {v.status !== 'inactive' && <option value="inactive">→ Inactive</option>}
-                            </select>
-                          )}
-                          <button onClick={() => { if (confirm('Delete this vehicle?')) deleteMut.mutate(v.id); }}
-                            className="p-1.5 rounded-lg text-[var(--theme-text-dim)] hover:text-red-400 hover:bg-red-400/10 transition-colors">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            {openVehicleDropdown === v.id && (
+                              <div className="absolute right-0 bottom-8 z-30 w-44 rounded-xl shadow-2xl py-1 overflow-hidden"
+                                style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border-subtle)' }}>
+                                {v.status === 'available' && (
+                                  <button onClick={() => { openAssign(v); setOpenVehicleDropdown(null); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[#3b82f6] hover:bg-[#3b82f6]/10 transition-colors">
+                                    <Car className="w-3.5 h-3.5" /> Rent Out
+                                  </button>
+                                )}
+                                {v.status === 'rented' && (
+                                  <>
+                                    <button onClick={() => { openAssign(v); setOpenVehicleDropdown(null); }}
+                                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
+                                      <Edit2 className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" /> Edit Rental
+                                    </button>
+                                    <button onClick={() => { handleRelease(v); setOpenVehicleDropdown(null); }}
+                                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[#10b981] hover:bg-[#10b981]/10 transition-colors">
+                                      <CheckCircle className="w-3.5 h-3.5" /> Release
+                                    </button>
+                                  </>
+                                )}
+                                {v.status !== 'available' && (
+                                  <button onClick={() => { updateMut.mutate({ id: v.id, status: 'available' }); setOpenVehicleDropdown(null); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
+                                    <CheckCircle className="w-3.5 h-3.5 text-[#10b981]" /> → Available
+                                  </button>
+                                )}
+                                {v.status !== 'maintenance' && (
+                                  <button onClick={() => { updateMut.mutate({ id: v.id, status: 'maintenance' }); setOpenVehicleDropdown(null); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
+                                    <Wrench className="w-3.5 h-3.5 text-orange-400" /> → Maintenance
+                                  </button>
+                                )}
+                                {v.status !== 'inactive' && (
+                                  <button onClick={() => { updateMut.mutate({ id: v.id, status: 'inactive' }); setOpenVehicleDropdown(null); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
+                                    <XCircle className="w-3.5 h-3.5 text-[var(--theme-text-dim)]" /> → Inactive
+                                  </button>
+                                )}
+                                <div className="my-1 border-t border-white/[0.06]" />
+                                <button onClick={() => { if (confirm('Delete this vehicle?')) { deleteMut.mutate(v.id); setOpenVehicleDropdown(null); } }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 transition-colors">
+                                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
