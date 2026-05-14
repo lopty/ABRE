@@ -657,6 +657,8 @@ function InventoryTab() {
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [openREDropdown, setOpenREDropdown] = useState<string | null>(null);
+  const [showMaintenanceLog, setShowMaintenanceLog] = useState(false);
+  const [pendingPropertyId, setPendingPropertyId] = useState<string | undefined>(undefined);
   const [filters, setFilters] = useState({
     type: '',
     listingCategory: '',
@@ -732,37 +734,60 @@ function InventoryTab() {
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {/* View toggle */}
-            <div className="flex rounded-lg overflow-hidden border border-white/[0.08]">
-              <button
-                onClick={() => setViewMode('grid')}
-                className="px-2.5 py-1.5 transition-colors"
-                style={{ backgroundColor: viewMode === 'grid' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'grid' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
-                title="Grid view"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => setViewMode('table')}
-                className="px-2.5 py-1.5 transition-colors"
-                style={{ backgroundColor: viewMode === 'table' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'table' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
-                title="Table view"
-              >
-                <List className="w-3.5 h-3.5" />
-              </button>
-            </div>
             <button
-              onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors"
+              onClick={() => { setShowMaintenanceLog(!showMaintenanceLog); setPendingPropertyId(undefined); }}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg transition-colors"
+              style={{
+                backgroundColor: showMaintenanceLog ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)',
+                color: showMaintenanceLog ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)',
+              }}
             >
-              <Plus className="w-4 h-4" />
-              Add Property
+              <Wrench className="w-3.5 h-3.5" />
+              Maintenance Log
             </button>
+            {/* View toggle */}
+            {!showMaintenanceLog && (
+              <div className="flex rounded-lg overflow-hidden border border-white/[0.08]">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className="px-2.5 py-1.5 transition-colors"
+                  style={{ backgroundColor: viewMode === 'grid' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'grid' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
+                  title="Grid view"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setViewMode('table')}
+                  className="px-2.5 py-1.5 transition-colors"
+                  style={{ backgroundColor: viewMode === 'table' ? 'var(--theme-accent)' : 'var(--theme-bg-tertiary)', color: viewMode === 'table' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)' }}
+                  title="Table view"
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            {!showMaintenanceLog && (
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Add Property
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {showFilters && (
+      {showMaintenanceLog && (
+        <div className="px-6 py-5">
+          <div className="max-w-6xl mx-auto">
+            <MaintenanceTab defaultType="property" preselectedPropertyId={pendingPropertyId} onConsumePropertyId={() => setPendingPropertyId(undefined)} />
+          </div>
+        </div>
+      )}
+
+      {!showMaintenanceLog && showFilters && (
         <div className="px-6 py-3" style={{ borderBottom: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-bg-tertiary)' }}>
           <div className="max-w-6xl mx-auto flex flex-wrap items-center gap-3">
             <select
@@ -841,6 +866,7 @@ function InventoryTab() {
         </div>
       )}
 
+      {!showMaintenanceLog && (
       <div className="px-6 py-5">
         <div className="max-w-6xl mx-auto">
           {isLoading ? (
@@ -944,12 +970,16 @@ function InventoryTab() {
                               <MoreVertical className="w-3.5 h-3.5" />
                             </button>
                             {openREDropdown === item.id && (
-                              <div className="absolute right-0 bottom-7 z-30 w-36 rounded-xl shadow-2xl py-1 overflow-hidden"
+                              <div className="absolute right-0 bottom-7 z-30 w-44 rounded-xl shadow-2xl py-1 overflow-hidden"
                                 style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border-subtle)' }}
                                 onClick={e => e.stopPropagation()}>
                                 <button onClick={() => { setEditingItem(item); setOpenREDropdown(null); }}
                                   className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
                                   <Edit2 className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" /> Edit
+                                </button>
+                                <button onClick={() => { setPendingPropertyId(item.id); setShowMaintenanceLog(true); setOpenREDropdown(null); }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
+                                  <Wrench className="w-3.5 h-3.5 text-orange-400" /> Log Maintenance
                                 </button>
                                 <button onClick={() => { if (confirm('Delete this property? This cannot be undone.')) { deleteInvMut.mutate(item.id); setOpenREDropdown(null); } }}
                                   className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 transition-colors">
@@ -1054,12 +1084,16 @@ function InventoryTab() {
                                 <MoreVertical className="w-3.5 h-3.5" />
                               </button>
                               {openREDropdown === item.id && (
-                                <div className="absolute right-0 top-7 z-30 w-36 rounded-xl shadow-2xl py-1 overflow-hidden"
+                                <div className="absolute right-0 top-7 z-30 w-44 rounded-xl shadow-2xl py-1 overflow-hidden"
                                   style={{ backgroundColor: 'var(--theme-bg-tertiary)', border: '1px solid var(--theme-border-subtle)' }}
                                   onClick={e => e.stopPropagation()}>
                                   <button onClick={() => { setEditingItem(item); setOpenREDropdown(null); }}
                                     className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
                                     <Edit2 className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" /> Edit
+                                  </button>
+                                  <button onClick={() => { setPendingPropertyId(item.id); setShowMaintenanceLog(true); setOpenREDropdown(null); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
+                                    <Wrench className="w-3.5 h-3.5 text-orange-400" /> Log Maintenance
                                   </button>
                                   <button onClick={() => { if (confirm('Delete this property? This cannot be undone.')) { deleteInvMut.mutate(item.id); setOpenREDropdown(null); } }}
                                     className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 transition-colors">
@@ -1079,6 +1113,7 @@ function InventoryTab() {
           )}
         </div>
       </div>
+      )}
 
       {(showAddModal || editingItem) && (
         <AddPropertyModal
@@ -2872,16 +2907,24 @@ function FleetTab() {
 }
 
 // ─── MAINTENANCE TAB ──────────────────────────────────────────────────────────
-function MaintenanceTab() {
+function MaintenanceTab({ defaultType, preselectedPropertyId, onConsumePropertyId }: { defaultType?: 'property' | 'vehicle'; preselectedPropertyId?: string; onConsumePropertyId?: () => void } = {}) {
   const { user } = useAuth();
   const [search, setSearch] = useState('');
-  const [filterType, setFilterType] = useState('all');
+  const [filterType, setFilterType] = useState(defaultType === 'property' ? 'property' : 'all');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterPriority, setFilterPriority] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [editingTicket, setEditingTicket] = useState<TicketItem | null>(null);
-  const [form, setForm] = useState({ ...defaultTicketForm });
+  const [form, setForm] = useState({ ...defaultTicketForm, type: defaultType || 'vehicle' });
   const [createExpense, setCreateExpense] = useState(false);
+
+  useEffect(() => {
+    if (preselectedPropertyId) {
+      setForm(f => ({ ...defaultTicketForm, type: 'property', propertyId: preselectedPropertyId }));
+      setShowCreate(true);
+      if (onConsumePropertyId) onConsumePropertyId();
+    }
+  }, [preselectedPropertyId]);
 
   const isAdmin = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
 
