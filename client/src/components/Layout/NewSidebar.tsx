@@ -13,7 +13,14 @@ import {
   GearSix,
   Package,
   Handshake,
-  Target
+  Target,
+  CheckSquare,
+  CurrencyDollar,
+  ChartBar,
+  Umbrella,
+  UsersFour,
+  Warning,
+  Heartbeat
 } from '@phosphor-icons/react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -27,38 +34,93 @@ interface NavItem {
 }
 
 const EMPLOYEE_NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
-  { label: 'Clients', path: '/crm', icon: <Briefcase size={20} /> },
-  { label: 'Leads', path: '/leads', icon: <Target size={20} /> },
-  { label: 'Calendar', path: '/calendar', icon: <CalendarBlank size={20} /> },
+  { label: 'Dashboard',  path: '/dashboard', icon: <House size={20} /> },
+  { label: 'Clients',    path: '/crm',        icon: <Briefcase size={20} /> },
+  { label: 'Leads',      path: '/leads',      icon: <Target size={20} /> },
+  { label: 'Tasks',      path: '/tasks',      icon: <CheckSquare size={20} /> },
+  { label: 'Calendar',   path: '/calendar',   icon: <CalendarBlank size={20} /> },
+  { label: 'Leave',      path: '/leave',      icon: <Umbrella size={20} /> },
 ];
 
-const getManagerNavItems = (role: string): NavItem[] => [
-  { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
-  { label: 'Team', path: '/users', icon: <Users size={20} /> },
-  { label: 'Clients', path: '/crm', icon: <Briefcase size={20} /> },
-  { label: 'Leads', path: '/leads', icon: <Target size={20} /> },
-  { label: 'Deals', path: '/deals', icon: <Handshake size={20} /> },
-  { label: 'Reports', path: '/reports', icon: <FileText size={20} /> },
-  { label: 'Calendar', path: '/calendar', icon: <CalendarBlank size={20} /> },
-  { label: 'Amani Knowledge', path: '/aria-knowledge', icon: <Brain size={20} /> },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> },
-  { 
-    label: 'Organization', 
-    path: '/organization', 
-    icon: <Buildings size={20} />,
-    subItems: (role === 'Admin' || role === 'Organization Owner') 
-      ? [
-          { label: 'Structure', path: '/organization' },
-          { label: 'Settings', path: '/organization-settings' },
-        ]
-      : [
-          { label: 'Structure', path: '/organization' },
-        ]
-  },
-];
+const getManagerNavItems = (role: string): NavItem[] => {
+  const isAdmin = role === 'Admin' || role === 'Organization Owner';
+  const isFinanceManager = role === 'Finance Manager';
+  const isHRManager = role === 'HR Manager';
 
-const MANAGER_ROLES = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'];
+  const items: NavItem[] = [
+    { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
+  ];
+
+  // Customers
+  if (!isFinanceManager && !isHRManager) {
+    items.push(
+      { label: 'Team',    path: '/users',  icon: <Users size={20} /> },
+      { label: 'Clients', path: '/crm',    icon: <Briefcase size={20} /> },
+      { label: 'Leads',   path: '/leads',  icon: <Target size={20} /> },
+      { label: 'Deals',   path: '/deals',  icon: <Handshake size={20} /> },
+    );
+  }
+
+  // Work
+  if (!isFinanceManager && !isHRManager) {
+    items.push(
+      { label: 'Tasks',    path: '/tasks',    icon: <CheckSquare size={20} /> },
+      { label: 'Calendar', path: '/calendar', icon: <CalendarBlank size={20} /> },
+    );
+  }
+
+  // People
+  if (!isFinanceManager) {
+    items.push(
+      { label: 'Leave',       path: '/leave',             icon: <Umbrella size={20} /> },
+      { label: 'Performance', path: '/performance',        icon: <Heartbeat size={20} /> },
+      { label: 'Complaints',  path: '/all-complaints',     icon: <Warning size={20} /> },
+    );
+  }
+
+  // Finance & Reports
+  if (!isHRManager) {
+    items.push(
+      { label: 'Finance',    path: '/finance',    icon: <CurrencyDollar size={20} /> },
+      { label: 'Reports',    path: '/reports',    icon: <FileText size={20} /> },
+      { label: 'Analytics',  path: '/analytics',  icon: <ChartBar size={20} /> },
+    );
+  }
+
+  // Knowledge & Inventory (not for Finance/HR managers)
+  if (!isFinanceManager && !isHRManager) {
+    items.push(
+      { label: 'Amani Knowledge', path: '/aria-knowledge', icon: <Brain size={20} /> },
+      { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> },
+    );
+  }
+
+  // Organization
+  if (isAdmin) {
+    items.push({
+      label: 'Organization',
+      path: '/organization',
+      icon: <Buildings size={20} />,
+      subItems: [
+        { label: 'Structure', path: '/organization' },
+        { label: 'Settings', path: '/organization-settings' },
+      ],
+    });
+  } else if (!isFinanceManager && !isHRManager) {
+    items.push({
+      label: 'Organization',
+      path: '/organization',
+      icon: <Buildings size={20} />,
+      subItems: [
+        { label: 'Structure', path: '/organization' },
+      ],
+    });
+  }
+
+  return items;
+};
+
+const MANAGER_ROLES = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator', 'Finance Manager', 'HR Manager'];
 
 export const NewSidebar: React.FC = () => {
   const { user } = useAuth();
@@ -129,7 +191,6 @@ export const NewSidebar: React.FC = () => {
             <List size={22} />
           </button>
         </div>
-
       </div>
 
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 mt-2 space-y-0.5" style={{ scrollbarWidth: 'none' }}>

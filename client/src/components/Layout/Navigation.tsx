@@ -69,7 +69,14 @@ const Navigation: React.FC = () => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('navExpandedSections');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    // Default: all sections open
+    return { customers: true, work: true, people: true, finance: true, organization: true };
+  });
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -88,10 +95,11 @@ const Navigation: React.FC = () => {
   };
 
   const toggleSection = (section: string) => {
-    setExpandedSections(prev => ({
-      ...prev,
-      [section]: !prev[section]
-    }));
+    setExpandedSections(prev => {
+      const next = { ...prev, [section]: !prev[section] };
+      try { localStorage.setItem('navExpandedSections', JSON.stringify(next)); } catch {}
+      return next;
+    });
   };
 
   // Sync sidebar state with localStorage and CSS variables
