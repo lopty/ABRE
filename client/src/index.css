@@ -396,7 +396,7 @@ div[class*="message"] b {
 .meta-card {
   background-color: var(--card-bg-color);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: 4px;
   font-family: var(--font-family);
   box-shadow: none;
   transition: all 0.2s ease;
@@ -410,7 +410,7 @@ div[class*="message"] b {
 
 .nickelfox-stat-card {
   background-color: var(--bg-color);
-  border-radius: 16px;
+  border-radius: 4px;
   padding: 20px;
   display: flex;
   flex-direction: column;

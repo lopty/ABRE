@@ -279,11 +279,11 @@ export default function NewDashboard() {
   return (
     <div className="min-h-full flex flex-col items-center px-6 relative" style={{ backgroundColor: 'var(--theme-bg-secondary)' }}>
       <div className={`w-full max-w-[680px] flex flex-col transition-all duration-700 ease-out ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`} style={{ marginTop: '20vh' }}>
-        <span className="text-[22px] font-normal mb-2" style={{ color: '#c4c7c5' }}>
+        <span className="text-[22px] font-normal mb-2" style={{ color: 'var(--theme-text-secondary)' }}>
           Hi, {firstName}
         </span>
 
-        <h1 className="text-[40px] md:text-[44px] font-normal leading-tight mb-8" style={{ color: '#444746' }}>
+        <h1 className="text-[40px] md:text-[44px] font-normal leading-tight mb-8" style={{ color: 'var(--theme-text-primary)' }}>
           What can Amani help you with?
         </h1>
 
@@ -299,16 +299,16 @@ export default function NewDashboard() {
               className="flex-shrink-0 rounded-full px-5 py-3 text-sm font-normal transition-all duration-200"
               style={{
                 backgroundColor: 'var(--theme-bg-tertiary)',
-                border: '1px solid var(--theme-border-strong)',
-                color: '#c4c7c5',
+                border: '1px solid var(--theme-border)',
+                color: 'var(--theme-text-secondary)',
               }}
               onMouseEnter={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.backgroundColor = '#3c4043';
-                (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(255,255,255,0.12)';
+                (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--theme-bg-hover)';
+                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--theme-border-strong)';
               }}
               onMouseLeave={(e) => {
                 (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--theme-bg-tertiary)';
-                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--theme-border-strong)';
+                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--theme-border)';
               }}
             >
               {chip.label}

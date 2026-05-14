@@ -73,11 +73,11 @@
   --elevation-3: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
   --elevation-4: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
   
-  /* Layout */
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  /* Layout — sharp/straight shapes */
+  --radius-sm: 2px;
+  --radius: 2px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
   --radius-full: 9999px;
   
   /* Legacy Variable Mappings */
@@ -1087,4 +1087,197 @@ input:-webkit-autofill:focus,
 input:-webkit-autofill:active {
   -webkit-box-shadow: 0 0 0 30px var(--theme-bg-secondary) inset !important;
   -webkit-text-fill-color: var(--theme-text-primary) !important;
+}
+
+/* ============================================= */
+/* SHARP SHAPES — SYSTEM-WIDE                   */
+/* Override Tailwind rounded-* classes           */
+/* rounded-full kept at 9999px for avatars       */
+/* ============================================= */
+.rounded-sm { border-radius: 2px !important; }
+.rounded { border-radius: 2px !important; }
+.rounded-md { border-radius: 3px !important; }
+.rounded-lg { border-radius: 4px !important; }
+.rounded-xl,
+.rounded-2xl,
+.rounded-3xl { border-radius: 4px !important; }
+.rounded-t-lg, .rounded-t-xl, .rounded-t-2xl { border-radius: 4px 4px 0 0 !important; }
+.rounded-b-lg, .rounded-b-xl, .rounded-b-2xl { border-radius: 0 0 4px 4px !important; }
+.rounded-tl-lg, .rounded-tl-xl { border-radius: 4px 0 0 0 !important; }
+.rounded-tr-lg, .rounded-tr-xl { border-radius: 0 4px 0 0 !important; }
+
+/* Override inline style hardcoded border-radius values */
+[style*="border-radius: 6px"] { border-radius: 2px !important; }
+[style*="border-radius: 8px"] { border-radius: 4px !important; }
+[style*="border-radius: 10px"] { border-radius: 4px !important; }
+[style*="border-radius: 12px"] { border-radius: 4px !important; }
+[style*="border-radius: 14px"] { border-radius: 4px !important; }
+[style*="border-radius: 16px"] { border-radius: 4px !important; }
+[style*="border-radius: 20px"] { border-radius: 4px !important; }
+[style*="border-radius: 24px"] { border-radius: 6px !important; }
+/* Keep 50% circles (status dots, avatars with 50%) unaffected — they use % not px */
+
+/* ============================================= */
+/* LIGHT MODE — COMPREHENSIVE DARK VALUE FIXES  */
+/* Fixes all pages that use hardcoded dark vals  */
+/* ============================================= */
+
+/* --- Tailwind gray background overrides --- */
+html.light .bg-gray-900,
+html.light .bg-gray-950 { background-color: hsl(var(--surface-raised)) !important; }
+html.light .bg-gray-800 { background-color: hsl(var(--surface-hover)) !important; }
+html.light .bg-gray-700 { background-color: hsl(var(--surface-active)) !important; }
+
+/* Opacity variants */
+html.light .bg-gray-900\/20,
+html.light .bg-gray-900\/30,
+html.light .bg-gray-900\/50 { background-color: hsl(var(--surface-raised)) !important; }
+html.light .bg-gray-800\/50,
+html.light .bg-gray-800\/90 { background-color: hsl(var(--surface-hover)) !important; }
+html.light .bg-gray-700\/20,
+html.light .bg-gray-700\/50 { background-color: hsl(var(--surface-active)) !important; }
+
+/* --- Tailwind hardcoded hex class overrides --- */
+html.light .bg-\[\#1a1a1a\],
+html.light .bg-\[\#252525\],
+html.light .bg-\[\#2a2a2a\],
+html.light .bg-\[\#3c4043\],
+html.light .bg-\[\#111111\],
+html.light .bg-\[\#0a0a0a\] { background-color: hsl(var(--surface-raised)) !important; }
+
+html.light .border-\[\#2a2a2a\],
+html.light .border-\[\#1a1a1a\],
+html.light .border-\[\#333\],
+html.light .border-\[\#3c4043\] { border-color: hsl(var(--border)) !important; }
+
+/* --- Tailwind text/border overrides --- */
+html.light .text-white { color: hsl(var(--text-primary)) !important; }
+html.light .text-gray-300 { color: hsl(var(--text-secondary)) !important; }
+html.light .text-gray-400 { color: hsl(var(--text-muted)) !important; }
+
+html.light .border-gray-700,
+html.light .border-gray-800,
+html.light .border-gray-600 { border-color: hsl(var(--border)) !important; }
+
+html.light .hover\:bg-gray-700\/50:hover,
+html.light .hover\:bg-gray-700:hover,
+html.light .hover\:bg-gray-800:hover,
+html.light .hover\:bg-\[\#2a2a2a\]:hover { background-color: hsl(var(--surface-hover)) !important; }
+
+html.light .even\:bg-gray-700\/20 { background-color: transparent !important; }
+
+/* Kanban/whitespace border overrides */
+html.light .border-white\/\[0\.06\] { border-color: hsl(var(--border)) !important; }
+
+/* --- Inline style: black/near-black backgrounds → light --- */
+html.light div[style*="background-color: rgb(0, 0, 0)"],
+html.light main[style*="background-color: rgb(0, 0, 0)"],
+html.light section[style*="background-color: rgb(0, 0, 0)"],
+html.light header[style*="background-color: rgb(0, 0, 0)"],
+html.light thead[style*="background-color: rgb(0, 0, 0)"] {
+  background-color: hsl(var(--background)) !important;
+}
+html.light div[style*="background-color: rgb(10, 10, 10)"] {
+  background-color: hsl(var(--surface-raised)) !important;
+}
+html.light div[style*="background-color: rgb(11, 11, 11)"] {
+  background-color: hsl(var(--surface-raised)) !important;
+}
+html.light div[style*="background-color: rgb(17, 17, 17)"],
+html.light div[style*="background-color: rgb(18, 18, 18)"],
+html.light div[style*="background-color: rgb(26, 26, 26)"] {
+  background-color: hsl(var(--surface-hover)) !important;
+}
+
+/* Very-low-opacity white surfaces (dark-mode card pattern) → themed surfaces */
+html.light div[style*="background-color: rgba(255, 255, 255, 0.0"] {
+  background-color: hsl(var(--surface-raised)) !important;
+}
+
+/* --- Inline style: dark selects/inputs/textareas → light --- */
+html.light select[style*="background-color: rgb(0, 0, 0)"],
+html.light select[style*="background-color: rgb(10, 10, 10)"],
+html.light select[style*="background-color: rgb(11, 11, 11)"],
+html.light select[style*="background-color: rgb(17, 17, 17)"],
+html.light select[style*="background-color: rgb(18, 18, 18)"] {
+  background-color: hsl(var(--surface-raised)) !important;
+  color: hsl(var(--text-primary)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+html.light input[style*="background-color: rgb(17, 17, 17)"],
+html.light input[style*="background-color: rgba(255, 255, 255, 0.0"],
+html.light textarea[style*="background-color: rgba(255, 255, 255, 0.0"] {
+  background-color: hsl(var(--surface-raised)) !important;
+  color: hsl(var(--text-primary)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+
+/* --- Inline style: hardcoded white text → dark text --- */
+html.light h1[style*="color: rgb(255, 255, 255)"],
+html.light h2[style*="color: rgb(255, 255, 255)"],
+html.light h3[style*="color: rgb(255, 255, 255)"],
+html.light h4[style*="color: rgb(255, 255, 255)"],
+html.light p[style*="color: rgb(255, 255, 255)"],
+html.light div[style*="color: rgb(255, 255, 255)"],
+html.light td[style*="color: rgb(255, 255, 255)"],
+html.light th[style*="color: rgb(255, 255, 255)"],
+html.light label[style*="color: rgb(255, 255, 255)"],
+html.light a[style*="color: rgb(255, 255, 255)"] {
+  color: hsl(var(--text-primary)) !important;
+}
+
+/* --- Inline style: white-alpha borders → visible borders --- */
+html.light [style*="border-bottom: 1px solid rgba(255,255,255,"] {
+  border-bottom-color: hsl(var(--border)) !important;
+}
+html.light [style*="border-top: 1px solid rgba(255,255,255,"] {
+  border-top-color: hsl(var(--border)) !important;
+}
+html.light [style*="border: 1px solid rgba(255,255,255,"] {
+  border-color: hsl(var(--border)) !important;
+}
+html.light [style*="borderTop: '1px solid rgba(255,255,255"] {
+  border-top-color: hsl(var(--border)) !important;
+}
+
+/* --- Inline style: too-light gray text on white bg --- */
+/* #c4c7c5 = rgb(196,199,197) — near-invisible on white */
+html.light [style*="color: rgb(196, 199, 197)"],
+html.light [style*="color: rgb(197, 200, 198)"],
+html.light [style*="color: rgb(196, 199, 196)"] {
+  color: hsl(var(--text-secondary)) !important;
+}
+
+/* Analytics chart tooltip hardcoded dark bg */
+html.light [style*="background-color: rgb(55, 65, 81)"],
+html.light [style*="background-color: rgb(31, 41, 55)"] {
+  background-color: hsl(var(--surface-raised)) !important;
+  color: hsl(var(--text-primary)) !important;
+}
+
+/* --- Specific class patterns used across pages --- */
+html.light .card-solid {
+  background-color: hsl(var(--surface-raised)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+
+/* --- Light mode: invert white-bg/black-text primary action buttons --- */
+/* Tasks/CRM/Leads use backgroundColor:'#ffffff', color:'#000000' for CTAs */
+/* On a white page these are invisible — flip to dark bg/white text       */
+html.light button[style*="background-color: rgb(255, 255, 255)"][style*="color: rgb(0, 0, 0)"] {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+}
+
+/* Restore white text on intentionally colored buttons (purple, blue etc) */
+html.light .bg-purple-600.text-white,
+html.light .bg-purple-700.text-white,
+html.light .bg-blue-600.text-white,
+html.light .bg-blue-700.text-white,
+html.light .bg-red-600.text-white,
+html.light .bg-red-500.text-white,
+html.light .bg-green-600.text-white,
+html.light .bg-green-500.text-white,
+html.light .bg-indigo-600.text-white {
+  color: #ffffff !important;
 }
