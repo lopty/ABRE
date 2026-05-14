@@ -1257,18 +1257,25 @@ Reply to: ${email}
       const currentUser = req.user;
       
       if (currentUser.role === 'Admin' || currentUser.role === 'Administrator') {
-        // Admin sees everyone (including branch managers and coordinators)
+        // Admin sees everyone
+        filteredUsers = filteredUsers;
+      } else if (currentUser.role === 'HR Manager') {
+        // HR Manager is group-level: sees all employees across the entire org
         filteredUsers = filteredUsers;
       } else if (currentUser.role === 'Branch Manager') {
-        // Branch Manager sees their branch team INCLUDING themselves (for display purposes)
+        // Branch Manager sees their branch team
         filteredUsers = filteredUsers.filter(user => 
           user.branchId === currentUser.branchId
         );
       } else if (currentUser.role === 'Coordinator') {
-        // Coordinator sees their department team INCLUDING themselves (for display purposes)
-        filteredUsers = filteredUsers.filter(user => 
-          user.departmentId === currentUser.departmentId
-        );
+        // Group-level coordinators (no branch) see the whole org; branch-assigned see their dept
+        if (!currentUser.branchId) {
+          filteredUsers = filteredUsers;
+        } else {
+          filteredUsers = filteredUsers.filter(user => 
+            user.departmentId === currentUser.departmentId
+          );
+        }
       } else {
         // Employee/Intern only sees themselves
         filteredUsers = filteredUsers.filter(user => user.id === currentUser.id);

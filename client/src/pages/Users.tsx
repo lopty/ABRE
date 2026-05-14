@@ -316,16 +316,17 @@ const Users: React.FC = () => {
     if (!users) return [];
     
     if (user?.role === 'Admin' || user?.role === 'Administrator' || user?.role === 'Super Admin') {
-      // Can see all users in organization
+      return users;
+    } else if (user?.role === 'HR Manager') {
+      // Group-level: sees all org users (server already returns them all)
       return users;
     } else if (user?.role === 'Branch Manager') {
-      // Can see users in their branch (excluding themselves to avoid self-management)
       return users.filter((u: any) => u.branchId === user.branchId && u.id !== user.id);
     } else if (user?.role === 'Coordinator') {
-      // Can see users in their department (excluding themselves to avoid self-management)
+      // Group-level coordinator (no branch) sees everyone; branch-assigned sees their dept
+      if (!user.branchId) return users;
       return users.filter((u: any) => u.departmentId === user.departmentId && u.id !== user.id);
     } else {
-      // Employee/Intern can only see themselves
       return users.filter((u: any) => u.id === user?.id);
     }
   };
@@ -355,16 +356,18 @@ const Users: React.FC = () => {
   });
 
   const getBranchName = (branchId: string) => {
+    if (!branchId) return 'Group';
     const branch = branches?.find((b: any) => b.id === branchId);
-    return branch?.name || 'Unknown Branch';
+    return branch?.name || 'Group';
   };
 
   const getDepartmentName = (departmentId: string, userRole?: string) => {
-    // Branch Managers manage all departments
     if (userRole === 'Branch Manager') return 'All';
+    if (userRole === 'HR Manager') return 'Group';
+    if (!departmentId) return 'Group';
     
     const department = departments?.find((d: any) => d.id === departmentId);
-    if (!department) return 'Unknown Department';
+    if (!department) return 'Group';
     
     const branchName = getBranchName(department.branchId);
     return `${department.name} (${branchName})`;
