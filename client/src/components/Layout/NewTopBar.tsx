@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sun, Moon, Bell, Zap, User, Settings, LogOut, ChevronDown, Crown, Sparkles, CheckCircle, AlertTriangle, MessageCircle, Calendar, ClipboardList, X, ChevronRight, ExternalLink } from 'lucide-react';
+import { Sun, Moon, Bell, User, Settings, LogOut, CheckCircle, AlertTriangle, MessageCircle, Calendar, ClipboardList, X, ChevronRight, ExternalLink } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { UserAvatar } from '../ui/user-avatar';
@@ -164,11 +164,12 @@ export const NewTopBar: React.FC = () => {
 
   const getNotificationIcon = (type: Notification['type']) => {
     switch (type) {
-      case 'approval': return <CheckCircle size={16} className="text-purple-500" />;
-      case 'task': return <ClipboardList size={16} className="text-orange-500" />;
-      case 'message': return <MessageCircle size={16} className="text-blue-500" />;
-      case 'meeting': return <Calendar size={16} className="text-green-500" />;
-      case 'alert': return <AlertTriangle size={16} className="text-yellow-500" />;
+      case 'approval':    return <CheckCircle size={15}    style={{ color: 'var(--theme-nav-active-color)' }} />;
+      case 'task':        return <ClipboardList size={15}  style={{ color: 'var(--theme-text-secondary)' }} />;
+      case 'message':     return <MessageCircle size={15}  style={{ color: 'var(--theme-nav-active-color)' }} />;
+      case 'meeting':     return <Calendar size={15}       style={{ color: 'var(--theme-text-secondary)' }} />;
+      case 'alert':       return <AlertTriangle size={15}  style={{ color: 'var(--theme-error)' }} />;
+      case 'work_update': return <ClipboardList size={15}  style={{ color: 'var(--theme-text-secondary)' }} />;
     }
   };
 

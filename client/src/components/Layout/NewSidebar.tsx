@@ -7,23 +7,23 @@ import {
   Buildings,
   CaretRight,
   CaretDown,
-  Briefcase,
-  Brain,
+  AddressBook,
+  Sparkle,
   List,
   GearSix,
   Package,
   Handshake,
-  Target,
+  FunnelSimple,
   CheckSquare,
-  CurrencyDollar,
-  Umbrella,
-  Warning,
-  Heartbeat,
-  UsersFour,
+  ChartLineUp,
+  Airplane,
+  UsersThree,
+  TreeStructure,
 } from '@phosphor-icons/react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useApi } from '../../hooks/useApi';
+import { UserAvatar } from '../ui/user-avatar';
 
 interface SubItem { label: string; path: string; }
 interface NavItem {
@@ -34,30 +34,25 @@ interface NavItem {
   subItems?: SubItem[];
 }
 
-// ─────────────────────────────────────────────────────────────────
-//  NAV DEFINITIONS BY ROLE
-// ─────────────────────────────────────────────────────────────────
-
-/** Admin / Organization Owner — full access */
 const ADMIN_NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
+  { label: 'Dashboard',  path: '/dashboard',                    icon: <House size={16} /> },
   {
-    label: 'Customers', icon: <UsersFour size={20} />, group: true,
+    label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
-      { label: 'Clients', path: '/crm'    },
-      { label: 'Leads',   path: '/leads'  },
-      { label: 'Deals',   path: '/deals'  },
+      { label: 'Clients', path: '/crm'   },
+      { label: 'Leads',   path: '/leads' },
+      { label: 'Deals',   path: '/deals' },
     ],
   },
   {
-    label: 'Work', icon: <CheckSquare size={20} />, group: true,
+    label: 'Work', icon: <CheckSquare size={16} />, group: true,
     subItems: [
       { label: 'Tasks',    path: '/tasks'    },
       { label: 'Calendar', path: '/calendar' },
     ],
   },
   {
-    label: 'People', icon: <Users size={20} />, group: true,
+    label: 'People', icon: <Users size={16} />, group: true,
     subItems: [
       { label: 'Team',        path: '/users'          },
       { label: 'Leave',       path: '/leave'          },
@@ -66,17 +61,17 @@ const ADMIN_NAV: NavItem[] = [
     ],
   },
   {
-    label: 'Finance', icon: <CurrencyDollar size={20} />, group: true,
+    label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
     subItems: [
       { label: 'Finance',   path: '/finance'   },
       { label: 'Reports',   path: '/reports'   },
       { label: 'Analytics', path: '/analytics' },
     ],
   },
-  { label: 'Amani Knowledge', path: '/aria-knowledge',               icon: <Brain size={20} />   },
-  { label: 'Inventory',       path: '/aria-knowledge?tab=inventory',  icon: <Package size={20} /> },
+  { label: 'Amani AI',  path: '/aria-knowledge',              icon: <Sparkle size={16} />  },
+  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
   {
-    label: 'Organization', icon: <Buildings size={20} />, group: true,
+    label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [
       { label: 'Structure', path: '/organization'          },
       { label: 'Settings',  path: '/organization-settings' },
@@ -84,26 +79,25 @@ const ADMIN_NAV: NavItem[] = [
   },
 ];
 
-/** Branch Manager — branch-scoped, no org settings */
 const BRANCH_MANAGER_NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
+  { label: 'Dashboard',  path: '/dashboard',                    icon: <House size={16} /> },
   {
-    label: 'Customers', icon: <UsersFour size={20} />, group: true,
+    label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
-      { label: 'Clients', path: '/crm'    },
-      { label: 'Leads',   path: '/leads'  },
-      { label: 'Deals',   path: '/deals'  },
+      { label: 'Clients', path: '/crm'   },
+      { label: 'Leads',   path: '/leads' },
+      { label: 'Deals',   path: '/deals' },
     ],
   },
   {
-    label: 'Work', icon: <CheckSquare size={20} />, group: true,
+    label: 'Work', icon: <CheckSquare size={16} />, group: true,
     subItems: [
       { label: 'Tasks',    path: '/tasks'    },
       { label: 'Calendar', path: '/calendar' },
     ],
   },
   {
-    label: 'People', icon: <Users size={20} />, group: true,
+    label: 'People', icon: <Users size={16} />, group: true,
     subItems: [
       { label: 'Team',        path: '/users'          },
       { label: 'Leave',       path: '/leave'          },
@@ -112,65 +106,63 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
     ],
   },
   {
-    label: 'Finance', icon: <CurrencyDollar size={20} />, group: true,
+    label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
     subItems: [
       { label: 'Finance',   path: '/finance'   },
       { label: 'Reports',   path: '/reports'   },
       { label: 'Analytics', path: '/analytics' },
     ],
   },
-  { label: 'Amani Knowledge', path: '/aria-knowledge',              icon: <Brain size={20} />   },
-  { label: 'Inventory',       path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> },
+  { label: 'Amani AI',  path: '/aria-knowledge',              icon: <Sparkle size={16} />  },
+  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
   {
-    label: 'Organization', icon: <Buildings size={20} />, group: true,
+    label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [{ label: 'Structure', path: '/organization' }],
   },
 ];
 
-/** Coordinator — dept-scoped, no org, limited finance */
 const COORDINATOR_NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
+  { label: 'Dashboard',  path: '/dashboard',                    icon: <House size={16} />    },
   {
-    label: 'Customers', icon: <UsersFour size={20} />, group: true,
+    label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
-      { label: 'Clients', path: '/crm'    },
-      { label: 'Leads',   path: '/leads'  },
-      { label: 'Deals',   path: '/deals'  },
+      { label: 'Clients', path: '/crm'   },
+      { label: 'Leads',   path: '/leads' },
+      { label: 'Deals',   path: '/deals' },
     ],
   },
   {
-    label: 'Work', icon: <CheckSquare size={20} />, group: true,
+    label: 'Work', icon: <CheckSquare size={16} />, group: true,
     subItems: [
       { label: 'Tasks',    path: '/tasks'    },
       { label: 'Calendar', path: '/calendar' },
     ],
   },
   {
-    label: 'People', icon: <Users size={20} />, group: true,
+    label: 'People', icon: <Users size={16} />, group: true,
     subItems: [
-      { label: 'Team',       path: '/users' },
-      { label: 'Leave',      path: '/leave' },
+      { label: 'Team',  path: '/users' },
+      { label: 'Leave', path: '/leave' },
     ],
   },
-  { label: 'Reports',   path: '/reports',   icon: <FileText size={20} />      },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> },
+  { label: 'Reports',   path: '/reports',                       icon: <FileText size={16} /> },
+  { label: 'Inventory', path: '/aria-knowledge?tab=inventory',  icon: <Package size={16} />  },
 ];
 
-/** Finance Manager — deal customers + full finance pillar */
 const FINANCE_MANAGER_NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
-  { label: 'Clients',   path: '/crm',       icon: <Briefcase size={20} /> },
-  { label: 'Deals',     path: '/deals',     icon: <Handshake size={20} /> },
+  { label: 'Dashboard', path: '/dashboard', icon: <House size={16} />       },
+  { label: 'Clients',   path: '/crm',       icon: <AddressBook size={16} /> },
+  { label: 'Deals',     path: '/deals',     icon: <Handshake size={16} />   },
   {
-    label: 'Work', icon: <CheckSquare size={20} />, group: true,
+    label: 'Work', icon: <CheckSquare size={16} />, group: true,
     subItems: [
       { label: 'Tasks',    path: '/tasks'    },
       { label: 'Calendar', path: '/calendar' },
     ],
   },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> },
+  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
   {
-    label: 'Finance', icon: <CurrencyDollar size={20} />, group: true,
+    label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
     subItems: [
       { label: 'Finance',   path: '/finance'   },
       { label: 'Reports',   path: '/reports'   },
@@ -179,20 +171,19 @@ const FINANCE_MANAGER_NAV: NavItem[] = [
   },
 ];
 
-/** HR Manager — full people pillar + CRM for hiring pipeline */
 const HR_MANAGER_NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
-  { label: 'Clients',   path: '/crm',       icon: <Briefcase size={20} /> },
+  { label: 'Dashboard',    path: '/dashboard',   icon: <House size={16} />         },
+  { label: 'Clients',      path: '/crm',         icon: <AddressBook size={16} />   },
   {
-    label: 'Work', icon: <CheckSquare size={20} />, group: true,
+    label: 'Work', icon: <CheckSquare size={16} />, group: true,
     subItems: [
       { label: 'Tasks',    path: '/tasks'    },
       { label: 'Calendar', path: '/calendar' },
     ],
   },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> },
+  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> },
   {
-    label: 'People', icon: <Users size={20} />, group: true,
+    label: 'People', icon: <Users size={16} />, group: true,
     subItems: [
       { label: 'Team',        path: '/users'          },
       { label: 'Leave',       path: '/leave'          },
@@ -200,47 +191,31 @@ const HR_MANAGER_NAV: NavItem[] = [
       { label: 'Complaints',  path: '/all-complaints' },
     ],
   },
+  { label: 'Org Structure', path: '/organization', icon: <TreeStructure size={16} /> },
 ];
 
-/** Employee / Intern — personal scope, view inventory */
 const EMPLOYEE_NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
-  { label: 'Clients',   path: '/crm',       icon: <Briefcase size={20} /> },
-  { label: 'Leads',     path: '/leads',     icon: <Target size={20} />    },
-  { label: 'Tasks',     path: '/tasks',     icon: <CheckSquare size={20} /> },
-  { label: 'Calendar',  path: '/calendar',  icon: <CalendarBlank size={20} /> },
-  { label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> },
-  { label: 'Leave',     path: '/leave',     icon: <Umbrella size={20} />  },
+  { label: 'Dashboard', path: '/dashboard',                     icon: <House size={16} />        },
+  { label: 'Clients',   path: '/crm',                          icon: <AddressBook size={16} />  },
+  { label: 'Leads',     path: '/leads',                        icon: <FunnelSimple size={16} /> },
+  { label: 'Tasks',     path: '/tasks',                        icon: <CheckSquare size={16} />  },
+  { label: 'Calendar',  path: '/calendar',                     icon: <CalendarBlank size={16} />},
+  { label: 'Inventory', path: '/aria-knowledge?tab=inventory',  icon: <Package size={16} />      },
+  { label: 'Leave',     path: '/leave',                        icon: <Airplane size={16} />     },
 ];
 
-// ─────────────────────────────────────────────────────────────────
-//  DEPARTMENT-FUNCTION → NAV
-// ─────────────────────────────────────────────────────────────────
-
-/**
- * Universal baseline every department member gets regardless of function:
- *   Dashboard · Clients (CRM for emails) · Work (Tasks + Calendar)
- *
- * Additional items layered on top per function:
- *   sales    → Leads, Deals, Inventory
- *   finance  → Deals, Finance group (Finance, Reports, Analytics)
- *   hr       → People group, Org Structure
- *   operations → already covered by baseline Work group
- */
 function navForDeptFunctions(functions: string[]): NavItem[] {
   const hasSales   = functions.includes('sales');
   const hasFinance = functions.includes('finance');
   const hasHr      = functions.includes('hr');
 
   const items: NavItem[] = [
-    { label: 'Dashboard', path: '/dashboard', icon: <House size={20} /> },
+    { label: 'Dashboard', path: '/dashboard', icon: <House size={16} /> },
   ];
 
-  // ── Customers block ──────────────────────────────────────────────
   if (hasSales) {
-    // Sales sees full customers: Clients + Leads + Deals
     items.push({
-      label: 'Customers', icon: <UsersFour size={20} />, group: true,
+      label: 'Customers', icon: <UsersThree size={16} />, group: true,
       subItems: [
         { label: 'Clients', path: '/crm'   },
         { label: 'Leads',   path: '/leads' },
@@ -248,32 +223,28 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
       ],
     });
   } else if (hasFinance) {
-    // Finance sees Clients + Deals (they work with paying clients)
     items.push({
-      label: 'Customers', icon: <UsersFour size={20} />, group: true,
+      label: 'Customers', icon: <UsersThree size={16} />, group: true,
       subItems: [
         { label: 'Clients', path: '/crm'   },
         { label: 'Deals',   path: '/deals' },
       ],
     });
   } else {
-    // Everyone else: Clients only (for email comms)
-    items.push({ label: 'Clients', path: '/crm', icon: <Briefcase size={20} /> });
+    items.push({ label: 'Clients', path: '/crm', icon: <AddressBook size={16} /> });
   }
 
-  // ── Work (universal baseline — Tasks + Calendar) ─────────────────
   items.push({
-    label: 'Work', icon: <CheckSquare size={20} />, group: true,
+    label: 'Work', icon: <CheckSquare size={16} />, group: true,
     subItems: [
       { label: 'Tasks',    path: '/tasks'    },
       { label: 'Calendar', path: '/calendar' },
     ],
   });
 
-  // ── Finance pillar ───────────────────────────────────────────────
   if (hasFinance) {
     items.push({
-      label: 'Finance', icon: <CurrencyDollar size={20} />, group: true,
+      label: 'Finance', icon: <ChartLineUp size={16} />, group: true,
       subItems: [
         { label: 'Finance', path: '/finance' },
         { label: 'Reports', path: '/reports' },
@@ -281,10 +252,9 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     });
   }
 
-  // ── HR pillar ────────────────────────────────────────────────────
   if (hasHr) {
     items.push({
-      label: 'People', icon: <Users size={20} />, group: true,
+      label: 'People', icon: <Users size={16} />, group: true,
       subItems: [
         { label: 'Team',        path: '/users'          },
         { label: 'Leave',       path: '/leave'          },
@@ -292,18 +262,13 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
         { label: 'Complaints',  path: '/all-complaints' },
       ],
     });
-    items.push({ label: 'Org Structure', path: '/organization', icon: <Buildings size={20} /> });
+    items.push({ label: 'Org Structure', path: '/organization', icon: <TreeStructure size={16} /> });
   }
 
-  // ── Inventory (universal — every department member can browse listings) ──
-  items.push({ label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={20} /> });
-
+  items.push({ label: 'Inventory', path: '/aria-knowledge?tab=inventory', icon: <Package size={16} /> });
   return items;
 }
 
-// ─────────────────────────────────────────────────────────────────
-//  ROLE → NAV MAP
-// ─────────────────────────────────────────────────────────────────
 function navForRole(role: string): NavItem[] {
   switch (role) {
     case 'Admin':
@@ -316,42 +281,52 @@ function navForRole(role: string): NavItem[] {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────
-//  COMPONENT
-// ─────────────────────────────────────────────────────────────────
+/* ─── tooltip helper ─────────────────────────────────────── */
+const Tooltip = ({ label }: { label: string }) => (
+  <div
+    className="absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-2 py-1 rounded-md text-xs font-medium whitespace-nowrap
+               opacity-0 group-hover/nav:opacity-100 pointer-events-none transition-opacity duration-150 z-50"
+    style={{
+      backgroundColor: 'var(--theme-tooltip-bg)',
+      color: 'var(--theme-text-primary)',
+      boxShadow: 'var(--theme-shadow)',
+      border: '1px solid var(--theme-border-strong)',
+    }}
+  >
+    {label}
+  </div>
+);
+
+/* ─── component ──────────────────────────────────────────── */
 export const NewSidebar: React.FC = () => {
   const { user } = useAuth();
   const [isExpanded, setIsExpanded] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     Customers: true, Work: true, People: true, Finance: true, Organization: false,
   });
-  const navigate = useNavigate();
-  const location = useLocation();
+  const navigate  = useNavigate();
+  const location  = useLocation();
 
-  // Fetch departments to resolve the current user's department functions
   const { data: allDepartments } = useApi<any[]>('/api/departments');
 
   const NAV_ITEMS = useMemo(() => {
     const role = user?.role || 'Employee';
-    // Admin / Branch Manager / etc. always get role-based nav
     if (['Admin', 'Organization Owner', 'Branch Manager', 'Finance Manager', 'HR Manager'].includes(role)) {
       return navForRole(role);
     }
     if (Array.isArray(allDepartments) && user?.id) {
-      // Method 1: user has a departmentId assigned on their profile → use that dept's functions
       if (user?.departmentId) {
-        const assignedDept = allDepartments.find((d: any) => d.id === user.departmentId);
-        if (assignedDept) {
-          const fns: string[] = Array.isArray(assignedDept.functions) ? assignedDept.functions : [];
+        const d = allDepartments.find((d: any) => d.id === user.departmentId);
+        if (d) {
+          const fns: string[] = Array.isArray(d.functions) ? d.functions : [];
           if (fns.length > 0) return navForDeptFunctions(fns);
         }
       }
-      // Method 2: user appears in any department's coordinatorIds (explicit designation)
-      const coordDept = allDepartments.find((d: any) =>
+      const coord = allDepartments.find((d: any) =>
         Array.isArray(d.coordinatorIds) && d.coordinatorIds.includes(user.id)
       );
-      if (coordDept) {
-        const fns: string[] = Array.isArray(coordDept.functions) ? coordDept.functions : [];
+      if (coord) {
+        const fns: string[] = Array.isArray(coord.functions) ? coord.functions : [];
         if (fns.length > 0) return navForDeptFunctions(fns);
       }
     }
@@ -371,10 +346,17 @@ export const NewSidebar: React.FC = () => {
 
   const isGroupActive = (subs?: SubItem[]) => subs?.some(s => isActive(s.path)) ?? false;
 
-  const btnStyle = (active: boolean) => ({
-    backgroundColor: active ? 'var(--theme-bg-active)' : 'transparent',
-    color:           active ? 'var(--theme-text-primary)' : 'var(--theme-text-secondary)',
+  /* active: accent-coloured text + very subtle tinted bg */
+  const itemCls = (active: boolean) =>
+    `w-full flex items-center rounded-md transition-all duration-150 select-none ${
+      isExpanded ? 'gap-2.5 px-2 py-1.5' : 'justify-center py-2'
+    }`;
+
+  const itemStyle = (active: boolean) => ({
+    backgroundColor: active ? 'var(--theme-nav-active-bg)' : 'transparent',
+    color: active ? 'var(--theme-nav-active-color)' : 'var(--theme-text-secondary)',
   });
+
   const onEnter = (e: React.MouseEvent<HTMLButtonElement>, active: boolean) => {
     if (!active) e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)';
   };
@@ -384,36 +366,43 @@ export const NewSidebar: React.FC = () => {
 
   return (
     <aside
-      className="flex flex-col h-full select-none"
+      className="flex flex-col h-full"
       style={{
-        width:    isExpanded ? 240 : 68,
-        minWidth: isExpanded ? 240 : 68,
+        width:    isExpanded ? 220 : 52,
+        minWidth: isExpanded ? 220 : 52,
         backgroundColor: 'var(--theme-bg-primary)',
         borderRight: '1px solid var(--theme-border)',
-        transition: 'width 300ms cubic-bezier(0.4,0,0.2,1), min-width 300ms cubic-bezier(0.4,0,0.2,1)',
+        transition: 'width 260ms cubic-bezier(0.4,0,0.2,1), min-width 260ms cubic-bezier(0.4,0,0.2,1)',
       }}
     >
-      {/* ── Logo / toggle ── */}
-      <div className="flex flex-col pt-3 pb-1">
-        <div className={`flex items-center w-full px-3 ${isExpanded ? 'justify-between' : 'justify-center'}`}>
-          {isExpanded && (
-            <span className="text-sm font-semibold tracking-wide pl-2 whitespace-nowrap"
-              style={{ color: 'var(--theme-text-primary)' }}>ABRE</span>
-          )}
-          <button
-            onClick={() => setIsExpanded(p => !p)}
-            className="flex items-center justify-center rounded-full transition-colors"
-            style={{ color: 'var(--theme-text-secondary)', width: 40, height: 40 }}
-            onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--theme-bg-active)'; }}
-            onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+      {/* ── Logo / toggle ─────────────────────────────── */}
+      <div className={`flex items-center h-14 px-2 shrink-0 ${isExpanded ? 'justify-between' : 'justify-center'}`}
+        style={{ borderBottom: '1px solid var(--theme-border)' }}
+      >
+        {isExpanded && (
+          <span
+            className="text-xs font-bold tracking-widest pl-1.5 whitespace-nowrap"
+            style={{ color: 'var(--theme-text-primary)', letterSpacing: '0.18em' }}
           >
-            <List size={22} />
-          </button>
-        </div>
+            ABRE
+          </span>
+        )}
+        <button
+          onClick={() => setIsExpanded(p => !p)}
+          className="flex items-center justify-center rounded-md transition-colors"
+          style={{ color: 'var(--theme-text-secondary)', width: 32, height: 32 }}
+          onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)'; e.currentTarget.style.color = 'var(--theme-text-primary)'; }}
+          onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = 'var(--theme-text-secondary)'; }}
+        >
+          <List size={16} />
+        </button>
       </div>
 
-      {/* ── Nav items ── */}
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 mt-2 space-y-0.5" style={{ scrollbarWidth: 'none' }}>
+      {/* ── Nav ──────────────────────────────────────── */}
+      <nav
+        className="flex-1 overflow-y-auto overflow-x-hidden py-2 px-2 space-y-0.5"
+        style={{ scrollbarWidth: 'none' }}
+      >
         {NAV_ITEMS.map(item => {
 
           /* ── GROUP ── */
@@ -422,60 +411,58 @@ export const NewSidebar: React.FC = () => {
             const grpActive = isGroupActive(item.subItems);
 
             return (
-              <div key={item.label} className="relative group">
-                {/* Group header button */}
-                <button
-                  onClick={() => isExpanded ? toggleGroup(item.label) : navigate(item.subItems![0].path)}
-                  className={`w-full flex items-center rounded-full transition-colors duration-150 ${
-                    isExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center py-2.5'
-                  }`}
-                  style={btnStyle(!isExpanded && grpActive)}
-                  onMouseEnter={e => onEnter(e, !isExpanded && grpActive)}
-                  onMouseLeave={e => onLeave(e, !isExpanded && grpActive)}
-                >
-                  <span className="shrink-0 flex items-center justify-center" style={{ width: 20 }}>
-                    {item.icon}
-                  </span>
-                  {isExpanded && (
-                    <>
-                      <span className="flex-1 text-left text-xs font-semibold uppercase tracking-wider truncate"
-                        style={{ color: 'var(--theme-text-secondary)', opacity: 0.6 }}>
-                        {item.label}
-                      </span>
-                      <span style={{ color: 'var(--theme-text-secondary)' }}>
-                        {open ? <CaretDown size={12} /> : <CaretRight size={12} />}
-                      </span>
-                    </>
-                  )}
-                </button>
+              <div key={item.label}>
+                {/* section label / toggle */}
+                <div className="relative group/nav">
+                  <button
+                    onClick={() => isExpanded ? toggleGroup(item.label) : navigate(item.subItems![0].path)}
+                    className={itemCls(!isExpanded && grpActive)}
+                    style={
+                      isExpanded
+                        ? { color: 'var(--theme-text-dim)', backgroundColor: 'transparent' }
+                        : itemStyle(!isExpanded && grpActive)
+                    }
+                    onMouseEnter={e => { if (!(!isExpanded && grpActive)) e.currentTarget.style.backgroundColor = 'var(--theme-bg-hover)'; }}
+                    onMouseLeave={e => { if (!(!isExpanded && grpActive)) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                  >
+                    <span className="shrink-0 flex items-center" style={{ width: 16 }}>
+                      {item.icon}
+                    </span>
+                    {isExpanded && (
+                      <>
+                        <span
+                          className="flex-1 text-left truncate"
+                          style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}
+                        >
+                          {item.label}
+                        </span>
+                        <span style={{ opacity: 0.5 }}>
+                          {open ? <CaretDown size={10} /> : <CaretRight size={10} />}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                  {!isExpanded && <Tooltip label={item.label} />}
+                </div>
 
-                {/* Sub-items (expanded sidebar only) */}
+                {/* sub-items */}
                 {isExpanded && open && (
-                  <div className="ml-4 mt-0.5 space-y-0.5">
+                  <div className="mt-0.5 mb-1 space-y-0.5">
                     {item.subItems.map(sub => {
                       const active = isActive(sub.path);
                       return (
                         <button
                           key={sub.path}
                           onClick={() => navigate(sub.path)}
-                          className="w-full flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium transition-colors"
-                          style={btnStyle(active)}
+                          className="w-full flex items-center gap-2 pl-7 pr-2 py-1.5 rounded-md text-sm transition-all duration-150"
+                          style={itemStyle(active)}
                           onMouseEnter={e => onEnter(e, active)}
                           onMouseLeave={e => onLeave(e, active)}
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${active ? 'bg-current' : 'opacity-0'}`} />
                           {sub.label}
                         </button>
                       );
                     })}
-                  </div>
-                )}
-
-                {/* Collapsed tooltip */}
-                {!isExpanded && (
-                  <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50"
-                    style={{ backgroundColor: 'var(--theme-tooltip-bg)', color: 'var(--theme-text-primary)', boxShadow: 'var(--theme-shadow)' }}>
-                    {item.label}
                   </div>
                 )}
               </div>
@@ -485,57 +472,60 @@ export const NewSidebar: React.FC = () => {
           /* ── FLAT ITEM ── */
           const active = item.path ? isActive(item.path) : false;
           return (
-            <div key={item.label} className="relative group">
+            <div key={item.label} className="relative group/nav">
               <button
                 onClick={() => item.path && navigate(item.path)}
-                className={`w-full flex items-center rounded-full transition-colors duration-150 ${
-                  isExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center py-2.5'
-                }`}
-                style={btnStyle(active)}
+                className={itemCls(active)}
+                style={itemStyle(active)}
                 onMouseEnter={e => onEnter(e, active)}
                 onMouseLeave={e => onLeave(e, active)}
               >
-                <span className="shrink-0 flex items-center justify-center" style={{ width: 20 }}>
+                <span className="shrink-0 flex items-center" style={{ width: 16 }}>
                   {item.icon}
                 </span>
                 {isExpanded && (
                   <span className="flex-1 text-left text-sm font-medium truncate">{item.label}</span>
                 )}
               </button>
-              {!isExpanded && (
-                <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50"
-                  style={{ backgroundColor: 'var(--theme-tooltip-bg)', color: 'var(--theme-text-primary)', boxShadow: 'var(--theme-shadow)' }}>
-                  {item.label}
-                </div>
-              )}
+              {!isExpanded && <Tooltip label={item.label} />}
             </div>
           );
         })}
       </nav>
 
-      {/* ── Settings footer ── */}
-      <div className="px-2 pb-4 pt-2" style={{ borderTop: '1px solid var(--theme-border)' }}>
-        <div className="relative group">
+      {/* ── Footer ───────────────────────────────────── */}
+      <div className="px-2 pt-2 pb-3 shrink-0" style={{ borderTop: '1px solid var(--theme-border)' }}>
+
+        {/* User info (expanded only) */}
+        {isExpanded && user && (
+          <div className="flex items-center gap-2 px-2 py-2 mb-1">
+            <UserAvatar name={user.name} avatar={(user as any).avatar} size="sm" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium truncate" style={{ color: 'var(--theme-text-primary)' }}>
+                {user.name}
+              </p>
+              <p className="text-xs truncate" style={{ color: 'var(--theme-text-dim)', fontSize: '11px' }}>
+                {user.role}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Settings */}
+        <div className="relative group/nav">
           <button
             onClick={() => navigate('/profile')}
-            className={`w-full flex items-center rounded-full transition-colors duration-150 ${
-              isExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center py-2.5'
-            }`}
-            style={btnStyle(isActive('/profile'))}
+            className={itemCls(isActive('/profile'))}
+            style={itemStyle(isActive('/profile'))}
             onMouseEnter={e => onEnter(e, isActive('/profile'))}
             onMouseLeave={e => onLeave(e, isActive('/profile'))}
           >
-            <span className="shrink-0 flex items-center justify-center" style={{ width: 20 }}>
-              <GearSix size={20} />
+            <span className="shrink-0 flex items-center" style={{ width: 16 }}>
+              <GearSix size={16} />
             </span>
             {isExpanded && <span className="flex-1 text-left text-sm font-medium truncate">Settings</span>}
           </button>
-          {!isExpanded && (
-            <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50"
-              style={{ backgroundColor: 'var(--theme-tooltip-bg)', color: 'var(--theme-text-primary)', boxShadow: 'var(--theme-shadow)' }}>
-              Settings
-            </div>
-          )}
+          {!isExpanded && <Tooltip label="Settings" />}
         </div>
       </div>
     </aside>

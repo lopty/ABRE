@@ -120,6 +120,8 @@
   --theme-error: #f28b82;
   --theme-unread-bg: rgba(138,180,248,0.06);
   --theme-notif-badge-border: #131314;
+  --theme-nav-active-bg: rgba(138,180,248,0.09);
+  --theme-nav-active-color: #8ab4f8;
 }
 
 /* ============================================= */
@@ -214,6 +216,8 @@ html.light {
   --theme-error: #d93025;
   --theme-unread-bg: rgba(26,115,232,0.06);
   --theme-notif-badge-border: #FFFFFF;
+  --theme-nav-active-bg: rgba(26,115,232,0.08);
+  --theme-nav-active-color: #1a73e8;
 }
 
 /* ============================================= */
