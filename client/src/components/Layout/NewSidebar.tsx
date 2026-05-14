@@ -315,17 +315,22 @@ export const NewSidebar: React.FC = () => {
     if (['Admin', 'Organization Owner', 'Branch Manager', 'Finance Manager', 'HR Manager'].includes(role)) {
       return navForRole(role);
     }
-    // Scan ALL departments for this user appearing as a coordinator
-    // (more robust than relying solely on user.departmentId)
     if (Array.isArray(allDepartments) && user?.id) {
+      // Method 1: user has a departmentId assigned on their profile → use that dept's functions
+      if (user?.departmentId) {
+        const assignedDept = allDepartments.find((d: any) => d.id === user.departmentId);
+        if (assignedDept) {
+          const fns: string[] = Array.isArray(assignedDept.functions) ? assignedDept.functions : [];
+          if (fns.length > 0) return navForDeptFunctions(fns);
+        }
+      }
+      // Method 2: user appears in any department's coordinatorIds (explicit designation)
       const coordDept = allDepartments.find((d: any) =>
         Array.isArray(d.coordinatorIds) && d.coordinatorIds.includes(user.id)
       );
       if (coordDept) {
         const fns: string[] = Array.isArray(coordDept.functions) ? coordDept.functions : [];
-        if (fns.length > 0) {
-          return navForDeptFunctions(fns);
-        }
+        if (fns.length > 0) return navForDeptFunctions(fns);
       }
     }
     return navForRole(role);
