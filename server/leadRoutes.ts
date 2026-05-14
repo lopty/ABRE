@@ -1,7 +1,20 @@
 import { Router } from 'express';
 import { db } from './db';
-import { eq, and, isNull } from 'drizzle-orm';
+import { eq, and, isNull, inArray } from 'drizzle-orm';
 import { leads, clients, users, insertLeadSchema, LOST_REASON_VALUES } from '@shared/schema';
+
+const LEAD_FULL_ACCESS = ['Admin', 'Organization Owner', 'Administrator', 'Finance Manager', 'HR Manager', 'Super Admin'];
+
+async function getLeadScopedUserIds(user: any): Promise<string[] | null> {
+  if (LEAD_FULL_ACCESS.includes(user.role)) return null;
+  const orgUsers = await db.select({ id: users.id, branchId: users.branchId, departmentId: users.departmentId })
+    .from(users).where(eq(users.organizationId, user.organizationId));
+  if (user.role === 'Branch Manager')
+    return orgUsers.filter((u: any) => u.branchId === user.branchId).map((u: any) => u.id);
+  if (user.role === 'Coordinator')
+    return orgUsers.filter((u: any) => u.departmentId === user.departmentId).map((u: any) => u.id);
+  return [user.id];
+}
 
 const router = Router();
 
@@ -31,6 +44,12 @@ router.get('/', async (req: any, res) => {
 
     if (clientId) {
       conditions.push(eq(leads.clientId, clientId as string));
+    }
+
+    const scopedIds = await getLeadScopedUserIds(req.user);
+    if (scopedIds !== null) {
+      if (scopedIds.length === 0) return res.json([]);
+      conditions.push(inArray(leads.assignedUserId, scopedIds));
     }
 
     const results = await db

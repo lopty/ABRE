@@ -66,6 +66,20 @@ import { telegramBot } from "./telegramBot";
 import { telegramAccounts, userProfiles, ariaEmployeeEngagements, ariaEngagementMessages, tasks, userNotifications } from "@shared/schema";
 import { notificationService } from "./notificationService";
 
+// ─── Branch-scoped filtering helper ──────────────────────────────────────────
+const BRANCH_FULL_ACCESS = ['Admin', 'Organization Owner', 'Administrator', 'Finance Manager', 'HR Manager', 'Super Admin'];
+async function getBranchScopedUserIds(user: any): Promise<string[] | null> {
+  if (BRANCH_FULL_ACCESS.includes(user.role)) return null; // null = no filter
+  const orgUsers = await db.select({ id: users.id, branchId: users.branchId, departmentId: users.departmentId })
+    .from(users).where(eq(users.organizationId, user.organizationId));
+  if (user.role === 'Branch Manager')
+    return orgUsers.filter((u: any) => u.branchId === user.branchId).map((u: any) => u.id);
+  if (user.role === 'Coordinator')
+    return orgUsers.filter((u: any) => u.departmentId === user.departmentId).map((u: any) => u.id);
+  return [user.id];
+}
+// ─────────────────────────────────────────────────────────────────────────────
+
 // JWT secret must be set in environment - fail fast if missing
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
@@ -12587,6 +12601,11 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (stage) conditions.push(eq(deals.stage, stage as string));
       if (assignedUserId) conditions.push(eq(deals.assignedUserId, assignedUserId as string));
       if (industry) conditions.push(sql`deals.industry = ${industry as string}`);
+      const scopedIds = await getBranchScopedUserIds(user);
+      if (scopedIds !== null) {
+        if (scopedIds.length === 0) return res.json([]);
+        conditions.push(inArray(deals.assignedUserId, scopedIds));
+      }
       const items = await db.select().from(deals).where(and(...conditions)).orderBy(desc(deals.createdAt));
       res.json(items);
     } catch (error) {
@@ -12754,7 +12773,18 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.get('/api/commissions', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const items = await db.select().from(commissions).where(eq(commissions.organizationId, user.organizationId)).orderBy(desc(commissions.createdAt));
+      let commConditions: any[] = [eq(commissions.organizationId, user.organizationId)];
+      const scopedIds = await getBranchScopedUserIds(user);
+      if (scopedIds !== null) {
+        if (scopedIds.length === 0) return res.json([]);
+        const scopedDeals = await db.select({ id: deals.id })
+          .from(deals)
+          .where(and(eq(deals.organizationId, user.organizationId), inArray(deals.assignedUserId, scopedIds)));
+        const scopedDealIds = scopedDeals.map(d => d.id);
+        if (scopedDealIds.length === 0) return res.json([]);
+        commConditions.push(inArray(commissions.dealId, scopedDealIds));
+      }
+      const items = await db.select().from(commissions).where(and(...commConditions)).orderBy(desc(commissions.createdAt));
       res.json(items);
     } catch (error) {
       console.error('Get commissions error:', error);
@@ -12828,7 +12858,18 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.get('/api/commissions/summary', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const allCommissions = await db.select().from(commissions).where(eq(commissions.organizationId, user.organizationId));
+      let summaryConditions: any[] = [eq(commissions.organizationId, user.organizationId)];
+      const scopedIds = await getBranchScopedUserIds(user);
+      if (scopedIds !== null && scopedIds.length > 0) {
+        const scopedDeals = await db.select({ id: deals.id })
+          .from(deals)
+          .where(and(eq(deals.organizationId, user.organizationId), inArray(deals.assignedUserId, scopedIds)));
+        const scopedDealIds = scopedDeals.map(d => d.id);
+        if (scopedDealIds.length > 0) summaryConditions.push(inArray(commissions.dealId, scopedDealIds));
+      } else if (scopedIds !== null && scopedIds.length === 0) {
+        return res.json({ totalExpected: 0, totalInvoiced: 0, totalPaid: 0, count: 0 });
+      }
+      const allCommissions = await db.select().from(commissions).where(and(...summaryConditions));
       const summary = {
         totalExpected: 0, totalInvoiced: 0, totalPaid: 0, count: allCommissions.length,
       };
@@ -13212,8 +13253,18 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.get('/api/expenses', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
+      let expConditions: any[] = [eq(expenses.organizationId, user.organizationId)];
+      const scopedIds = await getBranchScopedUserIds(user);
+      if (scopedIds !== null) {
+        if (scopedIds.length === 0) return res.json([]);
+        if (user.role === 'Branch Manager' && user.branchId) {
+          expConditions.push(eq(expenses.branchId, user.branchId));
+        } else {
+          expConditions.push(inArray(expenses.createdByUserId, scopedIds));
+        }
+      }
       const items = await db.select().from(expenses)
-        .where(eq(expenses.organizationId, user.organizationId))
+        .where(and(...expConditions))
         .orderBy(desc(expenses.date));
       res.json(items);
     } catch (error) {
