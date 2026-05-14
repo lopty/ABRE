@@ -588,8 +588,8 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
             {showCommissionForm && <CommissionForm dealId={dealId} onDone={() => setShowCommissionForm(false)} />}
           </div>
 
-          {/* RERA Legal Forms */}
-          {(dealIndustry === 'real_estate' || !deal.industry) && (
+          {/* RERA Legal Forms — sales only (secondary market & off-plan) */}
+          {dealIndustry === 'real_estate' && (activeDealType === 'secondary_market' || activeDealType === 'off_plan') && (
             <div>
               <label className={label} style={{ color: '#f59e0b' }}>RERA Legal Forms</label>
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.04] p-4 space-y-3">
