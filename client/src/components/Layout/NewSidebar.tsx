@@ -275,9 +275,8 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     items.push({
       label: 'Finance', icon: <CurrencyDollar size={20} />, group: true,
       subItems: [
-        { label: 'Finance',   path: '/finance'   },
-        { label: 'Reports',   path: '/reports'   },
-        { label: 'Analytics', path: '/analytics' },
+        { label: 'Finance', path: '/finance' },
+        { label: 'Reports', path: '/reports' },
       ],
     });
   }
