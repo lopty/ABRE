@@ -171,7 +171,7 @@ export default function AriaKnowledgeBase() {
     }
   }, [branchIndustry, tabs.length]);
 
-  const isManager = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
+  const isManager = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator', 'HR Manager', 'Finance Manager'].includes(user?.role || '');
 
   if (!isManager) {
     return (

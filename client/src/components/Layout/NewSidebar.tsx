@@ -195,14 +195,13 @@ const HR_MANAGER_NAV: NavItem[] = [
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard',                     icon: <House size={16} />        },
-  { label: 'Clients',   path: '/crm',                          icon: <AddressBook size={16} />  },
-  { label: 'Deals',     path: '/deals',                        icon: <Handshake size={16} />    },
-  { label: 'Tasks',     path: '/tasks',                        icon: <CheckSquare size={16} />  },
-  { label: 'Calendar',  path: '/calendar',                     icon: <CalendarBlank size={16} />},
-  { label: 'Documents', path: '/documents',      icon: <FileDashed size={16} /> },
-  { label: 'Amani AI',  path: '/aria-knowledge', icon: <Sparkle size={16} />    },
-  { label: 'Leave',     path: '/leave',          icon: <Airplane size={16} />   },
+  { label: 'Dashboard', path: '/dashboard', icon: <House size={16} />         },
+  { label: 'Clients',   path: '/crm',       icon: <AddressBook size={16} />   },
+  { label: 'Deals',     path: '/deals',     icon: <Handshake size={16} />     },
+  { label: 'Tasks',     path: '/tasks',     icon: <CheckSquare size={16} />   },
+  { label: 'Calendar',  path: '/calendar',  icon: <CalendarBlank size={16} /> },
+  { label: 'Documents', path: '/documents', icon: <FileDashed size={16} />    },
+  { label: 'Leave',     path: '/leave',     icon: <Airplane size={16} />      },
 ];
 
 function navForDeptFunctions(functions: string[]): NavItem[] {
