@@ -1172,6 +1172,68 @@ Reply to: ${email}
     }
   });
 
+  // Personal email signature & ARIA auto-reply settings
+  app.get('/api/profile/signature', authenticateToken, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      res.json({
+        personalSigEnabled: (user as any).personalSigEnabled || false,
+        personalSigCompanyName: (user as any).personalSigCompanyName || '',
+        personalSigSocialLinkedin: (user as any).personalSigSocialLinkedin || '',
+        personalSigSocialInstagram: (user as any).personalSigSocialInstagram || '',
+        personalSigSocialFacebook: (user as any).personalSigSocialFacebook || '',
+        personalSigSocialTwitter: (user as any).personalSigSocialTwitter || '',
+        personalSigSocialYoutube: (user as any).personalSigSocialYoutube || '',
+        personalAriaAutoReplyEnabled: (user as any).personalAriaAutoReplyEnabled || false,
+        personalAriaAutoReplyMinutes: (user as any).personalAriaAutoReplyMinutes || 30,
+        personalAriaBizHoursStart: (user as any).personalAriaBizHoursStart || '09:00',
+        personalAriaBizHoursEnd: (user as any).personalAriaBizHoursEnd || '18:00',
+        personalAriaBizTimezone: (user as any).personalAriaBizTimezone || 'Asia/Dubai',
+        personalAriaBizDays: (user as any).personalAriaBizDays || ['monday','tuesday','wednesday','thursday','friday'],
+      });
+    } catch (error) {
+      console.error('Get profile signature error:', error);
+      res.status(500).json({ message: 'Failed to get signature settings' });
+    }
+  });
+
+  app.put('/api/profile/signature', authenticateToken, async (req, res) => {
+    try {
+      const {
+        personalSigEnabled, personalSigCompanyName,
+        personalSigSocialLinkedin, personalSigSocialInstagram, personalSigSocialFacebook,
+        personalSigSocialTwitter, personalSigSocialYoutube,
+        personalAriaAutoReplyEnabled, personalAriaAutoReplyMinutes,
+        personalAriaBizHoursStart, personalAriaBizHoursEnd, personalAriaBizTimezone, personalAriaBizDays,
+      } = req.body;
+
+      const updates: Record<string, any> = {};
+      if (personalSigEnabled !== undefined) updates.personalSigEnabled = personalSigEnabled;
+      if (personalSigCompanyName !== undefined) updates.personalSigCompanyName = personalSigCompanyName;
+      if (personalSigSocialLinkedin !== undefined) updates.personalSigSocialLinkedin = personalSigSocialLinkedin;
+      if (personalSigSocialInstagram !== undefined) updates.personalSigSocialInstagram = personalSigSocialInstagram;
+      if (personalSigSocialFacebook !== undefined) updates.personalSigSocialFacebook = personalSigSocialFacebook;
+      if (personalSigSocialTwitter !== undefined) updates.personalSigSocialTwitter = personalSigSocialTwitter;
+      if (personalSigSocialYoutube !== undefined) updates.personalSigSocialYoutube = personalSigSocialYoutube;
+      if (personalAriaAutoReplyEnabled !== undefined) updates.personalAriaAutoReplyEnabled = personalAriaAutoReplyEnabled;
+      if (personalAriaAutoReplyMinutes !== undefined) updates.personalAriaAutoReplyMinutes = personalAriaAutoReplyMinutes;
+      if (personalAriaBizHoursStart !== undefined) updates.personalAriaBizHoursStart = personalAriaBizHoursStart;
+      if (personalAriaBizHoursEnd !== undefined) updates.personalAriaBizHoursEnd = personalAriaBizHoursEnd;
+      if (personalAriaBizTimezone !== undefined) updates.personalAriaBizTimezone = personalAriaBizTimezone;
+      if (personalAriaBizDays !== undefined) updates.personalAriaBizDays = personalAriaBizDays;
+
+      if (Object.keys(updates).length === 0) return res.status(400).json({ message: 'No fields to update' });
+
+      const updated = await storage.updateUser(req.user.id, updates);
+      if (!updated) return res.status(404).json({ message: 'User not found' });
+      res.json({ message: 'Signature settings saved' });
+    } catch (error) {
+      console.error('Update profile signature error:', error);
+      res.status(500).json({ message: 'Failed to save signature settings' });
+    }
+  });
+
   // Personal Profile Management for AI Assistant
   app.get('/api/profile/personal', authenticateToken, async (req, res) => {
     try {

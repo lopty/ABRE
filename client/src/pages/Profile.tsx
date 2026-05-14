@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Camera, Save, X, Sun, Moon } from 'lucide-react';
+import { Camera, Save, X, Sun, Moon, Mail, Bot } from 'lucide-react';
 import ConnectedApps from '../components/ConnectedApps';
 
 const Profile: React.FC = () => {
@@ -45,6 +45,84 @@ const Profile: React.FC = () => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
+
+  const [sigForm, setSigForm] = useState({
+    personalSigEnabled: false,
+    personalSigCompanyName: '',
+    personalSigSocialLinkedin: '',
+    personalSigSocialInstagram: '',
+    personalSigSocialFacebook: '',
+    personalSigSocialTwitter: '',
+    personalSigSocialYoutube: '',
+  });
+  const [ariaForm, setAriaForm] = useState({
+    personalAriaAutoReplyEnabled: false,
+    personalAriaAutoReplyMinutes: 30,
+    personalAriaBizHoursStart: '09:00',
+    personalAriaBizHoursEnd: '18:00',
+    personalAriaBizTimezone: 'Asia/Dubai',
+    personalAriaBizDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] as string[],
+  });
+  const [isSavingSig, setIsSavingSig] = useState(false);
+  const [isSavingAria, setIsSavingAria] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    fetch('/api/profile/signature', { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((d) => {
+        setSigForm({
+          personalSigEnabled: d.personalSigEnabled || false,
+          personalSigCompanyName: d.personalSigCompanyName || '',
+          personalSigSocialLinkedin: d.personalSigSocialLinkedin || '',
+          personalSigSocialInstagram: d.personalSigSocialInstagram || '',
+          personalSigSocialFacebook: d.personalSigSocialFacebook || '',
+          personalSigSocialTwitter: d.personalSigSocialTwitter || '',
+          personalSigSocialYoutube: d.personalSigSocialYoutube || '',
+        });
+        setAriaForm({
+          personalAriaAutoReplyEnabled: d.personalAriaAutoReplyEnabled || false,
+          personalAriaAutoReplyMinutes: d.personalAriaAutoReplyMinutes || 30,
+          personalAriaBizHoursStart: d.personalAriaBizHoursStart || '09:00',
+          personalAriaBizHoursEnd: d.personalAriaBizHoursEnd || '18:00',
+          personalAriaBizTimezone: d.personalAriaBizTimezone || 'Asia/Dubai',
+          personalAriaBizDays: d.personalAriaBizDays || ['monday','tuesday','wednesday','thursday','friday'],
+        });
+      })
+      .catch(() => {});
+  }, [token]);
+
+  const handleSaveSignature = async () => {
+    try {
+      setIsSavingSig(true);
+      await fetch('/api/profile/signature', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(sigForm),
+      });
+      toast.success('Email signature saved');
+    } catch {
+      toast.error('Failed to save signature');
+    } finally {
+      setIsSavingSig(false);
+    }
+  };
+
+  const handleSaveAria = async () => {
+    try {
+      setIsSavingAria(true);
+      await fetch('/api/profile/signature', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(ariaForm),
+      });
+      toast.success('Auto-reply settings saved');
+    } catch {
+      toast.error('Failed to save auto-reply settings');
+    } finally {
+      setIsSavingAria(false);
+    }
+  };
 
   const { data: organization } = useApi('/api/organization');
   const { data: branches } = useApi('/api/branches');
@@ -479,6 +557,190 @@ const Profile: React.FC = () => {
                   <Sun style={{ height: '16px', width: '16px' }} />
                 </div>
               </div>
+            </div>
+          </section>
+
+          {/* Email Signature */}
+          <section style={{ marginBottom: '48px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Mail style={{ width: '14px', height: '14px', color: '#52525b' }} />
+                <h3 style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em', margin: 0 }}>Email Signature</h3>
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                <span style={{ fontSize: '11px', color: '#52525b' }}>{sigForm.personalSigEnabled ? 'Enabled' : 'Disabled'}</span>
+                <div
+                  onClick={() => setSigForm(p => ({ ...p, personalSigEnabled: !p.personalSigEnabled }))}
+                  style={{ position: 'relative', width: '40px', height: '22px', borderRadius: '11px', backgroundColor: sigForm.personalSigEnabled ? '#9333ea' : '#27272a', cursor: 'pointer', transition: 'background 0.2s', flexShrink: 0 }}
+                >
+                  <div style={{ position: 'absolute', top: '2px', left: sigForm.personalSigEnabled ? '20px' : '2px', width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#ffffff', transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.4)' }} />
+                </div>
+              </label>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px 32px', marginBottom: '16px' }}>
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em' }}>Company / Branch Display Name</label>
+                <input
+                  type="text"
+                  value={sigForm.personalSigCompanyName}
+                  onChange={(e) => setSigForm(p => ({ ...p, personalSigCompanyName: e.target.value }))}
+                  placeholder="e.g. Al Basel Real Estate"
+                  style={{ marginTop: '8px', width: '100%', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.02)', color: '#a1a1aa', fontSize: '13px', fontWeight: 500, outline: 'none', boxSizing: 'border-box' }}
+                />
+              </div>
+              {[
+                { key: 'personalSigSocialLinkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/in/...' },
+                { key: 'personalSigSocialInstagram', label: 'Instagram', placeholder: 'https://instagram.com/...' },
+                { key: 'personalSigSocialFacebook', label: 'Facebook', placeholder: 'https://facebook.com/...' },
+                { key: 'personalSigSocialTwitter', label: 'X (Twitter)', placeholder: 'https://x.com/...' },
+                { key: 'personalSigSocialYoutube', label: 'YouTube', placeholder: 'https://youtube.com/...' },
+              ].map(({ key, label, placeholder }) => (
+                <div key={key}>
+                  <label style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em' }}>{label}</label>
+                  <input
+                    type="text"
+                    value={(sigForm as any)[key]}
+                    onChange={(e) => setSigForm(p => ({ ...p, [key]: e.target.value }))}
+                    placeholder={placeholder}
+                    style={{ marginTop: '8px', width: '100%', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.02)', color: '#a1a1aa', fontSize: '13px', fontWeight: 500, outline: 'none', boxSizing: 'border-box' }}
+                  />
+                </div>
+              ))}
+            </div>
+            {sigForm.personalSigEnabled && (
+              <div style={{ padding: '20px', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.01)', marginBottom: '16px' }}>
+                <p style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em', marginBottom: '12px' }}>Preview</p>
+                <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', padding: '20px' }}>
+                  <p style={{ margin: '0 0 8px', fontSize: '13px', color: '#333' }}>Best regards,</p>
+                  <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '2px solid #9333ea' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#111' }}>{user?.name || 'Your Name'}</div>
+                    {(user as any)?.jobTitle && <div style={{ fontSize: '12px', color: '#666', marginTop: '2px' }}>{(user as any).jobTitle}</div>}
+                    {sigForm.personalSigCompanyName && <div style={{ fontSize: '13px', fontWeight: 700, color: '#9333ea', marginTop: '3px' }}>{sigForm.personalSigCompanyName}</div>}
+                    <div style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                      {sigForm.personalSigSocialLinkedin && <a href="#" style={{ fontSize: '12px', color: '#9333ea', textDecoration: 'none' }}>LinkedIn</a>}
+                      {sigForm.personalSigSocialInstagram && <a href="#" style={{ fontSize: '12px', color: '#9333ea', textDecoration: 'none' }}>Instagram</a>}
+                      {sigForm.personalSigSocialFacebook && <a href="#" style={{ fontSize: '12px', color: '#9333ea', textDecoration: 'none' }}>Facebook</a>}
+                      {sigForm.personalSigSocialTwitter && <a href="#" style={{ fontSize: '12px', color: '#9333ea', textDecoration: 'none' }}>X (Twitter)</a>}
+                      {sigForm.personalSigSocialYoutube && <a href="#" style={{ fontSize: '12px', color: '#9333ea', textDecoration: 'none' }}>YouTube</a>}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                onClick={handleSaveSignature}
+                disabled={isSavingSig}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 24px', background: 'linear-gradient(135deg, #9333ea 0%, #7c3aed 100%)', color: '#ffffff', borderRadius: '10px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', border: '1px solid #a855f7', cursor: isSavingSig ? 'not-allowed' : 'pointer', opacity: isSavingSig ? 0.6 : 1 }}
+              >
+                <Save style={{ width: '12px', height: '12px' }} />
+                {isSavingSig ? 'Saving...' : 'Save Signature'}
+              </button>
+            </div>
+          </section>
+
+          {/* ARIA Auto-Reply */}
+          <section style={{ marginBottom: '48px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Bot style={{ width: '14px', height: '14px', color: '#52525b' }} />
+                <h3 style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em', margin: 0 }}>ARIA Auto-Reply</h3>
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                <span style={{ fontSize: '11px', color: '#52525b' }}>{ariaForm.personalAriaAutoReplyEnabled ? 'Enabled' : 'Disabled'}</span>
+                <div
+                  onClick={() => setAriaForm(p => ({ ...p, personalAriaAutoReplyEnabled: !p.personalAriaAutoReplyEnabled }))}
+                  style={{ position: 'relative', width: '40px', height: '22px', borderRadius: '11px', backgroundColor: ariaForm.personalAriaAutoReplyEnabled ? '#9333ea' : '#27272a', cursor: 'pointer', transition: 'background 0.2s', flexShrink: 0 }}
+                >
+                  <div style={{ position: 'absolute', top: '2px', left: ariaForm.personalAriaAutoReplyEnabled ? '20px' : '2px', width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#ffffff', transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.4)' }} />
+                </div>
+              </label>
+            </div>
+            <div style={{ padding: '14px 16px', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.01)', marginBottom: '16px', fontSize: '12px', color: '#52525b', lineHeight: 1.6 }}>
+              ARIA will automatically reply to incoming emails outside your business hours using CRM context and conversation history.
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px 32px', marginBottom: '16px' }}>
+              <div>
+                <label style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em' }}>Reply Delay</label>
+                <select
+                  value={ariaForm.personalAriaAutoReplyMinutes}
+                  onChange={(e) => setAriaForm(p => ({ ...p, personalAriaAutoReplyMinutes: parseInt(e.target.value) }))}
+                  style={{ marginTop: '8px', width: '100%', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.02)', color: '#a1a1aa', fontSize: '13px', fontWeight: 500, outline: 'none', appearance: 'none' as const }}
+                >
+                  <option value={5}>5 minutes</option>
+                  <option value={10}>10 minutes</option>
+                  <option value={15}>15 minutes</option>
+                  <option value={30}>30 minutes</option>
+                  <option value={60}>1 hour</option>
+                  <option value={120}>2 hours</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em' }}>Timezone</label>
+                <select
+                  value={ariaForm.personalAriaBizTimezone}
+                  onChange={(e) => setAriaForm(p => ({ ...p, personalAriaBizTimezone: e.target.value }))}
+                  style={{ marginTop: '8px', width: '100%', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.02)', color: '#a1a1aa', fontSize: '13px', fontWeight: 500, outline: 'none', appearance: 'none' as const }}
+                >
+                  <option value="Asia/Dubai">Dubai (GMT+4)</option>
+                  <option value="Asia/Riyadh">Riyadh (GMT+3)</option>
+                  <option value="Asia/Kolkata">India (GMT+5:30)</option>
+                  <option value="Europe/London">London (GMT+0/+1)</option>
+                  <option value="America/New_York">New York (GMT-5/-4)</option>
+                  <option value="America/Los_Angeles">Los Angeles (GMT-8/-7)</option>
+                  <option value="Asia/Shanghai">Shanghai (GMT+8)</option>
+                  <option value="Asia/Tokyo">Tokyo (GMT+9)</option>
+                  <option value="Australia/Sydney">Sydney (GMT+10/+11)</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em' }}>Hours Start</label>
+                <input
+                  type="time"
+                  value={ariaForm.personalAriaBizHoursStart}
+                  onChange={(e) => setAriaForm(p => ({ ...p, personalAriaBizHoursStart: e.target.value }))}
+                  style={{ marginTop: '8px', width: '100%', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.02)', color: '#a1a1aa', fontSize: '13px', fontWeight: 500, outline: 'none' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em' }}>Hours End</label>
+                <input
+                  type="time"
+                  value={ariaForm.personalAriaBizHoursEnd}
+                  onChange={(e) => setAriaForm(p => ({ ...p, personalAriaBizHoursEnd: e.target.value }))}
+                  style={{ marginTop: '8px', width: '100%', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.02)', color: '#a1a1aa', fontSize: '13px', fontWeight: 500, outline: 'none' }}
+                />
+              </div>
+            </div>
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em', display: 'block', marginBottom: '10px' }}>Business Days</label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(day => (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => setAriaForm(p => ({
+                      ...p,
+                      personalAriaBizDays: p.personalAriaBizDays.includes(day)
+                        ? p.personalAriaBizDays.filter(d => d !== day)
+                        : [...p.personalAriaBizDays, day],
+                    }))}
+                    style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', border: 'none', transition: 'all 0.15s', ...(ariaForm.personalAriaBizDays.includes(day) ? { backgroundColor: '#9333ea', color: '#fff' } : { backgroundColor: 'rgba(255,255,255,0.04)', color: '#52525b' }) }}
+                  >
+                    {day.charAt(0).toUpperCase() + day.slice(1, 3)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                onClick={handleSaveAria}
+                disabled={isSavingAria}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 24px', background: 'linear-gradient(135deg, #9333ea 0%, #7c3aed 100%)', color: '#ffffff', borderRadius: '10px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', border: '1px solid #a855f7', cursor: isSavingAria ? 'not-allowed' : 'pointer', opacity: isSavingAria ? 0.6 : 1 }}
+              >
+                <Save style={{ width: '12px', height: '12px' }} />
+                {isSavingAria ? 'Saving...' : 'Save Auto-Reply'}
+              </button>
             </div>
           </section>
 

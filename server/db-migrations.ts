@@ -397,6 +397,21 @@ export async function runMigrations() {
     `);
     await db.execute(sql`ALTER TABLE commissions ADD COLUMN IF NOT EXISTS external_agent_id UUID REFERENCES external_agents(id) ON DELETE SET NULL`);
 
+    // Personal email signature & ARIA auto-reply fields on users
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_sig_enabled BOOLEAN DEFAULT false`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_sig_company_name TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_sig_social_linkedin TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_sig_social_instagram TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_sig_social_facebook TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_sig_social_twitter TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_sig_social_youtube TEXT DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_aria_auto_reply_enabled BOOLEAN DEFAULT false`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_aria_auto_reply_minutes INTEGER DEFAULT 30`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_aria_biz_hours_start TEXT DEFAULT '09:00'`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_aria_biz_hours_end TEXT DEFAULT '18:00'`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_aria_biz_timezone TEXT DEFAULT 'Asia/Dubai'`);
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_aria_biz_days TEXT[] DEFAULT '{monday,tuesday,wednesday,thursday,friday}'`);
+
     // Branch-level branding & settings columns
     await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS company_display_name TEXT DEFAULT ''`);
     await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS email_signature_enabled BOOLEAN DEFAULT false`);

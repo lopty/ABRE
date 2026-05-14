@@ -156,6 +156,21 @@ export const users = pgTable("users", {
   emiratesId: text("emirates_id"),
   emiratesIdExpiry: text("emirates_id_expiry"),
   visaExpiry: text("visa_expiry"),
+  // Personal email signature settings
+  personalSigEnabled: boolean("personal_sig_enabled").default(false),
+  personalSigCompanyName: text("personal_sig_company_name").default(""),
+  personalSigSocialLinkedin: text("personal_sig_social_linkedin").default(""),
+  personalSigSocialInstagram: text("personal_sig_social_instagram").default(""),
+  personalSigSocialFacebook: text("personal_sig_social_facebook").default(""),
+  personalSigSocialTwitter: text("personal_sig_social_twitter").default(""),
+  personalSigSocialYoutube: text("personal_sig_social_youtube").default(""),
+  // Personal ARIA auto-reply settings
+  personalAriaAutoReplyEnabled: boolean("personal_aria_auto_reply_enabled").default(false),
+  personalAriaAutoReplyMinutes: integer("personal_aria_auto_reply_minutes").default(30),
+  personalAriaBizHoursStart: text("personal_aria_biz_hours_start").default("09:00"),
+  personalAriaBizHoursEnd: text("personal_aria_biz_hours_end").default("18:00"),
+  personalAriaBizTimezone: text("personal_aria_biz_timezone").default("Asia/Dubai"),
+  personalAriaBizDays: text("personal_aria_biz_days").array().default(['monday','tuesday','wednesday','thursday','friday']),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
