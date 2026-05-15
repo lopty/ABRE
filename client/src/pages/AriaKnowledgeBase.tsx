@@ -48,6 +48,20 @@ interface InventorySource {
   updatedAt: string;
 }
 
+interface RentalCheque {
+  chequeNumber: string;
+  bank: string;
+  amount: string;
+  dueDate: string;
+  status: 'pending' | 'cleared' | 'bounced';
+}
+
+interface PropertyInventoryItem {
+  item: string;
+  condition: 'good' | 'fair' | 'poor';
+  notes: string;
+}
+
 interface InventoryItem {
   id: string;
   organizationId: string;
@@ -86,6 +100,23 @@ interface InventoryItem {
   clientPhone?: string;
   salesRepName?: string;
   salesRepEmail?: string;
+  // Rental management fields
+  contractExpiryDate?: string;
+  moveInDate?: string;
+  moveOutDate?: string;
+  securityDepositAmount?: string;
+  securityDepositType?: string;
+  securityDepositChequeNumber?: string;
+  dewaAccountNumber?: string;
+  dewaRegistrationDate?: string;
+  chillerAccountNumber?: string;
+  chillerProvider?: string;
+  rentalCheques?: RentalCheque[];
+  // Shared fields
+  propertyInventoryList?: PropertyInventoryItem[];
+  serviceFeeAmount?: string;
+  serviceFeePeriod?: string;
+  serviceFeePortalUrl?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -1385,6 +1416,7 @@ function AddEditSourceModal({ source, onClose }: { source: InventorySource | nul
 
 function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem?: InventoryItem | null }) {
   const isEditing = !!editItem;
+  const toDateInput = (v?: string) => v ? v.substring(0, 10) : '';
   const [form, setForm] = useState({
     title: editItem?.title || '',
     type: editItem?.type || 'residential',
@@ -1407,10 +1439,27 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
     notes: editItem?.notes || '',
     clientId: editItem?.clientId || '',
     assignedUserId: editItem?.assignedUserId || '',
+    // Rental fields
+    contractExpiryDate: toDateInput(editItem?.contractExpiryDate),
+    moveInDate: toDateInput(editItem?.moveInDate),
+    moveOutDate: toDateInput(editItem?.moveOutDate),
+    securityDepositAmount: editItem?.securityDepositAmount || '',
+    securityDepositType: editItem?.securityDepositType || 'cash',
+    securityDepositChequeNumber: editItem?.securityDepositChequeNumber || '',
+    dewaAccountNumber: editItem?.dewaAccountNumber || '',
+    dewaRegistrationDate: toDateInput(editItem?.dewaRegistrationDate),
+    chillerAccountNumber: editItem?.chillerAccountNumber || '',
+    chillerProvider: editItem?.chillerProvider || '',
+    // Shared fields
+    serviceFeeAmount: editItem?.serviceFeeAmount || '',
+    serviceFeePeriod: editItem?.serviceFeePeriod || 'annually',
+    serviceFeePortalUrl: editItem?.serviceFeePortalUrl || '',
   });
   const [images, setImages] = useState<string[]>(editItem?.images?.filter(Boolean) || []);
   const [imgInput, setImgInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [rentalCheques, setRentalCheques] = useState<RentalCheque[]>(editItem?.rentalCheques || []);
+  const [propInventory, setPropInventory] = useState<PropertyInventoryItem[]>(editItem?.propertyInventoryList || []);
 
   const { data: clientsList = [] } = useQuery({
     queryKey: ['/api/crm/clients'],
@@ -1452,6 +1501,8 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
       body.title = form.title;
       body.type = form.type || 'residential';
       body.images = images.filter(Boolean);
+      body.rentalCheques = rentalCheques;
+      body.propertyInventoryList = propInventory;
 
       if (isEditing) {
         await apiRequest(`/api/inventory/${editItem!.id}`, {
@@ -1675,6 +1726,191 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
               </div>
             </div>
           </div>
+
+          {/* ── RENTAL DETAILS ── (shown only for rental category) */}
+          {form.listingCategory === 'rental' && (
+            <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(59,130,246,0.25)', backgroundColor: 'rgba(59,130,246,0.05)' }}>
+              <div className="px-4 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid rgba(59,130,246,0.15)', backgroundColor: 'rgba(59,130,246,0.08)' }}>
+                <ClipboardList className="w-3.5 h-3.5 text-blue-400" />
+                <span className="text-xs font-semibold text-blue-400 uppercase tracking-wider">Rental Details</span>
+              </div>
+              <div className="p-4 space-y-4">
+                {/* Dates */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Contract Expiry</label>
+                    <input type="date" value={form.contractExpiryDate} onChange={e => updateField('contractExpiryDate', e.target.value)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Move In Date</label>
+                    <input type="date" value={form.moveInDate} onChange={e => updateField('moveInDate', e.target.value)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Move Out Date</label>
+                    <input type="date" value={form.moveOutDate} onChange={e => updateField('moveOutDate', e.target.value)} className={inputClass} />
+                  </div>
+                </div>
+
+                {/* Security Deposit */}
+                <div>
+                  <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Security Deposit</label>
+                  <div className="grid grid-cols-3 gap-3">
+                    <input type="number" value={form.securityDepositAmount} onChange={e => updateField('securityDepositAmount', e.target.value)} placeholder="Amount (AED)" className={inputClass} />
+                    <div className="relative">
+                      <select value={form.securityDepositType} onChange={e => updateField('securityDepositType', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
+                        <option value="cash">Cash</option>
+                        <option value="cheque">Cheque</option>
+                      </select>
+                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
+                    </div>
+                    {form.securityDepositType === 'cheque' && (
+                      <input type="text" value={form.securityDepositChequeNumber} onChange={e => updateField('securityDepositChequeNumber', e.target.value)} placeholder="Cheque number" className={inputClass} />
+                    )}
+                  </div>
+                </div>
+
+                {/* DEWA */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">DEWA Account #</label>
+                    <input type="text" value={form.dewaAccountNumber} onChange={e => updateField('dewaAccountNumber', e.target.value)} placeholder="DEWA account number" className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">DEWA Registration Date</label>
+                    <input type="date" value={form.dewaRegistrationDate} onChange={e => updateField('dewaRegistrationDate', e.target.value)} className={inputClass} />
+                  </div>
+                </div>
+
+                {/* Chiller */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Chiller Account #</label>
+                    <input type="text" value={form.chillerAccountNumber} onChange={e => updateField('chillerAccountNumber', e.target.value)} placeholder="Chiller account number" className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Chiller Provider</label>
+                    <input type="text" value={form.chillerProvider} onChange={e => updateField('chillerProvider', e.target.value)} placeholder="e.g., Emicool, Empower" className={inputClass} />
+                  </div>
+                </div>
+
+                {/* Rental Cheques */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Rental Cheques</label>
+                    <button type="button"
+                      onClick={() => setRentalCheques(c => [...c, { chequeNumber: '', bank: '', amount: '', dueDate: '', status: 'pending' }])}
+                      className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+                      + Add Cheque
+                    </button>
+                  </div>
+                  {rentalCheques.length === 0 && (
+                    <p className="text-xs text-[var(--theme-text-dim)] italic">No cheques added yet</p>
+                  )}
+                  <div className="space-y-2">
+                    {rentalCheques.map((ch, idx) => (
+                      <div key={idx} className="grid grid-cols-5 gap-2 items-center">
+                        <input value={ch.chequeNumber} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, chequeNumber: e.target.value} : v))}
+                          placeholder="Cheque #" className={`${inputClass} text-xs`} />
+                        <input value={ch.bank} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, bank: e.target.value} : v))}
+                          placeholder="Bank" className={`${inputClass} text-xs`} />
+                        <input type="number" value={ch.amount} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, amount: e.target.value} : v))}
+                          placeholder="Amount" className={`${inputClass} text-xs`} />
+                        <input type="date" value={ch.dueDate} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, dueDate: e.target.value} : v))}
+                          className={`${inputClass} text-xs`} />
+                        <div className="flex gap-1">
+                          <select value={ch.status} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, status: e.target.value as any} : v))}
+                            className={`${inputClass} text-xs appearance-none cursor-pointer flex-1`}>
+                            <option value="pending">Pending</option>
+                            <option value="cleared">Cleared</option>
+                            <option value="bounced">Bounced</option>
+                          </select>
+                          <button onClick={() => setRentalCheques(c => c.filter((_,i) => i!==idx))}
+                            className="p-1.5 rounded text-[var(--theme-text-dim)] hover:text-red-400 hover:bg-red-400/10 transition-colors flex-shrink-0">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── SERVICE FEES ── (both rental & sale) */}
+          <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--theme-border-subtle)' }}>
+            <div className="px-4 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid var(--theme-border-subtle)', backgroundColor: 'var(--theme-bg-tertiary)' }}>
+              <DollarSign className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" />
+              <span className="text-xs font-semibold text-[var(--theme-text-muted)] uppercase tracking-wider">Service Fees</span>
+            </div>
+            <div className="p-4">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Amount (AED)</label>
+                  <input type="number" value={form.serviceFeeAmount} onChange={e => updateField('serviceFeeAmount', e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Period</label>
+                  <div className="relative">
+                    <select value={form.serviceFeePeriod} onChange={e => updateField('serviceFeePeriod', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
+                      <option value="monthly">Monthly</option>
+                      <option value="quarterly">Quarterly</option>
+                      <option value="annually">Annually</option>
+                    </select>
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Developer Portal URL</label>
+                  <input type="text" value={form.serviceFeePortalUrl} onChange={e => updateField('serviceFeePortalUrl', e.target.value)} placeholder="https://..." className={inputClass} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── PROPERTY INVENTORY LIST ── (both rental & sale) */}
+          <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--theme-border-subtle)' }}>
+            <div className="px-4 py-2.5 flex items-center justify-between" style={{ borderBottom: '1px solid var(--theme-border-subtle)', backgroundColor: 'var(--theme-bg-tertiary)' }}>
+              <div className="flex items-center gap-2">
+                <ClipboardList className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" />
+                <span className="text-xs font-semibold text-[var(--theme-text-muted)] uppercase tracking-wider">In-House Inventory List</span>
+              </div>
+              <button type="button"
+                onClick={() => setPropInventory(p => [...p, { item: '', condition: 'good', notes: '' }])}
+                className="text-xs text-[var(--theme-accent)] hover:text-[var(--theme-accent-hover)] transition-colors">
+                + Add Item
+              </button>
+            </div>
+            <div className="p-4">
+              {propInventory.length === 0 && (
+                <p className="text-xs text-[var(--theme-text-dim)] italic">No items added. Click "+ Add Item" to list furniture, appliances, etc.</p>
+              )}
+              <div className="space-y-2">
+                {propInventory.map((pi, idx) => (
+                  <div key={idx} className="grid grid-cols-4 gap-2 items-center">
+                    <input value={pi.item} onChange={e => setPropInventory(p => p.map((v,i) => i===idx ? {...v, item: e.target.value} : v))}
+                      placeholder="Item name" className={`${inputClass} text-xs col-span-2`} />
+                    <div className="relative">
+                      <select value={pi.condition} onChange={e => setPropInventory(p => p.map((v,i) => i===idx ? {...v, condition: e.target.value as any} : v))}
+                        className={`${inputClass} text-xs appearance-none cursor-pointer`}>
+                        <option value="good">Good</option>
+                        <option value="fair">Fair</option>
+                        <option value="poor">Poor</option>
+                      </select>
+                    </div>
+                    <div className="flex gap-1">
+                      <input value={pi.notes} onChange={e => setPropInventory(p => p.map((v,i) => i===idx ? {...v, notes: e.target.value} : v))}
+                        placeholder="Notes" className={`${inputClass} text-xs flex-1`} />
+                      <button onClick={() => setPropInventory(p => p.filter((_,i) => i!==idx))}
+                        className="p-1.5 rounded text-[var(--theme-text-dim)] hover:text-red-400 hover:bg-red-400/10 transition-colors flex-shrink-0">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="px-6 py-4 border-t border-white/[0.06] flex gap-3">
@@ -1874,6 +2110,176 @@ function PropertyDetailModal({ item, onClose, onEdit }: { item: InventoryItem; o
             <div>
               <p className="text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-2">Notes</p>
               <p className="text-sm text-[#e3e3e3]/80 whitespace-pre-wrap">{item.notes}</p>
+            </div>
+          )}
+
+          {/* ── SERVICE FEES ── */}
+          {(item.serviceFeeAmount || item.serviceFeePortalUrl) && (
+            <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--theme-border-subtle)' }}>
+              <div className="px-4 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid var(--theme-border-subtle)', backgroundColor: 'var(--theme-bg-secondary)' }}>
+                <DollarSign className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" />
+                <p className="text-xs font-semibold text-[var(--theme-text-muted)] uppercase tracking-wider">Service Fees</p>
+              </div>
+              <div className="p-4 grid grid-cols-3 gap-3">
+                {item.serviceFeeAmount && (
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">Amount</p>
+                    <p className="text-sm font-semibold text-[var(--theme-text-primary)]">AED {parseFloat(item.serviceFeeAmount).toLocaleString()}</p>
+                  </div>
+                )}
+                {item.serviceFeePeriod && (
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">Period</p>
+                    <p className="text-sm text-[var(--theme-text-primary)] capitalize">{item.serviceFeePeriod}</p>
+                  </div>
+                )}
+                {item.serviceFeePortalUrl && (
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">Developer Portal</p>
+                    <a href={item.serviceFeePortalUrl} target="_blank" rel="noopener noreferrer"
+                      className="text-xs text-[var(--theme-accent)] hover:underline truncate block">{item.serviceFeePortalUrl}</a>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ── RENTAL DETAILS ── */}
+          {item.listingCategory === 'rental' && (item.contractExpiryDate || item.moveInDate || item.moveOutDate || item.securityDepositAmount || item.dewaAccountNumber || item.chillerAccountNumber) && (
+            <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(59,130,246,0.2)' }}>
+              <div className="px-4 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid rgba(59,130,246,0.15)', backgroundColor: 'rgba(59,130,246,0.06)' }}>
+                <ClipboardList className="w-3.5 h-3.5 text-blue-400" />
+                <p className="text-xs font-semibold text-blue-400 uppercase tracking-wider">Rental Details</p>
+              </div>
+              <div className="p-4 space-y-4">
+                {/* Dates */}
+                {(item.contractExpiryDate || item.moveInDate || item.moveOutDate) && (
+                  <div className="grid grid-cols-3 gap-3">
+                    {item.contractExpiryDate && (
+                      <div className="bg-[var(--theme-bg-secondary)] rounded-lg px-3 py-2">
+                        <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">Contract Expiry</p>
+                        <p className="text-xs font-semibold text-[var(--theme-text-primary)]">{new Date(item.contractExpiryDate).toLocaleDateString('en-GB')}</p>
+                      </div>
+                    )}
+                    {item.moveInDate && (
+                      <div className="bg-[var(--theme-bg-secondary)] rounded-lg px-3 py-2">
+                        <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">Move In</p>
+                        <p className="text-xs font-semibold text-[var(--theme-text-primary)]">{new Date(item.moveInDate).toLocaleDateString('en-GB')}</p>
+                      </div>
+                    )}
+                    {item.moveOutDate && (
+                      <div className="bg-[var(--theme-bg-secondary)] rounded-lg px-3 py-2">
+                        <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">Move Out</p>
+                        <p className="text-xs font-semibold text-[var(--theme-text-primary)]">{new Date(item.moveOutDate).toLocaleDateString('en-GB')}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {/* Security Deposit */}
+                {item.securityDepositAmount && (
+                  <div className="bg-[var(--theme-bg-secondary)] rounded-lg px-3 py-2">
+                    <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">Security Deposit</p>
+                    <p className="text-xs font-semibold text-[var(--theme-text-primary)]">
+                      AED {parseFloat(item.securityDepositAmount).toLocaleString()}
+                      <span className="font-normal text-[var(--theme-text-muted)] ml-2 capitalize">({item.securityDepositType || 'cash'}
+                      {item.securityDepositType === 'cheque' && item.securityDepositChequeNumber ? ` · ${item.securityDepositChequeNumber}` : ''})</span>
+                    </p>
+                  </div>
+                )}
+                {/* DEWA + Chiller */}
+                {(item.dewaAccountNumber || item.chillerAccountNumber) && (
+                  <div className="grid grid-cols-2 gap-3">
+                    {item.dewaAccountNumber && (
+                      <div className="bg-[var(--theme-bg-secondary)] rounded-lg px-3 py-2">
+                        <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">DEWA Account</p>
+                        <p className="text-xs font-semibold text-[var(--theme-text-primary)]">{item.dewaAccountNumber}</p>
+                        {item.dewaRegistrationDate && <p className="text-[10px] text-[var(--theme-text-muted)]">Registered {new Date(item.dewaRegistrationDate).toLocaleDateString('en-GB')}</p>}
+                      </div>
+                    )}
+                    {item.chillerAccountNumber && (
+                      <div className="bg-[var(--theme-bg-secondary)] rounded-lg px-3 py-2">
+                        <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">Chiller</p>
+                        <p className="text-xs font-semibold text-[var(--theme-text-primary)]">{item.chillerAccountNumber}</p>
+                        {item.chillerProvider && <p className="text-[10px] text-[var(--theme-text-muted)]">{item.chillerProvider}</p>}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ── RENTAL CHEQUES ── */}
+          {item.rentalCheques && item.rentalCheques.length > 0 && (
+            <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(59,130,246,0.2)' }}>
+              <div className="px-4 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid rgba(59,130,246,0.15)', backgroundColor: 'rgba(59,130,246,0.06)' }}>
+                <ClipboardList className="w-3.5 h-3.5 text-blue-400" />
+                <p className="text-xs font-semibold text-blue-400 uppercase tracking-wider">Rental Cheques ({item.rentalCheques.length})</p>
+              </div>
+              <div className="p-3">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}>
+                      {['Cheque #', 'Bank', 'Amount', 'Due Date', 'Status'].map(h => (
+                        <th key={h} className="px-2 py-1.5 text-left text-[10px] font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {item.rentalCheques.map((ch, i) => {
+                      const stColor = ch.status === 'cleared' ? '#10b981' : ch.status === 'bounced' ? '#ef4444' : '#eab308';
+                      const stBg = ch.status === 'cleared' ? 'rgba(16,185,129,0.1)' : ch.status === 'bounced' ? 'rgba(239,68,68,0.1)' : 'rgba(234,179,8,0.1)';
+                      return (
+                        <tr key={i} style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}>
+                          <td className="px-2 py-2 text-[var(--theme-text-primary)] font-medium">{ch.chequeNumber || '—'}</td>
+                          <td className="px-2 py-2 text-[var(--theme-text-muted)]">{ch.bank || '—'}</td>
+                          <td className="px-2 py-2 text-[var(--theme-text-primary)] font-medium">{ch.amount ? `AED ${parseFloat(ch.amount).toLocaleString()}` : '—'}</td>
+                          <td className="px-2 py-2 text-[var(--theme-text-muted)]">{ch.dueDate ? new Date(ch.dueDate).toLocaleDateString('en-GB') : '—'}</td>
+                          <td className="px-2 py-2">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium capitalize" style={{ color: stColor, backgroundColor: stBg }}>{ch.status}</span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ── IN-HOUSE INVENTORY LIST ── */}
+          {item.propertyInventoryList && item.propertyInventoryList.length > 0 && (
+            <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--theme-border-subtle)' }}>
+              <div className="px-4 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid var(--theme-border-subtle)', backgroundColor: 'var(--theme-bg-secondary)' }}>
+                <ClipboardList className="w-3.5 h-3.5 text-[var(--theme-text-muted)]" />
+                <p className="text-xs font-semibold text-[var(--theme-text-muted)] uppercase tracking-wider">In-House Inventory ({item.propertyInventoryList.length} items)</p>
+              </div>
+              <div className="p-3">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}>
+                      {['Item', 'Condition', 'Notes'].map(h => (
+                        <th key={h} className="px-2 py-1.5 text-left text-[10px] font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {item.propertyInventoryList.map((pi, i) => {
+                      const cColor = pi.condition === 'good' ? '#10b981' : pi.condition === 'poor' ? '#ef4444' : '#eab308';
+                      const cBg = pi.condition === 'good' ? 'rgba(16,185,129,0.1)' : pi.condition === 'poor' ? 'rgba(239,68,68,0.1)' : 'rgba(234,179,8,0.1)';
+                      return (
+                        <tr key={i} style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}>
+                          <td className="px-2 py-2 text-[var(--theme-text-primary)] font-medium">{pi.item}</td>
+                          <td className="px-2 py-2">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium capitalize" style={{ color: cColor, backgroundColor: cBg }}>{pi.condition}</span>
+                          </td>
+                          <td className="px-2 py-2 text-[var(--theme-text-muted)]">{pi.notes || '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

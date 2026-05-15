@@ -4500,6 +4500,25 @@ export const inventory = pgTable("inventory", {
   sourceUrl: text("source_url"),
   externalId: text("external_id"),
 
+  // Rental management fields
+  contractExpiryDate: timestamp("contract_expiry_date"),
+  moveInDate: timestamp("move_in_date"),
+  moveOutDate: timestamp("move_out_date"),
+  securityDepositAmount: decimal("security_deposit_amount", { precision: 10, scale: 2 }),
+  securityDepositType: text("security_deposit_type"),
+  securityDepositChequeNumber: text("security_deposit_cheque_number"),
+  dewaAccountNumber: text("dewa_account_number"),
+  dewaRegistrationDate: timestamp("dewa_registration_date"),
+  chillerAccountNumber: text("chiller_account_number"),
+  chillerProvider: text("chiller_provider"),
+  rentalCheques: jsonb("rental_cheques").default("[]"),
+
+  // Shared fields (rental + sale)
+  propertyInventoryList: jsonb("property_inventory_list").default("[]"),
+  serviceFeeAmount: decimal("service_fee_amount", { precision: 10, scale: 2 }),
+  serviceFeePeriod: text("service_fee_period"),
+  serviceFeePortalUrl: text("service_fee_portal_url"),
+
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

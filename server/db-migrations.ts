@@ -427,6 +427,23 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS business_timezone TEXT DEFAULT 'Asia/Dubai'`);
     await db.execute(sql`ALTER TABLE branches ADD COLUMN IF NOT EXISTS business_days TEXT[] DEFAULT '{monday,tuesday,wednesday,thursday,friday}'`);
 
+    // Property management fields for rental & sale inventory
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS contract_expiry_date TIMESTAMP`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS move_in_date TIMESTAMP`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS move_out_date TIMESTAMP`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS security_deposit_amount DECIMAL(10,2)`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS security_deposit_type TEXT`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS security_deposit_cheque_number TEXT`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS dewa_account_number TEXT`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS dewa_registration_date TIMESTAMP`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS chiller_account_number TEXT`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS chiller_provider TEXT`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS rental_cheques JSONB DEFAULT '[]'`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS property_inventory_list JSONB DEFAULT '[]'`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS service_fee_amount DECIMAL(10,2)`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS service_fee_period TEXT`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS service_fee_portal_url TEXT`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);
