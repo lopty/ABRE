@@ -28,6 +28,10 @@ const STAGE_PROB: Record<string, Record<string, number>> = {
   secondary_market: { offer_made: 0.4, negotiation: 0.6, offer_accepted: 0.7, contract_a_signed: 0.75, mou_signed: 0.85, deposit_collected: 0.9, dld_transfer: 0.95, commission_received: 1.0 },
   off_plan:         { unit_reserved: 0.3, booking_form_signed: 0.5, oqood_issued: 0.65, spa_signed: 0.75, installment_tracking: 0.85, handover: 0.95, commission_paid: 1.0 },
   rental:           { viewing_scheduled: 0.2, offer_submitted: 0.5, offer_accepted: 0.7, tenancy_contract_signed: 0.9, commission_received: 1.0 },
+  // Car rental deal types
+  daily_rental:     { inquiry: 0.3, quotation_sent: 0.5, confirmed: 0.75, active_rental: 0.9, completed: 1.0 },
+  monthly_rental:   { inquiry: 0.3, quotation_sent: 0.5, confirmed: 0.75, active_rental: 0.9, completed: 1.0 },
+  lease:            { inquiry: 0.3, quotation_sent: 0.5, contract_signed: 0.85, active_rental: 0.9, completed: 1.0 },
 };
 
 const STAGE_LABELS: Record<string, string> = {
@@ -38,11 +42,15 @@ const STAGE_LABELS: Record<string, string> = {
   spa_signed: 'SPA Signed', installment_tracking: 'Installments', handover: 'Handover',
   commission_paid: 'Commission Paid', viewing_scheduled: 'Viewing', offer_submitted: 'Offer Submitted',
   tenancy_contract_signed: 'Tenancy Contract',
+  // Car rental stages
+  active_rental: 'Active Rental', inquiry: 'Inquiry', quotation_sent: 'Quotation',
+  confirmed: 'Confirmed', completed: 'Completed', contract_signed: 'Contract Signed',
   closed_won: 'Closed Won', closed: 'Closed', closed_lost: 'Lost',
 };
 
 const DEAL_TYPE_LABELS: Record<string, string> = {
   secondary_market: 'Secondary', off_plan: 'Off-Plan', rental: 'Rental',
+  daily_rental: 'Daily Rental', monthly_rental: 'Monthly Rental', lease: 'Lease',
 };
 
 const CLOSED_WON = new Set(['closed_won', 'closed']);
@@ -167,23 +175,39 @@ export default function Performance() {
   const { data: allLeads }       = useApi('/api/leads');
   const { data: allCommissions } = useApi('/api/commissions');
 
+  // ── Role-based scoping ─────────────────────────────────────────────────────
+  // Admins / Owners / Branch Managers see all org data (server already scopes to org).
+  // Regular employees/coordinators see only their own assigned work.
+  const isManager = useMemo(
+    () => ['Admin', 'Organization Owner', 'Branch Manager', 'HR Manager'].includes(user?.role || ''),
+    [user],
+  );
+
   // ── My data ────────────────────────────────────────────────────────────────
   const myTasks = useMemo(
-    () => (allTasks || []).filter((t: any) => t.assigneeId === user?.id),
-    [allTasks, user],
+    () => isManager
+      ? (allTasks || [])
+      : (allTasks || []).filter((t: any) => t.assigneeId === user?.id),
+    [allTasks, user, isManager],
   );
   const myDeals = useMemo(
-    () => (allDeals || []).filter((d: any) => d.assignedUserId === user?.id),
-    [allDeals, user],
+    () => isManager
+      ? (allDeals || [])
+      : (allDeals || []).filter((d: any) => d.assignedUserId === user?.id),
+    [allDeals, user, isManager],
   );
   const myLeads = useMemo(
-    () => (allLeads || []).filter((l: any) => l.assignedToId === user?.id || l.assignedUserId === user?.id),
-    [allLeads, user],
+    () => isManager
+      ? (allLeads || [])
+      : (allLeads || []).filter((l: any) => l.assignedToId === user?.id || l.assignedUserId === user?.id),
+    [allLeads, user, isManager],
   );
   const myDealIds = useMemo(() => new Set(myDeals.map((d: any) => d.id)), [myDeals]);
   const myCommissions = useMemo(
-    () => (allCommissions || []).filter((c: any) => myDealIds.has(c.dealId)),
-    [allCommissions, myDealIds],
+    () => isManager
+      ? (allCommissions || [])
+      : (allCommissions || []).filter((c: any) => myDealIds.has(c.dealId)),
+    [allCommissions, myDealIds, isManager],
   );
 
   // ── Time-filtered tasks ────────────────────────────────────────────────────
@@ -353,9 +377,12 @@ export default function Performance() {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold" style={{ color: 'var(--theme-text-primary)' }}>My Performance</h1>
+          <h1 className="text-xl font-semibold" style={{ color: 'var(--theme-text-primary)' }}>
+            {isManager ? 'Team Performance' : 'My Performance'}
+          </h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--theme-text-muted)' }}>
             {user?.name} · {user?.role} · {timeRange.label}
+            {isManager && <span style={{ color: 'var(--theme-text-dim)' }}> · Showing all team deals & tasks</span>}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
