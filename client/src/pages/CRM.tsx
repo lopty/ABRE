@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useApiOptimized as useApi, apiCallOptimized as apiCall } from '../hooks/useApiOptimized';
@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useCurrency } from '../contexts/CurrencyContext';
 import CurrencySelector from '../components/CurrencySelector';
+import GmailLikeEditor from '../components/GmailLikeEditor';
 import toast from 'react-hot-toast';
 import { 
   Building, 
@@ -33,7 +34,10 @@ import {
   Bell,
   Zap,
   Users,
-  ArrowRight
+  ArrowRight,
+  Paperclip,
+  FileText,
+  Image as ImageIcon
 } from 'lucide-react';
 import PremiumIcon from '../components/PremiumIcon';
 import { CRMSmartSuggestionEngine, type CRMSuggestion } from '../utils/crmSmartSuggestions';
@@ -75,6 +79,8 @@ const CRM: React.FC = () => {
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isCraftingEmail, setIsCraftingEmail] = useState(false);
   const [emailContext, setEmailContext] = useState('');
+  const [emailAttachments, setEmailAttachments] = useState<{ filename: string; data: string; contentType: string; size: number }[]>([]);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
   
   // Tag colors for visual distinction
   const tagColors = [
@@ -3233,6 +3239,7 @@ const CRM: React.FC = () => {
                     setRecipientSourceFilter('all');
                     setRecipientCountryFilter('all');
                     setRecipientTagFilter('all');
+                    setEmailAttachments([]);
                   }}
                   className="text-gray-500 hover:text-white transition-colors"
                 >
@@ -3499,13 +3506,75 @@ const CRM: React.FC = () => {
                 <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
                   Message
                 </label>
-                <textarea
-                  value={messageData.body}
-                  onChange={(e) => setMessageData({ ...messageData, body: e.target.value })}
-                  placeholder="Write your message..."
-                  rows={6}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 resize-none"
+                <div className="rounded-lg overflow-hidden border border-white/10">
+                  <GmailLikeEditor
+                    value={messageData.body}
+                    onChange={(html) => setMessageData({ ...messageData, body: html })}
+                    placeholder="Write your message here... Use the toolbar to add formatting or embed images."
+                  />
+                </div>
+              </div>
+
+              {/* Attachments */}
+              <div>
+                <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
+                  Attachments
+                </label>
+                <input
+                  ref={attachmentInputRef}
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    const MAX_SIZE = 10 * 1024 * 1024; // 10MB per file
+                    for (const file of files) {
+                      if (file.size > MAX_SIZE) {
+                        toast.error(`${file.name} exceeds 10MB limit`);
+                        continue;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const base64 = (reader.result as string).split(',')[1];
+                        setEmailAttachments(prev => [...prev, {
+                          filename: file.name,
+                          data: base64,
+                          contentType: file.type,
+                          size: file.size,
+                        }]);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                    e.target.value = '';
+                  }}
                 />
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {emailAttachments.map((att, i) => (
+                    <div key={i} className="flex items-center gap-2 px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white">
+                      {att.contentType.startsWith('image/') ? (
+                        <ImageIcon className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                      ) : (
+                        <FileText className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+                      )}
+                      <span className="max-w-[140px] truncate text-xs">{att.filename}</span>
+                      <span className="text-xs text-gray-500">({(att.size / 1024).toFixed(0)}KB)</span>
+                      <button
+                        onClick={() => setEmailAttachments(prev => prev.filter((_, j) => j !== i))}
+                        className="text-gray-500 hover:text-red-400 transition-colors ml-1"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={() => attachmentInputRef.current?.click()}
+                  className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 border-dashed rounded-lg text-sm text-gray-400 hover:text-white transition-colors"
+                >
+                  <Paperclip className="w-4 h-4" />
+                  Attach PDF, image, or document (max 10MB each)
+                </button>
               </div>
             </div>
 
@@ -3516,6 +3585,7 @@ const CRM: React.FC = () => {
                   setSelectedClientsForMessage([]);
                   setMessageData({ subject: '', body: '' });
                   setEmailContext('');
+                  setEmailAttachments([]);
                 }}
                 className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-lg transition-colors"
               >
@@ -3545,7 +3615,8 @@ const CRM: React.FC = () => {
                       body: JSON.stringify({
                         emails: selectedEmails,
                         subject: messageData.subject,
-                        body: messageData.body
+                        body: messageData.body,
+                        attachments: emailAttachments.map(({ filename, data, contentType }) => ({ filename, data, contentType })),
                       })
                     });
                     
@@ -3557,6 +3628,7 @@ const CRM: React.FC = () => {
                       setSelectedClientsForMessage([]);
                       setMessageData({ subject: '', body: '' });
                       setEmailContext('');
+                      setEmailAttachments([]);
                     } else {
                       toast.error(result.message || 'Failed to send messages');
                     }

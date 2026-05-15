@@ -28,6 +28,7 @@ interface SendEmailParams {
   replyTo?: string;
   inReplyTo?: string;
   references?: string;
+  attachments?: { filename: string; data: Buffer; contentType: string }[];
 }
 
 export class BusinessEmailService {
@@ -135,7 +136,15 @@ export class BusinessEmailService {
         mailOptions.references = params.references || params.inReplyTo;
       }
 
-      console.log(`[BusinessEmail] Mail options: from=${mailOptions.from}, subject=${params.subject}${params.inReplyTo ? ', threading to: ' + params.inReplyTo : ''}`);
+      if (params.attachments && params.attachments.length > 0) {
+        mailOptions.attachments = params.attachments.map(att => ({
+          filename: att.filename,
+          content: att.data,
+          contentType: att.contentType,
+        }));
+      }
+
+      console.log(`[BusinessEmail] Mail options: from=${mailOptions.from}, subject=${params.subject}${params.inReplyTo ? ', threading to: ' + params.inReplyTo : ''}${params.attachments?.length ? ', attachments: ' + params.attachments.length : ''}`);
       const info = await transporter.sendMail(mailOptions);
       console.log(`[BusinessEmail] Email sent successfully! MessageId: ${info.messageId}, Response: ${info.response}`);
 

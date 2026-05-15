@@ -830,7 +830,7 @@ router.delete('/clients/:clientId', requireCRMAccess, async (req: any, res) => {
 // For multiple clients: crafts personalized emails for each using their CRM data and email history
 router.post('/send-bulk-message', async (req: any, res) => {
   try {
-    const { emails, subject, body, personalizeForEach } = req.body;
+    const { emails, subject, body, personalizeForEach, attachments } = req.body;
     const user = req.user;
     
     if (!emails || !Array.isArray(emails) || emails.length === 0) {
@@ -930,11 +930,20 @@ router.post('/send-bulk-message', async (req: any, res) => {
             .replace(/Hello \[FirstName\],?/gi, `Hello ${firstName},`);
         }
 
+        const emailAttachments = attachments && Array.isArray(attachments) && attachments.length > 0
+          ? attachments.map((att: { filename: string; data: string; contentType: string }) => ({
+              filename: att.filename,
+              data: Buffer.from(att.data, 'base64'),
+              contentType: att.contentType,
+            }))
+          : undefined;
+
         const result = await emailService.sendEmail({
           to: email,
           subject: personalizedSubject,
-          html: personalizedBody.replace(/\n/g, '<br>'),
-          text: personalizedBody,
+          html: personalizedBody.includes('<') ? personalizedBody : personalizedBody.replace(/\n/g, '<br>'),
+          text: personalizedBody.replace(/<[^>]*>/g, ''),
+          attachments: emailAttachments,
         });
         if (result.success) {
           sentCount++;
