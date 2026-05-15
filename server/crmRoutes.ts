@@ -887,21 +887,25 @@ router.post('/send-bulk-message', async (req: any, res) => {
 
     // Admins and Branch Managers can send to any lead in the org
     const isManager = ['Admin', 'Branch Manager'].includes(user.role);
+
+    // Fetch the relevant leads for personalization + optional restriction check
+    const userLeads = await db.select()
+      .from(clients)
+      .where(
+        isManager
+          ? eq(clients.organizationId, user.organizationId)
+          : and(
+              eq(clients.organizationId, user.organizationId),
+              or(
+                eq(clients.assignedUserId, user.id),
+                eq(clients.createdByUserId, user.id)
+              )
+            )
+      );
+
     if (!isManager) {
-      // Other users can only send emails to their own leads (assignedUserId) or leads they created (createdByUserId)
-      const userLeads = await db.select()
-        .from(clients)
-        .where(and(
-          eq(clients.organizationId, user.organizationId),
-          or(
-            eq(clients.assignedUserId, user.id),
-            eq(clients.createdByUserId, user.id)
-          )
-        ));
-      
       const userLeadEmails = userLeads.map((c: any) => c.email?.toLowerCase()).filter(Boolean);
       const notAssignedEmails = emails.filter((email: string) => !userLeadEmails.includes(email.toLowerCase()));
-      
       if (notAssignedEmails.length > 0) {
         return res.status(403).json({ 
           message: `You can only send emails to leads assigned to you. The following are not your leads: ${notAssignedEmails.slice(0, 3).join(', ')}${notAssignedEmails.length > 3 ? '...' : ''}`
