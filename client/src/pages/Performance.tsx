@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useApi } from '../hooks/useApi';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { startOfMonth, endOfMonth, subDays, format } from 'date-fns';
 import TimeFilter, { TimeRange } from '../components/TimeFilter';
 import {
@@ -164,6 +165,14 @@ function gradeToColor(grade: string): string {
 // ── Component ──────────────────────────────────────────────────────────────────
 export default function Performance() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // When navigated from Team page: ?userId=xxx&name=Yyy
+  const viewingUserId   = searchParams.get('userId')   || null;
+  const viewingUserName = searchParams.get('name')     || null;
+  const isViewingOther  = !!viewingUserId && viewingUserId !== user?.id;
+
   const [timeRange, setTimeRange] = useState<TimeRange>({
     startDate: startOfMonth(new Date()),
     endDate:   endOfMonth(new Date()),
@@ -176,38 +185,45 @@ export default function Performance() {
   const { data: allCommissions } = useApi('/api/commissions');
 
   // ── Role-based scoping ─────────────────────────────────────────────────────
-  // Admins / Owners / Branch Managers see all org data (server already scopes to org).
-  // Regular employees/coordinators see only their own assigned work.
+  // When viewing another user's performance (from Team page): filter to that specific person.
+  // When viewing own page as manager: show all org data.
+  // When viewing own page as regular user: filter to self.
   const isManager = useMemo(
     () => ['Admin', 'Organization Owner', 'Branch Manager', 'HR Manager'].includes(user?.role || ''),
     [user],
   );
 
-  // ── My data ────────────────────────────────────────────────────────────────
+  // The user ID whose data to show
+  const targetId = isViewingOther ? viewingUserId : (isManager ? null : user?.id);
+
+  // ── Scoped data ────────────────────────────────────────────────────────────
   const myTasks = useMemo(
-    () => isManager
-      ? (allTasks || [])
-      : (allTasks || []).filter((t: any) => t.assigneeId === user?.id),
-    [allTasks, user, isManager],
+    () => targetId
+      ? (allTasks || []).filter((t: any) => t.assigneeId === targetId)
+      : (allTasks || []),
+    [allTasks, targetId],
   );
   const myDeals = useMemo(
-    () => isManager
-      ? (allDeals || [])
-      : (allDeals || []).filter((d: any) => d.assignedUserId === user?.id),
-    [allDeals, user, isManager],
+    () => targetId
+      ? (allDeals || []).filter((d: any) => d.assignedUserId === targetId)
+      : (allDeals || []),
+    [allDeals, targetId],
   );
   const myLeads = useMemo(
-    () => isManager
-      ? (allLeads || [])
-      : (allLeads || []).filter((l: any) => l.assignedToId === user?.id || l.assignedUserId === user?.id),
-    [allLeads, user, isManager],
+    () => targetId
+      ? (allLeads || []).filter((l: any) => l.assignedToId === targetId || l.assignedUserId === targetId)
+      : (allLeads || []),
+    [allLeads, targetId],
   );
   const myDealIds = useMemo(() => new Set(myDeals.map((d: any) => d.id)), [myDeals]);
   const myCommissions = useMemo(
-    () => isManager
-      ? (allCommissions || [])
-      : (allCommissions || []).filter((c: any) => myDealIds.has(c.dealId)),
-    [allCommissions, myDealIds, isManager],
+    () => targetId
+      ? (allCommissions || []).filter((c: any) => {
+          const deal = myDeals.find((d: any) => d.id === c.dealId);
+          return !!deal;
+        })
+      : (allCommissions || []),
+    [allCommissions, myDeals, targetId],
   );
 
   // ── Time-filtered tasks ────────────────────────────────────────────────────
@@ -377,12 +393,24 @@ export default function Performance() {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
+          {isViewingOther && (
+            <button
+              onClick={() => navigate('/users')}
+              className="flex items-center gap-1.5 text-xs mb-2 hover:underline"
+              style={{ color: 'var(--theme-text-dim)' }}
+            >
+              ← Back to Team
+            </button>
+          )}
           <h1 className="text-xl font-semibold" style={{ color: 'var(--theme-text-primary)' }}>
-            {isManager ? 'Team Performance' : 'My Performance'}
+            {isViewingOther
+              ? `${viewingUserName}'s Performance`
+              : isManager ? 'Team Performance' : 'My Performance'}
           </h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--theme-text-muted)' }}>
-            {user?.name} · {user?.role} · {timeRange.label}
-            {isManager && <span style={{ color: 'var(--theme-text-dim)' }}> · Showing all team deals & tasks</span>}
+            {isViewingOther
+              ? `Viewing as ${user?.name} · ${timeRange.label}`
+              : `${user?.name} · ${user?.role} · ${timeRange.label}${isManager ? ' · All team data' : ''}`}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">

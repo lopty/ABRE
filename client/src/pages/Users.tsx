@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { UserAvatar } from '../components/UserAvatar';
-import { X } from 'lucide-react';
+import { X, BarChart2 } from 'lucide-react';
 
 import { useSubscription } from '../contexts/SubscriptionContext';
 import UpgradePrompt from '../components/UpgradePrompt';
@@ -679,6 +679,20 @@ const Users: React.FC = () => {
                       {canManageUser(targetUser) && (
                         <>
                           <button
+                            onClick={() => navigate(`/performance?userId=${targetUser.id}&name=${encodeURIComponent(targetUser.name)}`)}
+                            className="px-3 py-1 text-xs font-medium rounded transition-colors flex items-center gap-1"
+                            style={{ 
+                              backgroundColor: '#eff6ff',
+                              color: '#2563eb',
+                              border: '1px solid #bfdbfe'
+                            }}
+                            title="View Performance"
+                          >
+                            <BarChart2 size={11} />
+                            Performance
+                          </button>
+
+                          <button
                             onClick={() => openEditModal(targetUser)}
                             className="px-3 py-1 text-xs font-medium rounded transition-colors"
                             style={{ 
@@ -760,6 +774,19 @@ const Users: React.FC = () => {
                   )}
                   {canManageUser(targetUser) && (
                     <>
+                      <button
+                        onClick={() => navigate(`/performance?userId=${targetUser.id}&name=${encodeURIComponent(targetUser.name)}`)}
+                        className="px-3 py-1 text-xs font-medium rounded transition-colors flex items-center gap-1"
+                        style={{ 
+                          backgroundColor: '#eff6ff',
+                          color: '#2563eb',
+                          border: '1px solid #bfdbfe'
+                        }}
+                        title="View Performance"
+                      >
+                        <BarChart2 size={11} />
+                        Performance
+                      </button>
                       <button
                         onClick={() => openEditModal(targetUser)}
                         className="px-3 py-1 text-xs font-medium rounded transition-colors"
