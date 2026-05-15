@@ -1615,6 +1615,8 @@ export const clients = pgTable("clients", {
   unsuccessfulReachOuts: integer("unsuccessful_reach_outs").default(0), // Number of failed contacts (no reply)
   createdAt: timestamp("created_at").defaultNow(), // When client was created/imported
   updatedAt: timestamp("updated_at").defaultNow(),
+  emailBounced: boolean("email_bounced").default(false),
+  emailBouncedAt: timestamp("email_bounced_at"),
 }, (table) => [
   uniqueIndex("unique_org_phone").on(table.organizationId, table.phone).where(sql`phone IS NOT NULL`),
 ]);
@@ -4668,3 +4670,20 @@ export const whatsappMessages = pgTable("whatsapp_messages", {
   createdAt:      timestamp("created_at").defaultNow(),
 });
 export type WhatsAppMessage = typeof whatsappMessages.$inferSelect;
+
+// ─── Email Open Tracking & Bounce Detection ───────────────────────────────────
+export const emailTracking = pgTable("email_tracking", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  emailMessageId: text("email_message_id"),
+  recipientEmail: text("recipient_email").notNull(),
+  trackingPixelId: uuid("tracking_pixel_id").notNull().unique(),
+  openCount: integer("open_count").notNull().default(0),
+  firstOpenedAt: timestamp("first_opened_at"),
+  lastOpenedAt: timestamp("last_opened_at"),
+  bounced: boolean("bounced").notNull().default(false),
+  bouncedAt: timestamp("bounced_at"),
+  bounceReason: text("bounce_reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+export type EmailTracking = typeof emailTracking.$inferSelect;

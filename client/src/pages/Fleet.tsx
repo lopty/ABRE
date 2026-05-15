@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApi } from '../hooks/useApi';
 import toast from 'react-hot-toast';
 import {
@@ -33,6 +33,7 @@ interface Vehicle {
   fuelType: string | null;
   transmission: string | null;
   seats: number | null;
+  images: string[] | null;
   createdAt: string;
 }
 
@@ -57,6 +58,7 @@ const BLANK: Partial<Vehicle> = {
   mulkiyaExpiry: '', insuranceExpiry: '', insuranceCompany: 'Gulf Insurance Group',
   salikTag: '', notes: '', fuelType: 'petrol', transmission: 'automatic', seats: 5,
   currentRenterName: '', currentRenterPhone: '', rentalStartDate: '', rentalEndDate: '',
+  images: [],
 };
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -92,6 +94,8 @@ const Fleet: React.FC = () => {
   const [editing, setEditing] = useState<Vehicle | null>(null);
   const [form, setForm] = useState<any>({ ...BLANK });
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const fetchVehicles = async () => {
     setLoading(true);
@@ -480,6 +484,61 @@ const Fleet: React.FC = () => {
                     </div>
                   </>
                 )}
+
+                {/* Vehicle Photos */}
+                <div>
+                  <label style={lab}>Vehicle Photos</label>
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    style={{ display: 'none' }}
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (!files.length) return;
+                      setUploadingImage(true);
+                      try {
+                        for (const file of files) {
+                          if (file.size > 15 * 1024 * 1024) { toast.error(`${file.name} exceeds 15MB`); continue; }
+                          const dataUrl = await new Promise<string>((resolve, reject) => {
+                            const r = new FileReader();
+                            r.onload = () => resolve(r.result as string);
+                            r.onerror = reject;
+                            r.readAsDataURL(file);
+                          });
+                          try {
+                            const result = await request('/api/inventory/upload-image', {
+                              method: 'POST',
+                              body: JSON.stringify({ fileData: dataUrl, fileName: file.name, contentType: file.type }),
+                            });
+                            if (result?.url) setForm((prev: any) => ({ ...prev, images: [...(prev.images || []), result.url] }));
+                          } catch { toast.error(`Failed to upload ${file.name}`); }
+                        }
+                      } finally {
+                        setUploadingImage(false);
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                  {(form.images || []).length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                      {(form.images as string[]).map((url, i) => (
+                        <div key={i} style={{ position: 'relative', width: '80px', height: '80px', flexShrink: 0 }}>
+                          <img src={url} alt="" style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '6px', border: '1px solid hsl(var(--border))' }} />
+                          <button type="button" onClick={() => setForm((prev: any) => ({ ...prev, images: (prev.images as string[]).filter((_: string, j: number) => j !== i) }))}
+                            style={{ position: 'absolute', top: '-6px', right: '-6px', width: '18px', height: '18px', borderRadius: '50%', background: '#ef4444', border: 'none', cursor: 'pointer', color: '#fff', fontSize: '12px', lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <button type="button" onClick={() => imageInputRef.current?.click()} disabled={uploadingImage}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', background: 'hsl(var(--surface))', border: '1px dashed hsl(var(--border))', borderRadius: 'var(--radius)', fontSize: '13px', color: 'hsl(var(--text-secondary))', cursor: uploadingImage ? 'not-allowed' : 'pointer', opacity: uploadingImage ? 0.6 : 1 }}>
+                    {uploadingImage ? 'Uploading…' : '+ Add Photos'}
+                  </button>
+                </div>
 
                 {/* Notes */}
                 <div>

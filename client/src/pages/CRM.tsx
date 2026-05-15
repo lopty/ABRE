@@ -82,6 +82,10 @@ const CRM: React.FC = () => {
   const [emailAttachments, setEmailAttachments] = useState<{ filename: string; data: string; contentType: string; size: number }[]>([]);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const [sendRate, setSendRate] = useState(0); // 0 = immediate
+  const [ccEmails, setCcEmails] = useState<string[]>([]);
+  const [bccEmails, setBccEmails] = useState<string[]>([]);
+  const [ccInput, setCcInput] = useState('');
+  const [bccInput, setBccInput] = useState('');
   const [activeCampaigns, setActiveCampaigns] = useState<any[]>([]);
   const [showCampaigns, setShowCampaigns] = useState(false);
   
@@ -1489,6 +1493,9 @@ const CRM: React.FC = () => {
                     >
                       <Mail className="w-3 h-3 flex-shrink-0" />
                       <span className="truncate text-xs max-w-[120px]">{client.email || 'N/A'}</span>
+                      {client.emailBounced && (
+                        <span className="ml-1 px-1 py-0.5 bg-red-500/20 text-red-400 text-[10px] font-semibold rounded border border-red-500/30 flex-shrink-0">BOUNCED</span>
+                      )}
                     </button>
                     {client.phone && (
                       <button
@@ -1811,6 +1818,9 @@ const CRM: React.FC = () => {
                         <div className="flex items-center space-x-1">
                           <Mail className="w-3 h-3" />
                           <span className="truncate max-w-[120px] text-xs">{client.email}</span>
+                          {client.emailBounced && (
+                            <span className="ml-1 px-1 py-0.5 bg-red-500/20 text-red-400 text-[10px] font-semibold rounded border border-red-500/30">BOUNCED</span>
+                          )}
                         </div>
                       )}
                       {client.phone && (
@@ -3231,6 +3241,7 @@ const CRM: React.FC = () => {
                     setRecipientTagFilter('all');
                     setEmailAttachments([]);
                     setSendRate(0);
+                    setCcEmails([]); setBccEmails([]); setCcInput(''); setBccInput('');
                   }}
                   className="text-gray-500 hover:text-white transition-colors"
                 >
@@ -3341,7 +3352,12 @@ const CRM: React.FC = () => {
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-white truncate">{client.name}</p>
-                        <p className="text-xs text-gray-500 truncate">{client.email}</p>
+                        <p className="text-xs text-gray-500 truncate flex items-center gap-1">
+                          {client.email}
+                          {client.emailBounced && (
+                            <span className="px-1 py-0.5 bg-red-500/20 text-red-400 text-[10px] font-semibold rounded border border-red-500/30 flex-shrink-0">BOUNCED</span>
+                          )}
+                        </p>
                       </div>
                       <span className="text-xs text-gray-500">{client.company}</span>
                     </label>
@@ -3404,6 +3420,68 @@ const CRM: React.FC = () => {
                       }).length || 0} matches
                     </span>
                   )}
+                </div>
+              </div>
+
+              {/* CC / BCC */}
+              <div className="space-y-2">
+                {/* CC */}
+                <div>
+                  <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">CC</label>
+                  <div className="flex flex-wrap gap-1.5 px-3 py-2 bg-white/5 border border-white/10 rounded-lg min-h-[38px]">
+                    {ccEmails.map((email, i) => (
+                      <span key={i} className="flex items-center gap-1 px-2 py-0.5 bg-blue-500/20 border border-blue-500/30 rounded text-xs text-blue-300">
+                        {email}
+                        <button onClick={() => setCcEmails(prev => prev.filter((_, j) => j !== i))} className="text-blue-400/60 hover:text-blue-300 ml-0.5">×</button>
+                      </span>
+                    ))}
+                    <input
+                      type="email"
+                      value={ccInput}
+                      onChange={e => setCcInput(e.target.value)}
+                      onKeyDown={e => {
+                        if ((e.key === 'Enter' || e.key === ',') && ccInput.trim()) {
+                          e.preventDefault();
+                          const v = ccInput.trim().replace(/,$/, '');
+                          if (v && !ccEmails.includes(v)) setCcEmails(prev => [...prev, v]);
+                          setCcInput('');
+                        }
+                        if (e.key === 'Backspace' && !ccInput && ccEmails.length > 0) setCcEmails(prev => prev.slice(0, -1));
+                      }}
+                      onBlur={() => { if (ccInput.trim()) { const v = ccInput.trim(); if (!ccEmails.includes(v)) setCcEmails(prev => [...prev, v]); setCcInput(''); }}}
+                      placeholder={ccEmails.length === 0 ? "Add CC email, press Enter…" : ""}
+                      className="flex-1 min-w-[160px] bg-transparent text-white text-sm placeholder-gray-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                {/* BCC */}
+                <div>
+                  <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">BCC</label>
+                  <div className="flex flex-wrap gap-1.5 px-3 py-2 bg-white/5 border border-white/10 rounded-lg min-h-[38px]">
+                    {bccEmails.map((email, i) => (
+                      <span key={i} className="flex items-center gap-1 px-2 py-0.5 bg-purple-500/20 border border-purple-500/30 rounded text-xs text-purple-300">
+                        {email}
+                        <button onClick={() => setBccEmails(prev => prev.filter((_, j) => j !== i))} className="text-purple-400/60 hover:text-purple-300 ml-0.5">×</button>
+                      </span>
+                    ))}
+                    <input
+                      type="email"
+                      value={bccInput}
+                      onChange={e => setBccInput(e.target.value)}
+                      onKeyDown={e => {
+                        if ((e.key === 'Enter' || e.key === ',') && bccInput.trim()) {
+                          e.preventDefault();
+                          const v = bccInput.trim().replace(/,$/, '');
+                          if (v && !bccEmails.includes(v)) setBccEmails(prev => [...prev, v]);
+                          setBccInput('');
+                        }
+                        if (e.key === 'Backspace' && !bccInput && bccEmails.length > 0) setBccEmails(prev => prev.slice(0, -1));
+                      }}
+                      onBlur={() => { if (bccInput.trim()) { const v = bccInput.trim(); if (!bccEmails.includes(v)) setBccEmails(prev => [...prev, v]); setBccInput(''); }}}
+                      placeholder={bccEmails.length === 0 ? "Add BCC email, press Enter…" : ""}
+                      className="flex-1 min-w-[160px] bg-transparent text-white text-sm placeholder-gray-600 focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -3614,6 +3692,7 @@ const CRM: React.FC = () => {
                   setEmailContext('');
                   setEmailAttachments([]);
                   setSendRate(0);
+                  setCcEmails([]); setBccEmails([]); setCcInput(''); setBccInput('');
                 }}
                 className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-lg transition-colors"
               >
@@ -3646,6 +3725,8 @@ const CRM: React.FC = () => {
                         body: messageData.body,
                         attachments: emailAttachments.map(({ filename, data, contentType }) => ({ filename, data, contentType })),
                         sendRate,
+                        cc: ccEmails.length > 0 ? ccEmails : undefined,
+                        bcc: bccEmails.length > 0 ? bccEmails : undefined,
                       })
                     });
                     

@@ -4,7 +4,7 @@ import { requestQueue } from "./requestQueue";
 import { ariaCache } from "./cache";
 import { executeScheduleMeeting, executeUpdateMeeting, executeCancelMeeting, executeGetMeetings } from "./executors/meetingExecutor";
 import { executeCreateTask, executeGetMyTasks, executeReassignTask } from "./executors/taskExecutor";
-import { executeSendCrmEmail, executeBroadcastMessage, executeSequentialCrmOutreach } from "./executors/messageExecutor";
+import { executeSendCrmEmail, executeBroadcastMessage, executeSequentialCrmOutreach, executeSendStaffEmail } from "./executors/messageExecutor";
 import { executeQueryEmailHistory, executeQueryLeadInfo } from "./executors/queryExecutor";
 
 export interface AriaContext {
@@ -41,6 +41,7 @@ const PIPELINE_INTENTS: IntentType[] = [
   'send_message',
   'bulk_crm_outreach',
   'broadcast_message',
+  'send_staff_email',
   'query_email_history',
   'query_lead_info',
 ];
@@ -147,6 +148,9 @@ export async function processWithPipeline(
       case 'broadcast_message':
         result = await executeBroadcastMessage(context, slots);
         break;
+      case 'send_staff_email':
+        result = await executeSendStaffEmail(context, slots);
+        break;
       case 'query_email_history':
         result = await executeQueryEmailHistory(context, slots);
         break;
@@ -192,7 +196,7 @@ export async function processWithQueue(
 
 function getMessageType(intent: IntentType): 'conversation' | 'lookup' | 'action' {
   const lookupIntents: IntentType[] = ['get_my_tasks', 'get_meetings', 'get_leads', 'get_team_stats', 'query_email_history', 'query_lead_info'];
-  const actionIntents: IntentType[] = ['schedule_meeting', 'create_task', 'create_lead', 'send_message', 'reassign_task', 'update_meeting', 'cancel_meeting', 'add_user', 'bulk_crm_outreach', 'send_crm_email', 'broadcast_message'];
+  const actionIntents: IntentType[] = ['schedule_meeting', 'create_task', 'create_lead', 'send_message', 'reassign_task', 'update_meeting', 'cancel_meeting', 'add_user', 'bulk_crm_outreach', 'send_crm_email', 'broadcast_message', 'send_staff_email'];
   
   if (lookupIntents.includes(intent)) return 'lookup';
   if (actionIntents.includes(intent)) return 'action';

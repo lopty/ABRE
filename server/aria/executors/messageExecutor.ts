@@ -170,6 +170,102 @@ async function sendViaBusinessOrMailgun(
   }
 }
 
+export async function executeSendStaffEmail(
+  context: MessageExecutorContext,
+  slots: ExtractedSlots
+): Promise<ExecutorResult> {
+  try {
+    const recipientName = slots.recipient || (slots as any).staff_name || (slots as any).person_name;
+    const roleTarget = (slots as any).role || (slots as any).department;
+    const subject = (slots as any).subject;
+    const body = (slots as any).body || (slots as any).content;
+
+    if (!recipientName && !roleTarget) {
+      return { success: false, message: "Who would you like to email? You can specify a name (e.g. 'Sarah') or a role (e.g. 'HR', 'Finance')." };
+    }
+    if (!body) {
+      return { success: false, message: "What should the email say?" };
+    }
+
+    // Hierarchy check: only Admin / Branch Manager / HR / Finance can email by role
+    const allowedRoles = ['Admin', 'Branch Manager', 'HR', 'Finance', 'Director'];
+    const canEmailByRole = allowedRoles.some(r => context.userRole?.toLowerCase().includes(r.toLowerCase()));
+
+    let targetUsers: any[] = [];
+
+    if (recipientName) {
+      // Fuzzy name search within the same org
+      targetUsers = await db.select()
+        .from(users)
+        .where(and(
+          eq(users.organizationId, context.organizationId),
+          ilike(users.name, `%${recipientName}%`)
+        ))
+        .limit(5);
+
+      if (targetUsers.length === 0) {
+        const parts = recipientName.trim().split(/\s+/).filter((p: string) => p.length >= 2);
+        if (parts.length > 0) {
+          const conditions = parts.map((p: string) => ilike(users.name, `%${p}%`));
+          targetUsers = await db.select().from(users).where(and(eq(users.organizationId, context.organizationId), or(...conditions))).limit(5);
+        }
+      }
+    } else if (roleTarget && canEmailByRole) {
+      // Email all users with matching role
+      targetUsers = await db.select()
+        .from(users)
+        .where(and(
+          eq(users.organizationId, context.organizationId),
+          ilike(users.role, `%${roleTarget}%`)
+        ))
+        .limit(20);
+    } else if (roleTarget && !canEmailByRole) {
+      return {
+        success: false,
+        message: `You need Admin or Manager-level access to send emails to an entire department. Please specify a specific person's name instead.`
+      };
+    }
+
+    if (targetUsers.length === 0) {
+      return { success: false, message: `I couldn't find any staff member matching "${recipientName || roleTarget}". Check the name or role and try again.` };
+    }
+
+    const senderName = context.userName || 'The Team';
+    const companyName = await getCompanyDisplayName(context.organizationId);
+    const emailSubject = subject || `Message from ${senderName}`;
+    const cleanBody = stripPlaceholders(body, senderName, companyName);
+
+    let sentCount = 0;
+    const results: string[] = [];
+
+    for (const staff of targetUsers) {
+      if (!staff.email) { results.push(`✗ ${staff.name} (no email on file)`); continue; }
+      const sendResult = await sendViaBusinessOrMailgun(
+        context.organizationId, context.userId, senderName,
+        staff.email, emailSubject, cleanBody
+      );
+      if (sendResult.success) {
+        sentCount++;
+        results.push(`✓ ${staff.name} (${staff.email})`);
+      } else {
+        results.push(`✗ ${staff.name} — ${sendResult.error || 'failed'}`);
+      }
+    }
+
+    if (sentCount === 0) {
+      return { success: false, message: `Failed to send email to any staff member.\n${results.join('\n')}` };
+    }
+
+    return {
+      success: true,
+      message: `Email sent to ${sentCount} staff member${sentCount > 1 ? 's' : ''}:\n${results.join('\n')}`
+    };
+  } catch (error) {
+    console.error('[MessageExecutor] Staff email error:', error);
+    return { success: false, message: "Something went wrong sending the staff email. Please try again." };
+  }
+}
+
 export async function executeSendCrmEmail(
   context: MessageExecutorContext,
   slots: ExtractedSlots

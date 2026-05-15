@@ -1,9 +1,10 @@
 import Imap from 'imap';
 import { simpleParser } from 'mailparser';
 import nodemailer from 'nodemailer';
+import crypto from 'crypto';
 import { db } from './db';
-import { businessEmailConfigs, emailMessages, clients } from '@shared/schema';
-import { eq, and, desc, ilike } from 'drizzle-orm';
+import { businessEmailConfigs, emailMessages, clients, emailTracking } from '@shared/schema';
+import { eq, and, desc, ilike, sql } from 'drizzle-orm';
 
 interface EmailConfig {
   id: string;
@@ -29,6 +30,8 @@ interface SendEmailParams {
   inReplyTo?: string;
   references?: string;
   attachments?: { filename: string; data: Buffer; contentType: string }[];
+  cc?: string[];
+  bcc?: string[];
 }
 
 export class BusinessEmailService {
@@ -223,6 +226,17 @@ export class BusinessEmailService {
 </html>`;
       }
 
+      // Inject 1×1 tracking pixel for open-rate tracking
+      const trackingPixelId = crypto.randomUUID();
+      const _pixelHost = (process.env.REPLIT_DEV_DOMAIN || '').replace(/^https?:\/\//, '');
+      if (_pixelHost && finalHtml) {
+        const _pixelUrl = `https://${_pixelHost}/api/t/${trackingPixelId}.gif`;
+        const _pixelImg = `<img src="${_pixelUrl}" width="1" height="1" alt="" style="display:none;opacity:0;position:absolute;pointer-events:none;" />`;
+        finalHtml = finalHtml.includes('</body>')
+          ? finalHtml.replace('</body>', `${_pixelImg}</body>`)
+          : finalHtml + _pixelImg;
+      }
+
       const mailOptions: any = {
         from: this.config.displayName 
           ? `"${this.config.displayName}" <${this.config.emailAddress}>`
@@ -233,6 +247,9 @@ export class BusinessEmailService {
         html: finalHtml,
         replyTo: params.replyTo,
       };
+
+      if (params.cc?.length) mailOptions.cc = params.cc.join(', ');
+      if (params.bcc?.length) mailOptions.bcc = params.bcc.join(', ');
 
       if (params.inReplyTo) {
         mailOptions.inReplyTo = params.inReplyTo;
@@ -269,6 +286,20 @@ export class BusinessEmailService {
         isRead: true,
         isInbound: false,
       });
+
+      // Insert email tracking record for open/bounce analytics
+      if (_pixelHost) {
+        try {
+          await db.insert(emailTracking).values({
+            organizationId: this.config.organizationId,
+            emailMessageId: info.messageId || undefined,
+            recipientEmail: params.to,
+            trackingPixelId,
+          });
+        } catch (trackErr) {
+          console.warn('[BusinessEmail] Tracking record insert failed (non-blocking):', trackErr);
+        }
+      }
 
       return { success: true, messageId: info.messageId };
     } catch (error: any) {
@@ -356,6 +387,42 @@ export class BusinessEmailService {
                   if (existing.length === 0) {
                     const fromEmail = parsed.from?.value?.[0]?.address || 'unknown';
                     const fromName = parsed.from?.value?.[0]?.name || undefined;
+
+                    // ── Bounce detection ─────────────────────────────────────
+                    const isBounce = (
+                      /mailer-daemon@|postmaster@/i.test(fromEmail) ||
+                      /\b(mail delivery failed|undeliverable|delivery status notification|delivery failure|returned mail|failed delivery)\b/i.test(parsed.subject || '')
+                    );
+                    if (isBounce) {
+                      const bodyText = parsed.text || '';
+                      const bounceMatch = bodyText.match(
+                        /(?:failed to reach|could not be delivered|delivery failure for|undeliverable to|Final-Recipient:.*?rfc822;)\s*<?([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})>?/i
+                      );
+                      if (bounceMatch) {
+                        const bouncedAddr = bounceMatch[1].toLowerCase();
+                        try {
+                          await db.execute(sql`
+                            UPDATE clients
+                            SET email_bounced = TRUE, email_bounced_at = NOW()
+                            WHERE organization_id = ${this.config.organizationId}
+                            AND LOWER(email) = ${bouncedAddr}
+                            AND (email_bounced IS NULL OR email_bounced = FALSE)
+                          `);
+                          await db.execute(sql`
+                            UPDATE email_tracking
+                            SET bounced = TRUE, bounced_at = NOW(),
+                                bounce_reason = ${(parsed.subject || 'Bounce notification').substring(0, 255)}
+                            WHERE organization_id = ${this.config.organizationId}
+                            AND LOWER(recipient_email) = ${bouncedAddr}
+                            AND bounced = FALSE
+                          `);
+                          console.log(`[BusinessEmail] Bounce detected and flagged: ${bouncedAddr}`);
+                        } catch (bounceErr) {
+                          console.warn('[BusinessEmail] Bounce flag update failed:', bounceErr);
+                        }
+                      }
+                    }
+                    // ── end bounce detection ─────────────────────────────────
 
                     const linkedClient = await this.findClientByEmail(fromEmail);
 

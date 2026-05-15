@@ -7768,6 +7768,94 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     }
   });
 
+  // ── Email open tracking pixel ──────────────────────────────────────────────
+  // No auth — email clients fetch this URL without credentials
+  app.get('/api/t/:pixelId.gif', async (req, res) => {
+    const { pixelId } = req.params;
+    // Return 1×1 transparent GIF immediately (fast response before DB update)
+    const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+    res.set({
+      'Content-Type': 'image/gif',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+    });
+    res.end(gif);
+    // Async update (non-blocking — response already sent)
+    try {
+      await db.execute(sql`
+        UPDATE email_tracking
+        SET open_count    = open_count + 1,
+            last_opened_at  = NOW(),
+            first_opened_at = COALESCE(first_opened_at, NOW())
+        WHERE tracking_pixel_id = ${pixelId}::uuid
+      `);
+    } catch (err) {
+      console.warn('[EmailTracking] Pixel update failed:', err);
+    }
+  });
+
+  // ── Inventory / vehicle image upload ────────────────────────────────────────
+  app.post('/api/inventory/upload-image', authenticateToken, async (req: any, res) => {
+    try {
+      const { fileData, fileName, contentType } = req.body;
+      if (!fileData || !fileName || !contentType) {
+        return res.status(400).json({ message: 'fileData, fileName, and contentType are required' });
+      }
+      if (!contentType.startsWith('image/')) {
+        return res.status(400).json({ message: 'Only image files are allowed' });
+      }
+      const base64Data = fileData.replace(/^data:image\/[^;]+;base64,/, '');
+      const buffer = Buffer.from(base64Data, 'base64');
+      if (buffer.length > 15 * 1024 * 1024) {
+        return res.status(400).json({ message: 'Image exceeds 15MB limit' });
+      }
+      const ext = fileName.split('.').pop()?.toLowerCase() || contentType.split('/')[1] || 'jpg';
+      const imageId = crypto.randomUUID();
+      const savedName = `${imageId}.${ext}`;
+      const saveDir = path.join(process.cwd(), 'client', 'public', 'inventory-images');
+      if (!fs.existsSync(saveDir)) fs.mkdirSync(saveDir, { recursive: true });
+      fs.writeFileSync(path.join(saveDir, savedName), buffer);
+      const proto = req.headers['x-forwarded-proto'] || 'https';
+      const host = process.env.REPLIT_DEV_DOMAIN || req.headers.host;
+      const publicUrl = `${proto}://${host}/inventory-images/${savedName}`;
+      res.json({ url: publicUrl });
+    } catch (error: any) {
+      console.error('Inventory image upload error:', error);
+      res.status(500).json({ message: 'Failed to upload image' });
+    }
+  });
+
+  // ── Email tracking stats per client ─────────────────────────────────────────
+  app.get('/api/crm/email-tracking/:clientEmail', authenticateToken, async (req: any, res) => {
+    try {
+      const { clientEmail } = req.params;
+      const stats = await db.execute(sql`
+        SELECT
+          COUNT(*)::int                                          AS total_sent,
+          COALESCE(SUM(open_count), 0)::int                     AS total_opens,
+          COUNT(*) FILTER (WHERE open_count > 0)::int           AS emails_opened,
+          COUNT(*) FILTER (WHERE bounced = TRUE)::int           AS bounced_count,
+          MAX(last_opened_at)                                   AS last_opened_at
+        FROM email_tracking
+        WHERE organization_id = ${req.user.organizationId}
+        AND LOWER(recipient_email) = LOWER(${clientEmail})
+      `);
+      const row = (stats as any).rows?.[0] || {};
+      res.json({
+        totalSent:     Number(row.total_sent   || 0),
+        totalOpens:    Number(row.total_opens  || 0),
+        emailsOpened:  Number(row.emails_opened || 0),
+        bouncedCount:  Number(row.bounced_count || 0),
+        lastOpenedAt:  row.last_opened_at || null,
+        openRate:      row.total_sent > 0 ? Math.round((row.emails_opened / row.total_sent) * 100) : 0,
+      });
+    } catch (error: any) {
+      console.error('Email tracking stats error:', error);
+      res.status(500).json({ message: 'Failed to fetch email stats' });
+    }
+  });
+
   // Image upload for email campaigns - Admin only
   app.post('/api/admin/email-images/upload', async (req, res) => {
     try {

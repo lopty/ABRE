@@ -508,6 +508,29 @@ export async function runMigrations() {
       )
     `);
 
+    // Email open tracking & bounce detection
+    await db.execute(sql`ALTER TABLE clients ADD COLUMN IF NOT EXISTS email_bounced BOOLEAN DEFAULT FALSE`);
+    await db.execute(sql`ALTER TABLE clients ADD COLUMN IF NOT EXISTS email_bounced_at TIMESTAMP`);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS email_tracking (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        email_message_id TEXT,
+        recipient_email TEXT NOT NULL,
+        tracking_pixel_id UUID NOT NULL UNIQUE,
+        open_count INTEGER NOT NULL DEFAULT 0,
+        first_opened_at TIMESTAMP,
+        last_opened_at TIMESTAMP,
+        bounced BOOLEAN NOT NULL DEFAULT FALSE,
+        bounced_at TIMESTAMP,
+        bounce_reason TEXT,
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
+    // Inventory image upload storage
+    await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

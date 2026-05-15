@@ -11,6 +11,7 @@ const INTENT_TYPES = [
   'broadcast_message',
   'send_crm_email',
   'bulk_crm_outreach',
+  'send_staff_email',
   'create_lead',
   'get_leads',
   'reassign_task',
@@ -109,6 +110,11 @@ const KEYWORD_PATTERNS: Partial<Record<IntentType, RegExp[]>> = {
   broadcast_message: [
     /\b(broadcast|announce|tell\s*everyone|inform\s*(the\s*)?team)/i,
   ],
+  send_staff_email: [
+    /\b(send|email|write)\s*(an?\s*)?(email|message)\s*to\s*(the\s*)?(hr|finance|admin|manager|director|staff|employee|team\s*member)/i,
+    /\bemail\s*(the\s*)?(hr|finance|admin|team|staff)\b/i,
+    /\b(send|write)\s*(to)\s*(hr|finance)\b/i,
+  ],
   create_lead: [
     /\b(add|create|new)\s*(a\s*)?(lead|prospect|client|contact)/i,
   ],
@@ -194,6 +200,7 @@ INTENT TYPES:
 - search_knowledge_base: User asks about company policies/info
 - query_email_history: User is ASKING ABOUT past email conversations. They want to KNOW what was sent, received, discussed, proposed. This includes any question about past communications with a person. Examples: "do you remember what we sent to Ivan?", "what did the client say?", "check my emails with Sara", "what was discussed with Ahmed?", "did Ivan reply?", "what's the latest with John's email?". Key signal: the user is asking a QUESTION about past communications, NOT requesting to send something new.
 - query_lead_info: User is asking for INFORMATION about a specific lead/client/deal - their status, background, preferences, history, or any details. Examples: "tell me about Ivan", "what do we know about this client?", "what's the status of the deal with Ahmed?", "brief me on the lead".
+- send_staff_email: User wants to send an email to an internal staff member or a department (e.g. HR, Finance, a colleague by name or role). Distinct from send_crm_email (which is for external leads/clients).
 - general_chat: Greetings, general conversation, personal questions, or anything that doesn't fit above.
 
 CRITICAL REASONING RULES:
