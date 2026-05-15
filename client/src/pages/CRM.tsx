@@ -81,6 +81,9 @@ const CRM: React.FC = () => {
   const [emailContext, setEmailContext] = useState('');
   const [emailAttachments, setEmailAttachments] = useState<{ filename: string; data: string; contentType: string; size: number }[]>([]);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const [sendRate, setSendRate] = useState(0); // 0 = immediate
+  const [activeCampaigns, setActiveCampaigns] = useState<any[]>([]);
+  const [showCampaigns, setShowCampaigns] = useState(false);
   
   // Tag colors for visual distinction
   const tagColors = [
@@ -3240,6 +3243,7 @@ const CRM: React.FC = () => {
                     setRecipientCountryFilter('all');
                     setRecipientTagFilter('all');
                     setEmailAttachments([]);
+                    setSendRate(0);
                   }}
                   className="text-gray-500 hover:text-white transition-colors"
                 >
@@ -3515,6 +3519,42 @@ const CRM: React.FC = () => {
                 </div>
               </div>
 
+              {/* Send Rate */}
+              <div>
+                <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
+                  Send Rate
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: 'Send all immediately', value: 0 },
+                    { label: '5 / hour', value: 5 },
+                    { label: '10 / hour', value: 10 },
+                    { label: '25 / hour', value: 25 },
+                    { label: '50 / hour', value: 50 },
+                    { label: '100 / hour', value: 100 },
+                  ].map(opt => (
+                    <button
+                      key={opt.value}
+                      onClick={() => setSendRate(opt.value)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        sendRate === opt.value
+                          ? 'bg-purple-600 border-purple-500 text-white'
+                          : 'bg-white/5 border-white/10 text-gray-400 hover:border-purple-500/50 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {sendRate > 0 && selectedClientsForMessage.length > 0 && (
+                  <p className="text-xs text-purple-300 mt-2">
+                    ⏱ {selectedClientsForMessage.length} recipients at {sendRate}/hour → estimated{' '}
+                    <strong>{(selectedClientsForMessage.length / sendRate).toFixed(1)}h</strong> to complete.
+                    The campaign runs in the background — you can close this window.
+                  </p>
+                )}
+              </div>
+
               {/* Attachments */}
               <div>
                 <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
@@ -3586,6 +3626,7 @@ const CRM: React.FC = () => {
                   setMessageData({ subject: '', body: '' });
                   setEmailContext('');
                   setEmailAttachments([]);
+                  setSendRate(0);
                 }}
                 className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-lg transition-colors"
               >
@@ -3617,18 +3658,24 @@ const CRM: React.FC = () => {
                         subject: messageData.subject,
                         body: messageData.body,
                         attachments: emailAttachments.map(({ filename, data, contentType }) => ({ filename, data, contentType })),
+                        sendRate,
                       })
                     });
                     
                     const result = await response.json();
                     
                     if (response.ok) {
-                      toast.success(`Message sent to ${result.sentCount} client(s)!`);
+                      if (result.scheduled) {
+                        toast.success(result.message, { duration: 6000 });
+                      } else {
+                        toast.success(`Message sent to ${result.sentCount} client(s)!`);
+                      }
                       setShowMessageModal(false);
                       setSelectedClientsForMessage([]);
                       setMessageData({ subject: '', body: '' });
                       setEmailContext('');
                       setEmailAttachments([]);
+                      setSendRate(0);
                     } else {
                       toast.error(result.message || 'Failed to send messages');
                     }

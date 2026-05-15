@@ -4634,6 +4634,25 @@ export const insertNotificationPreferenceSchema = createInsertSchema(notificatio
 });
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;
 
+// CRM Email Campaigns — rate-throttled bulk email sends
+export const crmEmailCampaigns = pgTable("crm_email_campaigns", {
+  id:             uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  userId:         uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  subject:        text("subject").notNull(),
+  bodyHtml:       text("body_html").notNull(),
+  recipients:     jsonb("recipients").notNull().$type<{ email: string; name?: string }[]>(),
+  attachments:    jsonb("attachments").$type<{ filename: string; data: string; contentType: string }[]>(),
+  ratePerHour:    integer("rate_per_hour").notNull().default(0),
+  sentCount:      integer("sent_count").notNull().default(0),
+  totalCount:     integer("total_count").notNull().default(0),
+  status:         text("status").notNull().default("pending"),
+  nextSendAt:     timestamp("next_send_at").defaultNow(),
+  createdAt:      timestamp("created_at").defaultNow(),
+  updatedAt:      timestamp("updated_at").defaultNow(),
+});
+export type CrmEmailCampaign = typeof crmEmailCampaigns.$inferSelect;
+
 // WhatsApp Messages — customer ↔ ARIA/staff conversations
 export const whatsappMessages = pgTable("whatsapp_messages", {
   id:             uuid("id").primaryKey().defaultRandom(),

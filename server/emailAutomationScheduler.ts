@@ -5,8 +5,8 @@ import { featureEmailService } from './featureEmailService';
 import { aria360Service } from './aria360Service';
 import { runAriaAutoReplyCheck } from './ariaAutoReplyService';
 import { db } from './db';
-import { organizations, ariaReminders, users } from '@shared/schema';
-import { eq, lte, and } from 'drizzle-orm';
+import { organizations, ariaReminders, users, crmEmailCampaigns } from '@shared/schema';
+import { eq, lte, and, inArray } from 'drizzle-orm';
 import * as cron from 'node-cron';
 import { telegramBot } from './telegramBot';
 import { sendEmail } from './mailgun';
@@ -95,6 +95,7 @@ export class EmailAutomationScheduler {
     // ARIA Reminders - check every minute for due reminders
     cron.schedule('* * * * *', async () => {
       await this.processReminders();
+      await this.processCrmEmailCampaigns();
     });
 
     // ARIA Auto-Reply - check every 5 minutes for unanswered emails outside business hours
@@ -199,6 +200,92 @@ export class EmailAutomationScheduler {
       }
     } catch (error) {
       console.error('Reminder processing error:', error);
+    }
+  }
+
+  // Process rate-throttled CRM email campaigns every minute
+  private async processCrmEmailCampaigns() {
+    try {
+      const now = new Date();
+      const pending = await db.select().from(crmEmailCampaigns)
+        .where(and(
+          inArray(crmEmailCampaigns.status, ['pending', 'in_progress']),
+          lte(crmEmailCampaigns.nextSendAt, now)
+        ));
+
+      if (pending.length === 0) return;
+
+      const { createBusinessEmailService } = await import('./businessEmailService');
+
+      for (const campaign of pending) {
+        try {
+          const recipients = (campaign.recipients as { email: string; name?: string }[]) || [];
+          const attachmentsRaw = campaign.attachments as { filename: string; data: string; contentType: string }[] | null;
+
+          // How many to send this tick
+          const ratePerHour = campaign.ratePerHour || 1;
+          const batchSize = Math.max(1, Math.round(ratePerHour / 60));
+          const remaining = recipients.slice(campaign.sentCount);
+          const batch = remaining.slice(0, batchSize);
+
+          if (batch.length === 0) {
+            await db.update(crmEmailCampaigns)
+              .set({ status: 'completed', updatedAt: now })
+              .where(eq(crmEmailCampaigns.id, campaign.id));
+            continue;
+          }
+
+          // Get sender's email service
+          if (!campaign.userId) continue;
+          const emailService = await createBusinessEmailService(campaign.organizationId, campaign.userId);
+          if (!emailService) continue;
+
+          const emailAttachments = attachmentsRaw && attachmentsRaw.length > 0
+            ? attachmentsRaw.map(att => ({
+                filename: att.filename,
+                data: Buffer.from(att.data, 'base64'),
+                contentType: att.contentType,
+              }))
+            : undefined;
+
+          let batchSent = 0;
+          for (const recipient of batch) {
+            try {
+              const result = await emailService.sendEmail({
+                to: recipient.email,
+                subject: campaign.subject,
+                html: campaign.bodyHtml,
+                text: campaign.bodyHtml.replace(/<[^>]*>/g, ''),
+                attachments: emailAttachments,
+              });
+              if (result.success) batchSent++;
+            } catch (err) {
+              console.error(`[CrmCampaign] Failed to send to ${recipient.email}:`, err);
+            }
+          }
+
+          const newSentCount = campaign.sentCount + batchSent;
+          const isComplete = newSentCount >= campaign.totalCount;
+          // Next send time: interval based on rate
+          const intervalMs = (batchSize / ratePerHour) * 3600000;
+          const nextSendAt = new Date(now.getTime() + intervalMs);
+
+          await db.update(crmEmailCampaigns)
+            .set({
+              sentCount: newSentCount,
+              status: isComplete ? 'completed' : 'in_progress',
+              nextSendAt: isComplete ? now : nextSendAt,
+              updatedAt: now,
+            })
+            .where(eq(crmEmailCampaigns.id, campaign.id));
+
+          console.log(`[CrmCampaign] ${campaign.id}: sent ${batchSent}/${batchSize} (total ${newSentCount}/${campaign.totalCount}) ${isComplete ? '✅ COMPLETE' : `⏳ next at ${nextSendAt.toISOString()}`}`);
+        } catch (err) {
+          console.error(`[CrmCampaign] Error processing campaign ${campaign.id}:`, err);
+        }
+      }
+    } catch (error) {
+      // Silent — don't crash the reminder loop
     }
   }
 

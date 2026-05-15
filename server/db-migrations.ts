@@ -488,6 +488,26 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_leadgen_enabled BOOLEAN DEFAULT FALSE`);
     await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_whatsapp_enabled BOOLEAN DEFAULT FALSE`);
 
+    // CRM Email Campaigns — rate-throttled bulk email queue
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS crm_email_campaigns (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        subject TEXT NOT NULL,
+        body_html TEXT NOT NULL,
+        recipients JSONB NOT NULL DEFAULT '[]',
+        attachments JSONB,
+        rate_per_hour INTEGER NOT NULL DEFAULT 0,
+        sent_count INTEGER NOT NULL DEFAULT 0,
+        total_count INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending',
+        next_send_at TIMESTAMP DEFAULT NOW(),
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

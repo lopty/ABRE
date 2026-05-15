@@ -828,9 +828,53 @@ router.delete('/clients/:clientId', requireCRMAccess, async (req: any, res) => {
 
 // Send bulk message to multiple CRM leads - accessible to all authenticated users in the organization
 // For multiple clients: crafts personalized emails for each using their CRM data and email history
+// GET active campaigns for the current user's org
+router.get('/campaigns', async (req: any, res) => {
+  try {
+    const user = req.user;
+    const { crmEmailCampaigns } = await import('../shared/schema');
+    const campaigns = await db.select().from(crmEmailCampaigns)
+      .where(and(
+        eq(crmEmailCampaigns.organizationId, user.organizationId),
+        eq(crmEmailCampaigns.userId, user.id)
+      ))
+      .orderBy(crmEmailCampaigns.createdAt);
+    res.json(campaigns.map((c: any) => ({
+      id: c.id,
+      subject: c.subject,
+      sentCount: c.sentCount,
+      totalCount: c.totalCount,
+      ratePerHour: c.ratePerHour,
+      status: c.status,
+      createdAt: c.createdAt,
+      nextSendAt: c.nextSendAt,
+    })));
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to fetch campaigns', error: error.message });
+  }
+});
+
+// DELETE (cancel) a campaign
+router.delete('/campaigns/:id', async (req: any, res) => {
+  try {
+    const user = req.user;
+    const { crmEmailCampaigns } = await import('../shared/schema');
+    await db.update(crmEmailCampaigns)
+      .set({ status: 'cancelled', updatedAt: new Date() })
+      .where(and(
+        eq(crmEmailCampaigns.id, req.params.id),
+        eq(crmEmailCampaigns.organizationId, user.organizationId),
+        eq(crmEmailCampaigns.userId, user.id)
+      ));
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to cancel campaign', error: error.message });
+  }
+});
+
 router.post('/send-bulk-message', async (req: any, res) => {
   try {
-    const { emails, subject, body, personalizeForEach, attachments } = req.body;
+    const { emails, subject, body, personalizeForEach, attachments, sendRate } = req.body;
     const user = req.user;
     
     if (!emails || !Array.isArray(emails) || emails.length === 0) {
@@ -874,7 +918,41 @@ router.post('/send-bulk-message', async (req: any, res) => {
         message: 'You must configure your email (SMTP) in Settings > Connected Apps before sending emails to clients.'
       });
     }
-    
+
+    // ── Rate-limited path: store as a campaign and process in background ──
+    const ratePerHour = parseInt(sendRate, 10) || 0;
+    if (ratePerHour > 0) {
+      const { crmEmailCampaigns } = await import('../shared/schema');
+      const recipients = emails.map((email: string) => {
+        const client = userLeads.find((c: any) => c.email?.toLowerCase() === email.toLowerCase());
+        return { email, name: client?.name };
+      });
+      const [campaign] = await db.insert(crmEmailCampaigns).values({
+        organizationId: user.organizationId,
+        userId: user.id,
+        subject,
+        bodyHtml: body.includes('<') ? body : body.replace(/\n/g, '<br>'),
+        recipients,
+        attachments: attachments && attachments.length > 0 ? attachments : null,
+        ratePerHour,
+        sentCount: 0,
+        totalCount: recipients.length,
+        status: 'pending',
+        nextSendAt: new Date(),
+      }).returning();
+
+      const hoursNeeded = (recipients.length / ratePerHour).toFixed(1);
+      return res.json({
+        success: true,
+        scheduled: true,
+        campaignId: campaign.id,
+        sentCount: 0,
+        totalCount: recipients.length,
+        ratePerHour,
+        message: `Campaign queued: ${recipients.length} emails will be sent at ${ratePerHour}/hour (~${hoursNeeded}h to complete)`,
+      });
+    }
+
     let sentCount = 0;
     let failedCount = 0;
     const errors: string[] = [];
