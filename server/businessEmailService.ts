@@ -107,6 +107,25 @@ export class BusinessEmailService {
     });
   }
 
+  // Extract base64 data-URL images from HTML and convert to CID inline attachments
+  private extractInlineImages(html: string): { html: string; inlineAttachments: any[] } {
+    const inlineAttachments: any[] = [];
+    const dataUrlRegex = /<img([^>]*)\ssrc="(data:(image\/[a-zA-Z+]+);base64,([^"]+))"([^>]*)>/gi;
+    let index = 0;
+    const patchedHtml = html.replace(dataUrlRegex, (_match, before, _dataUrl, mimeType, base64Data, after) => {
+      const cid = `inline-image-${index++}@albasel`;
+      const ext = mimeType.split('/')[1]?.split('+')[0] || 'png';
+      inlineAttachments.push({
+        filename: `image${index}.${ext}`,
+        content: Buffer.from(base64Data, 'base64'),
+        contentType: mimeType,
+        cid,
+      });
+      return `<img${before} src="cid:${cid}"${after}>`;
+    });
+    return { html: patchedHtml, inlineAttachments };
+  }
+
   async sendEmail(params: SendEmailParams): Promise<{ success: boolean; messageId?: string; error?: string }> {
     try {
       console.log(`[BusinessEmail] Sending email to ${params.to} via ${this.config.smtpHost}:${this.config.smtpPort}`);
@@ -122,6 +141,15 @@ export class BusinessEmailService {
         tls: { rejectUnauthorized: false },
       });
 
+      // Convert any base64 data-URL images to CID inline attachments
+      let finalHtml = params.html;
+      let inlineAttachments: any[] = [];
+      if (finalHtml && finalHtml.includes('data:image')) {
+        const extracted = this.extractInlineImages(finalHtml);
+        finalHtml = extracted.html;
+        inlineAttachments = extracted.inlineAttachments;
+      }
+
       const mailOptions: any = {
         from: this.config.displayName 
           ? `"${this.config.displayName}" <${this.config.emailAddress}>`
@@ -129,7 +157,7 @@ export class BusinessEmailService {
         to: params.to,
         subject: params.subject,
         text: params.text,
-        html: params.html,
+        html: finalHtml,
         replyTo: params.replyTo,
       };
 
@@ -138,12 +166,14 @@ export class BusinessEmailService {
         mailOptions.references = params.references || params.inReplyTo;
       }
 
-      if (params.attachments && params.attachments.length > 0) {
-        mailOptions.attachments = params.attachments.map(att => ({
-          filename: att.filename,
-          content: att.data,
-          contentType: att.contentType,
-        }));
+      // Merge file attachments + CID inline images
+      const fileAttachments = (params.attachments || []).map(att => ({
+        filename: att.filename,
+        content: att.data,
+        contentType: att.contentType,
+      }));
+      if (fileAttachments.length > 0 || inlineAttachments.length > 0) {
+        mailOptions.attachments = [...fileAttachments, ...inlineAttachments];
       }
 
       console.log(`[BusinessEmail] Mail options: from=${mailOptions.from}, subject=${params.subject}${params.inReplyTo ? ', threading to: ' + params.inReplyTo : ''}${params.attachments?.length ? ', attachments: ' + params.attachments.length : ''}`);
