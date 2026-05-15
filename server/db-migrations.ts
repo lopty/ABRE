@@ -458,6 +458,15 @@ export async function runMigrations() {
       )
     `);
 
+    // Meta Ads Integration settings on organizations
+    await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_page_access_token TEXT`);
+    await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_webhook_verify_token TEXT DEFAULT 'abre_meta_verify'`);
+    await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_whatsapp_phone_number_id TEXT`);
+    await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_page_id TEXT`);
+    await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_default_assignee_id UUID REFERENCES users(id) ON DELETE SET NULL`);
+    await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_leadgen_enabled BOOLEAN DEFAULT FALSE`);
+    await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_whatsapp_enabled BOOLEAN DEFAULT FALSE`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

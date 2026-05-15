@@ -45,6 +45,14 @@ export const organizations = pgTable("organizations", {
   businessHoursEnd: text("business_hours_end").default("18:00"), // Business hours end (HH:MM)
   businessTimezone: text("business_timezone").default("Asia/Dubai"), // Timezone for business hours
   businessDays: jsonb("business_days").default('["monday","tuesday","wednesday","thursday","friday"]'), // Working days
+  // Meta Ads Integration
+  metaPageAccessToken:       text("meta_page_access_token"),
+  metaWebhookVerifyToken:    text("meta_webhook_verify_token").default("abre_meta_verify"),
+  metaWhatsappPhoneNumberId: text("meta_whatsapp_phone_number_id"),
+  metaPageId:                text("meta_page_id"),
+  metaDefaultAssigneeId:     uuid("meta_default_assignee_id"),
+  metaLeadgenEnabled:        boolean("meta_leadgen_enabled").default(false),
+  metaWhatsappEnabled:       boolean("meta_whatsapp_enabled").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

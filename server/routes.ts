@@ -14713,6 +14713,170 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     }
   });
 
+  // ── Meta Ads Integration ─────────────────────────────────────────────────────
+  // Import inline to avoid circular deps
+  const { fetchMetaLeadData, parseMetaLeadFields, upsertMetaLead, getMetaSettings } = await import('./metaService');
+  const { organizations } = await import('../shared/schema');
+
+  // GET  /api/organization/meta-settings  — retrieve current Meta config
+  app.get('/api/organization/meta-settings', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const settings = await getMetaSettings(user.organizationId);
+      if (!settings) return res.status(404).json({ message: 'Not found' });
+      // Never expose access token to non-admins
+      const isAdmin = ['Admin', 'Organization Owner'].includes(user.role);
+      res.json({
+        ...settings,
+        metaPageAccessToken: isAdmin && settings.metaPageAccessToken ? '••••••••' : undefined,
+        _hasToken: !!settings.metaPageAccessToken,
+      });
+    } catch (e) {
+      console.error('Meta settings GET error:', e);
+      res.status(500).json({ message: 'Failed to load Meta settings' });
+    }
+  });
+
+  // PUT  /api/organization/meta-settings  — save Meta config
+  app.put('/api/organization/meta-settings', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      if (!['Admin', 'Organization Owner'].includes(user.role)) {
+        return res.status(403).json({ message: 'Admin only' });
+      }
+      const {
+        metaPageAccessToken, metaWebhookVerifyToken, metaWhatsappPhoneNumberId,
+        metaPageId, metaDefaultAssigneeId, metaLeadgenEnabled, metaWhatsappEnabled,
+      } = req.body;
+
+      const updates: Record<string, any> = {
+        metaWebhookVerifyToken,
+        metaWhatsappPhoneNumberId: metaWhatsappPhoneNumberId || null,
+        metaPageId:                metaPageId || null,
+        metaDefaultAssigneeId:     metaDefaultAssigneeId || null,
+        metaLeadgenEnabled:        !!metaLeadgenEnabled,
+        metaWhatsappEnabled:       !!metaWhatsappEnabled,
+        updatedAt:                 new Date(),
+      };
+      // Only update token if a real value was provided (not the masked placeholder)
+      if (metaPageAccessToken && !metaPageAccessToken.startsWith('••')) {
+        updates.metaPageAccessToken = metaPageAccessToken;
+      }
+
+      await db.update(organizations)
+        .set(updates)
+        .where(eq(organizations.id, user.organizationId));
+
+      res.json({ message: 'Meta settings saved' });
+    } catch (e) {
+      console.error('Meta settings PUT error:', e);
+      res.status(500).json({ message: 'Failed to save Meta settings' });
+    }
+  });
+
+  // GET  /api/webhooks/meta  — Meta webhook verification challenge (no auth)
+  app.get('/api/webhooks/meta', async (req, res) => {
+    const mode      = req.query['hub.mode']         as string;
+    const token     = req.query['hub.verify_token'] as string;
+    const challenge = req.query['hub.challenge']    as string;
+
+    // Find the org whose verify token matches
+    const [org] = await db.select({
+      id: organizations.id,
+      metaWebhookVerifyToken: organizations.metaWebhookVerifyToken,
+    }).from(organizations).limit(1);
+
+    if (mode === 'subscribe' && org && token === org.metaWebhookVerifyToken) {
+      console.log('[Meta Webhook] Verification successful');
+      return res.status(200).send(challenge);
+    }
+    console.warn('[Meta Webhook] Verification failed — token mismatch');
+    res.sendStatus(403);
+  });
+
+  // POST /api/webhooks/meta  — receive Lead Gen Form + WhatsApp events (no auth)
+  app.post('/api/webhooks/meta', async (req, res) => {
+    // Always return 200 fast so Meta doesn't retry
+    res.sendStatus(200);
+
+    try {
+      const body = req.body as any;
+      if (!body?.entry?.length) return;
+
+      // Find the org (single-org internal tool — just grab the first)
+      const [org] = await db.select({
+        id:                        organizations.id,
+        metaPageAccessToken:       organizations.metaPageAccessToken,
+        metaLeadgenEnabled:        organizations.metaLeadgenEnabled,
+        metaWhatsappEnabled:       organizations.metaWhatsappEnabled,
+        metaDefaultAssigneeId:     organizations.metaDefaultAssigneeId,
+      }).from(organizations).limit(1);
+
+      if (!org) return;
+
+      for (const entry of body.entry) {
+        for (const change of (entry.changes || [])) {
+          const field = change.field;
+          const value = change.value;
+
+          // ── Lead Gen Form ──────────────────────────────────────────────────
+          if (field === 'leadgen' && org.metaLeadgenEnabled) {
+            const leadgenId = value?.leadgen_id;
+            if (!leadgenId || !org.metaPageAccessToken) continue;
+
+            try {
+              const leadData = await fetchMetaLeadData(leadgenId, org.metaPageAccessToken);
+              const parsed   = parseMetaLeadFields(leadData.field_data || []);
+
+              const result = await upsertMetaLead(org.id, {
+                ...parsed,
+                source:  'Meta - Lead Form',
+                adName:  leadData.ad_name,
+                formId:  leadData.form_id,
+              }, org.metaDefaultAssigneeId);
+
+              console.log(`[Meta Webhook] Lead Form lead ${result.isDuplicate ? 'already exists' : 'created'}: client ${result.clientId}`);
+            } catch (err) {
+              console.error('[Meta Webhook] Lead Form processing error:', err);
+            }
+          }
+
+          // ── WhatsApp Click-to-WhatsApp ─────────────────────────────────────
+          if (field === 'messages' && org.metaWhatsappEnabled) {
+            const messages   = value?.messages || [];
+            const contacts   = value?.contacts || [];
+            if (!messages.length) continue;
+
+            for (const msg of messages) {
+              // Only process inbound messages (not status updates)
+              if (msg.type === 'text' || msg.type === 'image' || msg.type === 'document') {
+                const waId    = msg.from;
+                const contact = contacts.find((c: any) => c.wa_id === waId);
+                const name    = contact?.profile?.name || waId;
+                const text    = msg.text?.body || msg.image?.caption || '';
+
+                try {
+                  const result = await upsertMetaLead(org.id, {
+                    name,
+                    phone:   `+${waId}`,
+                    message: text,
+                    source:  'Meta - WhatsApp',
+                  }, org.metaDefaultAssigneeId);
+
+                  console.log(`[Meta Webhook] WhatsApp lead ${result.isDuplicate ? 'already exists' : 'created'}: client ${result.clientId}`);
+                } catch (err) {
+                  console.error('[Meta Webhook] WhatsApp processing error:', err);
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[Meta Webhook] Unhandled error:', err);
+    }
+  });
+
   const serverInstance = httpServer || createServer(app);
   initializeRealTimeSync(serverInstance);
   
