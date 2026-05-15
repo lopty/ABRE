@@ -90,7 +90,7 @@ export class WhatsAppService {
     }
   }
 
-  // ── Send to a staff user by their ABRE userId ───────────────────────────────
+  // ── Send to a staff user by their Al Basel Group userId ───────────────────────────────
   async sendToUser(userId: string, text: string, organizationId?: string): Promise<boolean> {
     try {
       const [u] = await db.select({
@@ -113,7 +113,7 @@ export class WhatsAppService {
     }
   }
 
-  // ── Manual send to a client phone number (from ABRE UI) ─────────────────────
+  // ── Manual send to a client phone number (from Al Basel Group UI) ─────────────────────
   async sendToClient(phone: string, text: string, organizationId: string, senderUserId: string): Promise<boolean> {
     const creds = await this.getOrgCredentials(organizationId);
     if (!creds?.phoneNumberId || !creds?.accessToken) return false;
@@ -408,7 +408,7 @@ ${crmContext}`,
 
       const urgencyIcon = data.urgency === 'critical' ? '🔴' : data.urgency === 'high' ? '🟠' : '🟢';
       await this.sendToUser(data.requestedForId,
-        `${urgencyIcon} *Approval Required*\n\n${data.title}\n\n${data.description.substring(0, 150)}\n\nPlease review in ABRE.`
+        `${urgencyIcon} *Approval Required*\n\n${data.title}\n\n${data.description.substring(0, 150)}\n\nPlease review in Al Basel Group.`
       ).catch(e => console.error('[WhatsApp] Approval notify error:', e));
     });
 

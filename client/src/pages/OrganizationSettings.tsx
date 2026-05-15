@@ -890,7 +890,7 @@ export default function OrganizationSettings() {
                     <li><span className="text-blue-400 font-semibold">2.</span> Paste the Webhook URL above and set the Verify Token to match the value in this form</li>
                     <li><span className="text-blue-400 font-semibold">3.</span> Subscribe to <code className="bg-gray-800 px-1 rounded">leadgen</code> (for Lead Forms) and/or <code className="bg-gray-800 px-1 rounded">messages</code> (for WhatsApp) events on your Page</li>
                     <li><span className="text-blue-400 font-semibold">4.</span> Generate a Page Access Token with <code className="bg-gray-800 px-1 rounded">pages_read_engagement</code>, <code className="bg-gray-800 px-1 rounded">leads_retrieval</code>, <code className="bg-gray-800 px-1 rounded">whatsapp_business_messaging</code> permissions</li>
-                    <li><span className="text-blue-400 font-semibold">5.</span> Save settings below — new leads and WhatsApp messages will flow into ABRE automatically</li>
+                    <li><span className="text-blue-400 font-semibold">5.</span> Save settings below — new leads and WhatsApp messages will flow into Al Basel Group automatically</li>
                   </ol>
                 </div>
 

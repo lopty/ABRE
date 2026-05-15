@@ -120,7 +120,7 @@ const NewLogin = () => {
               className="text-5xl font-semibold tracking-widest mb-3"
               style={{ color: 'var(--theme-text-primary)', letterSpacing: '0.2em' }}
             >
-              ABRE
+              Al Basel Group
             </h1>
             <div
               className="h-px w-16 mb-4"
@@ -130,7 +130,7 @@ const NewLogin = () => {
               className="text-sm font-medium leading-snug"
               style={{ color: 'var(--theme-text-secondary)' }}
             >
-              Al Basel Real Estate Brokers
+              Al Basel Group of Companies
             </p>
             <p
               className="text-xs mt-1"
@@ -166,7 +166,7 @@ const NewLogin = () => {
           className="absolute bottom-8 text-xs"
           style={{ color: 'var(--theme-text-dim)' }}
         >
-          © 2025 Al Basel Real Estate Brokers
+          © 2025 Al Basel Group of Companies
         </p>
       </div>
 
@@ -180,10 +180,10 @@ const NewLogin = () => {
               className="text-3xl font-semibold tracking-widest mb-1"
               style={{ color: 'var(--theme-text-primary)', letterSpacing: '0.2em' }}
             >
-              ABRE
+              Al Basel Group
             </h1>
             <p className="text-xs" style={{ color: 'var(--theme-text-dim)' }}>
-              Al Basel Real Estate Brokers
+              Al Basel Group of Companies
             </p>
           </div>
 

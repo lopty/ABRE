@@ -1,4 +1,4 @@
-// Comprehensive error handling utilities for ABRE Platform
+// Comprehensive error handling utilities for Al Basel Group Platform
 import { toast } from 'react-hot-toast';
 
 export interface UserFriendlyError {

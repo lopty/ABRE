@@ -142,17 +142,17 @@ export default function EmailCampaignEditor() {
 
   // Sender types
   const senderTypes = [
-    { value: 'support', label: 'ABRE Suite Support', icon: Settings },
-    { value: 'survey', label: 'ABRE Suite Survey', icon: CheckSquare },
-    { value: 'marketing', label: 'ABRE Suite Marketing', icon: Zap },
-    { value: 'newsletter', label: 'ABRE Suite Newsletter', icon: Mail },
-    { value: 'welcome', label: 'ABRE Suite Welcome', icon: UserCheck },
-    { value: 'security', label: 'ABRE Suite Security', icon: Users },
-    { value: 'billing', label: 'ABRE Suite Billing', icon: Building },
-    { value: 'updates', label: 'ABRE Suite Updates', icon: Calendar },
-    { value: 'developer', label: 'ABRE Developer Relations', icon: Users },
-    { value: 'admin', label: 'ABRE Administration', icon: Settings },
-    { value: 'default', label: 'ABRE Suite', icon: Mail }
+    { value: 'support', label: 'Al Basel Group Suite Support', icon: Settings },
+    { value: 'survey', label: 'Al Basel Group Suite Survey', icon: CheckSquare },
+    { value: 'marketing', label: 'Al Basel Group Suite Marketing', icon: Zap },
+    { value: 'newsletter', label: 'Al Basel Group Suite Newsletter', icon: Mail },
+    { value: 'welcome', label: 'Al Basel Group Suite Welcome', icon: UserCheck },
+    { value: 'security', label: 'Al Basel Group Suite Security', icon: Users },
+    { value: 'billing', label: 'Al Basel Group Suite Billing', icon: Building },
+    { value: 'updates', label: 'Al Basel Group Suite Updates', icon: Calendar },
+    { value: 'developer', label: 'Al Basel Group Developer Relations', icon: Users },
+    { value: 'admin', label: 'Al Basel Group Administration', icon: Settings },
+    { value: 'default', label: 'Al Basel Group Suite', icon: Mail }
   ];
 
   // User types for filtering
@@ -639,11 +639,11 @@ export default function EmailCampaignEditor() {
   const comprehensiveTemplates = {
     // Welcome & Onboarding Templates
     'welcome-new-developer': {
-      subject: 'Welcome to ABRE Developer Platform! 🚀',
+      subject: 'Welcome to Al Basel Group Developer Platform! 🚀',
       htmlContent: `
         <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 40px 30px; text-align: center; border-radius: 8px 8px 0 0;">
-            <h1 style="margin: 0; font-size: 28px; font-weight: bold;">Welcome to ABRE Developer Platform!</h1>
+            <h1 style="margin: 0; font-size: 28px; font-weight: bold;">Welcome to Al Basel Group Developer Platform!</h1>
             <p style="margin: 15px 0 0 0; font-size: 16px; opacity: 0.9;">Your gateway to powerful productivity APIs</p>
           </div>
           <div style="padding: 40px 30px;">
@@ -663,15 +663,15 @@ export default function EmailCampaignEditor() {
           </div>
         </div>
       `,
-      textContent: 'Welcome to ABRE Developer Platform!\n\nHi {{userName}}!\n\nThank you for joining our developer community! You now have access to our comprehensive suite of APIs.\n\nGet started: https://app.albaselrealestate.ae/developers/getting-started',
+      textContent: 'Welcome to Al Basel Group Developer Platform!\n\nHi {{userName}}!\n\nThank you for joining our developer community! You now have access to our comprehensive suite of APIs.\n\nGet started: https://app.albaselrealestate.ae/developers/getting-started',
       senderType: 'developer'
     },
     'welcome-new-organization': {
-      subject: 'Welcome to ABRE Suite - Set Up Your Team! 👥',
+      subject: 'Welcome to Al Basel Group Suite - Set Up Your Team! 👥',
       htmlContent: `
         <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px;">
           <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 40px 30px; text-align: center; border-radius: 8px 8px 0 0;">
-            <h1 style="margin: 0; font-size: 28px; font-weight: bold;">Welcome to ABRE Suite!</h1>
+            <h1 style="margin: 0; font-size: 28px; font-weight: bold;">Welcome to Al Basel Group Suite!</h1>
             <p style="margin: 15px 0 0 0; font-size: 16px; opacity: 0.9;">Transform your team's productivity</p>
           </div>
           <div style="padding: 40px 30px;">
@@ -692,7 +692,7 @@ export default function EmailCampaignEditor() {
           </div>
         </div>
       `,
-      textContent: 'Welcome to ABRE Suite!\n\nWelcome {{userName}}!\n\nYour organization {{organizationName}} is ready! Set up your team structure at: https://app.albaselrealestate.ae/organization/setup',
+      textContent: 'Welcome to Al Basel Group Suite!\n\nWelcome {{userName}}!\n\nYour organization {{organizationName}} is ready! Set up your team structure at: https://app.albaselrealestate.ae/organization/setup',
       senderType: 'welcome'
     },
     // User Engagement Templates
@@ -706,7 +706,7 @@ export default function EmailCampaignEditor() {
           </div>
           <div style="padding: 40px 30px;">
             <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 20px 0;">Hi there!</p>
-            <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 25px 0;">We noticed your organization doesn't have any team members yet. Adding your team is the key to unlocking ABRE's collaborative power!</p>
+            <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 25px 0;">We noticed your organization doesn't have any team members yet. Adding your team is the key to unlocking Al Basel Group's collaborative power!</p>
             <div style="background: #fff3cd; padding: 25px; border-radius: 8px; margin: 25px 0; border-left: 4px solid #ffc107;">
               <h3 style="margin: 0 0 15px 0; color: #856404;">Why add team members?</h3>
               <ul style="margin: 0; padding-left: 20px; color: #664d03;">
@@ -765,7 +765,7 @@ export default function EmailCampaignEditor() {
           </div>
           <div style="padding: 40px 30px;">
             <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 20px 0;">Hi {{userName}}!</p>
-            <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 25px 0;">You've been making great use of ABRE Suite! Ready to unlock advanced features and scale your team's productivity?</p>
+            <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 25px 0;">You've been making great use of Al Basel Group Suite! Ready to unlock advanced features and scale your team's productivity?</p>
             <div style="background: #e8f4fd; padding: 25px; border-radius: 8px; margin: 25px 0; border: 2px solid #2196f3;">
               <h3 style="margin: 0 0 20px 0; color: #1976d2; text-align: center;">Pro Features Include:</h3>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
@@ -837,7 +837,7 @@ export default function EmailCampaignEditor() {
           </div>
           <div style="padding: 40px 30px;">
             <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 20px 0;">Hi {{userName}}!</p>
-            <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 25px 0;">We noticed you haven't logged into ABRE Suite recently. Your team misses your contributions, and there might be important updates waiting for you!</p>
+            <p style="font-size: 16px; line-height: 1.6; color: #333; margin: 0 0 25px 0;">We noticed you haven't logged into Al Basel Group Suite recently. Your team misses your contributions, and there might be important updates waiting for you!</p>
             <div style="background: #e8f5e8; padding: 25px; border-radius: 8px; margin: 25px 0; border-left: 4px solid #22c55e;">
               <h3 style="margin: 0 0 15px 0; color: #16a34a;">What's New:</h3>
               <ul style="margin: 0; padding-left: 20px; color: #15803d;">
@@ -1390,7 +1390,7 @@ export default function EmailCampaignEditor() {
               <div className="bg-zinc-800 dark:bg-zinc-800 p-4 rounded border border-zinc-700">
                 <div className="border-b pb-2 mb-4">
                   <p className="text-sm text-gray-400">
-                    From: {senderTypes.find(s => s.value === customTemplate.senderType)?.label || 'ABRE Suite'}
+                    From: {senderTypes.find(s => s.value === customTemplate.senderType)?.label || 'Al Basel Group Suite'}
                   </p>
                   <p className="text-sm text-gray-400">
                     Subject: {customTemplate.subject || 'No Subject'}

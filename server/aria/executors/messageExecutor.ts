@@ -51,7 +51,7 @@ interface ExecutorResult {
   visualData?: any;
 }
 
-function stripPlaceholders(text: string, senderName: string, companyName: string = 'ABRE'): string {
+function stripPlaceholders(text: string, senderName: string, companyName: string = 'Al Basel Group'): string {
   return text
     .replace(/\[Your Name\]/gi, senderName)
     .replace(/\[your name\]/gi, senderName)
@@ -275,7 +275,7 @@ export async function executeSendCrmEmail(
         messages: [
           {
             role: 'system',
-            content: `You are a professional real estate email writer for Al Basel Real Estate Brokers. Write personalized, professional emails based on all available context about the lead.
+            content: `You are a professional real estate email writer for Al Basel Group of Companies. Write personalized, professional emails based on all available context about the lead.
 
 Rules:
 - Keep emails concise (3-5 paragraphs max)
@@ -672,7 +672,7 @@ export async function executeSequentialCrmOutreach(
           messages: [
             {
               role: 'system',
-              content: `You are a professional real estate email writer for Al Basel Real Estate Brokers. Write personalized, professional emails using ALL available context about each lead.
+              content: `You are a professional real estate email writer for Al Basel Group of Companies. Write personalized, professional emails using ALL available context about each lead.
 
 Rules:
 - Keep emails concise (3-5 paragraphs max)

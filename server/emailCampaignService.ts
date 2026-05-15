@@ -64,17 +64,17 @@ export class EmailCampaignService {
   private static getSenderIdentity(type: string): string {
     const domain = getDomain();
     const senders = {
-      'support': `Al Basel Real Estate Brokers <support@${domain}>`,
-      'survey': `Al Basel Real Estate Brokers <survey@${domain}>`,
-      'marketing': `Al Basel Real Estate Brokers <marketing@${domain}>`,
-      'newsletter': `Al Basel Real Estate Brokers <newsletter@${domain}>`,
-      'welcome': `Al Basel Real Estate Brokers <welcome@${domain}>`,
-      'security': `Al Basel Real Estate Brokers <security@${domain}>`,
-      'billing': `Al Basel Real Estate Brokers <billing@${domain}>`,
-      'updates': `Al Basel Real Estate Brokers <updates@${domain}>`,
-      'developer': `Al Basel Real Estate Brokers <developers@${domain}>`,
-      'admin': `Al Basel Real Estate Brokers <admin@${domain}>`,
-      'default': `Al Basel Real Estate Brokers <noreply@${domain}>`
+      'support': `Al Basel Group of Companies <support@${domain}>`,
+      'survey': `Al Basel Group of Companies <survey@${domain}>`,
+      'marketing': `Al Basel Group of Companies <marketing@${domain}>`,
+      'newsletter': `Al Basel Group of Companies <newsletter@${domain}>`,
+      'welcome': `Al Basel Group of Companies <welcome@${domain}>`,
+      'security': `Al Basel Group of Companies <security@${domain}>`,
+      'billing': `Al Basel Group of Companies <billing@${domain}>`,
+      'updates': `Al Basel Group of Companies <updates@${domain}>`,
+      'developer': `Al Basel Group of Companies <developers@${domain}>`,
+      'admin': `Al Basel Group of Companies <admin@${domain}>`,
+      'default': `Al Basel Group of Companies <noreply@${domain}>`
     };
     return senders[type as keyof typeof senders] || senders.default;
   }
@@ -83,11 +83,11 @@ export class EmailCampaignService {
   static getWelcomeTemplate(userType: string, userName: string, organizationName?: string): EmailTemplate {
     const templates = {
       'developer': {
-        subject: 'Welcome to Al Basel Real Estate Brokers!',
+        subject: 'Welcome to Al Basel Group of Companies!',
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
             <div style="text-align: center; margin-bottom: 30px;">
-              <h1 style="color: #2563eb; margin-bottom: 10px;">Welcome to Al Basel Real Estate Brokers!</h1>
+              <h1 style="color: #2563eb; margin-bottom: 10px;">Welcome to Al Basel Group of Companies!</h1>
               <p style="color: #666; font-size: 16px;">Your gateway to powerful productivity APIs</p>
             </div>
             
@@ -104,7 +104,7 @@ export class EmailCampaignService {
             </div>
           </div>
         `,
-        text: `Welcome to Al Basel Real Estate Brokers!\n\nHi {{userName}}!\n\nThank you for joining our developer community! You now have access to our comprehensive suite of APIs.\n\nGet started at: ${getPlatformUrl()}/developers\n\nBest regards,\nAl Basel Real Estate Brokers`
+        text: `Welcome to Al Basel Group of Companies!\n\nHi {{userName}}!\n\nThank you for joining our developer community! You now have access to our comprehensive suite of APIs.\n\nGet started at: ${getPlatformUrl()}/developers\n\nBest regards,\nAl Basel Group of Companies`
       },
       'organization_admin': {
         subject: `Welcome to ${organizationName}!`,
@@ -118,7 +118,7 @@ export class EmailCampaignService {
             <div style="background: #f8fafc; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
               <h2 style="color: #1e293b; margin-top: 0;">Welcome {{userName}}!</h2>
               <p style="color: #475569; line-height: 1.6;">
-                Your organization <strong>${organizationName}</strong> has been successfully set up on Al Basel Real Estate Brokers. 
+                Your organization <strong>${organizationName}</strong> has been successfully set up on Al Basel Group of Companies. 
                 As an administrator, you can now manage your team, create tasks, and track performance.
               </p>
               <div style="margin: 20px 0;">
@@ -129,7 +129,7 @@ export class EmailCampaignService {
             </div>
           </div>
         `,
-        text: `Welcome!\n\nWelcome {{userName}}!\n\nYour organization ${organizationName} has been successfully set up on Al Basel Real Estate Brokers. As an administrator, you can now manage your team, create tasks, and track performance.\n\nAccess your dashboard at: ${getPlatformUrl()}/dashboard\n\nBest regards,\nAl Basel Real Estate Brokers`
+        text: `Welcome!\n\nWelcome {{userName}}!\n\nYour organization ${organizationName} has been successfully set up on Al Basel Group of Companies. As an administrator, you can now manage your team, create tasks, and track performance.\n\nAccess your dashboard at: ${getPlatformUrl()}/dashboard\n\nBest regards,\nAl Basel Group of Companies`
       },
       'employee': {
         subject: `Welcome to ${organizationName}!`,
@@ -179,7 +179,7 @@ export class EmailCampaignService {
             </div>
           </div>
         `,
-        text: `Management Access Granted\n\nCongratulations {{userName}}!\n\nYou've been granted management access in ${organizationName}. You can now create tasks, manage team members, and access performance analytics.\n\nManage your team at: ${getPlatformUrl()}/team\n\nBest regards,\nAl Basel Real Estate Brokers`
+        text: `Management Access Granted\n\nCongratulations {{userName}}!\n\nYou've been granted management access in ${organizationName}. You can now create tasks, manage team members, and access performance analytics.\n\nManage your team at: ${getPlatformUrl()}/team\n\nBest regards,\nAl Basel Group of Companies`
       },
       'coordinator': {
         subject: `Coordinator Role Assigned - ${organizationName}`,
@@ -204,7 +204,7 @@ export class EmailCampaignService {
             </div>
           </div>
         `,
-        text: `Coordinator Role Assigned\n\nHi {{userName}}!\n\nYou've been assigned as a Coordinator in ${organizationName}. You can now coordinate tasks within your department and support team productivity.\n\nView department tasks at: ${getPlatformUrl()}/tasks\n\nBest regards,\nAl Basel Real Estate Brokers`
+        text: `Coordinator Role Assigned\n\nHi {{userName}}!\n\nYou've been assigned as a Coordinator in ${organizationName}. You can now coordinate tasks within your department and support team productivity.\n\nView department tasks at: ${getPlatformUrl()}/tasks\n\nBest regards,\nAl Basel Group of Companies`
       },
       'intern': {
         subject: `Internship Welcome - ${organizationName}`,
@@ -219,7 +219,7 @@ export class EmailCampaignService {
               <h2 style="color: #1e293b; margin-top: 0;">Welcome {{userName}}!</h2>
               <p style="color: #475569; line-height: 1.6;">
                 Welcome to your internship at ${organizationName}! We're excited to have you join our team. 
-                Use Al Basel Real Estate Brokers to manage your tasks and collaborate with your colleagues.
+                Use Al Basel Group of Companies to manage your tasks and collaborate with your colleagues.
               </p>
               <div style="margin: 20px 0;">
                 <a href="${getPlatformUrl()}/tasks" style="background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
@@ -229,7 +229,7 @@ export class EmailCampaignService {
             </div>
           </div>
         `,
-        text: `Welcome Intern!\n\nWelcome {{userName}}!\n\nWelcome to your internship at ${organizationName}! We're excited to have you join our team. Use Al Basel Real Estate Brokers to manage your tasks and collaborate with your colleagues.\n\nView your tasks at: ${getPlatformUrl()}/tasks\n\nBest regards,\n${organizationName} Team`
+        text: `Welcome Intern!\n\nWelcome {{userName}}!\n\nWelcome to your internship at ${organizationName}! We're excited to have you join our team. Use Al Basel Group of Companies to manage your tasks and collaborate with your colleagues.\n\nView your tasks at: ${getPlatformUrl()}/tasks\n\nBest regards,\n${organizationName} Team`
       }
     };
 
@@ -261,7 +261,7 @@ export class EmailCampaignService {
           </div>
         </div>
       `,
-      text: `${surveyTitle}\n\nHi {{userName}}!\n\nWe value your feedback! Please take a few minutes to complete our survey. Your responses help us improve our workplace and team collaboration.\n\nTake the survey at: ${getPlatformUrl()}/pulse-surveys\n\nBest regards,\nAl Basel Real Estate Brokers`
+      text: `${surveyTitle}\n\nHi {{userName}}!\n\nWe value your feedback! Please take a few minutes to complete our survey. Your responses help us improve our workplace and team collaboration.\n\nTake the survey at: ${getPlatformUrl()}/pulse-surveys\n\nBest regards,\nAl Basel Group of Companies`
     };
   }
 
@@ -299,7 +299,7 @@ export class EmailCampaignService {
           </div>
         </div>
       `,
-      text: `${subjects[type as keyof typeof subjects] || 'Notification'}\n\nHi {{userName}}!\n\n${message}\n\nView your dashboard at: ${getPlatformUrl()}/dashboard\n\nBest regards,\nAl Basel Real Estate Brokers`
+      text: `${subjects[type as keyof typeof subjects] || 'Notification'}\n\nHi {{userName}}!\n\n${message}\n\nView your dashboard at: ${getPlatformUrl()}/dashboard\n\nBest regards,\nAl Basel Group of Companies`
     };
   }
 

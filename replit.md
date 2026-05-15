@@ -1,12 +1,12 @@
-# ABRE (Internal Real Estate Tool)
+# Al Basel Group of Companies (Internal Management Platform)
 
 ## Overview
-ABRE is an internal real estate team management tool designed to streamline operations and enhance productivity for real estate teams. It features an AI-powered virtual manager named Amani and offers comprehensive capabilities including CRM, workboard management, calendar, messaging, and overall team management. Built with a full-stack TypeScript architecture, ABRE provides full access to all its features, as all SaaS/subscription functionalities have been removed. The project aims to integrate intelligent automation for tasks like lead research, inventory matching, and email communication.
+Al Basel Group of Companies internal management platform designed to streamline operations and enhance productivity across all group divisions. It features an AI-powered virtual manager named Amani and offers comprehensive capabilities including CRM, workboard management, calendar, messaging, and overall team management. Built with a full-stack TypeScript architecture, the platform provides full access to all its features, as all SaaS/subscription functionalities have been removed. The project integrates intelligent automation for tasks like lead research, inventory matching, and email communication.
 
 ## User Preferences
-- Internal real estate team tool - no public-facing SaaS features
+- Internal Al Basel Group tool - no public-facing SaaS features
 - Focus on CRM and AI virtual manager capabilities
-- Project name: ABRE
+- Company name: Al Basel Group of Companies
 
 ## System Architecture
 

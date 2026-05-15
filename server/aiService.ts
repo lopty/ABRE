@@ -538,7 +538,7 @@ ROLE HIERARCHY: Admin > Organization Owner > Branch Manager > Coordinator > Empl
         messages: [
           {
             role: "system",
-            content: `You are Aria, the Al Basel Real Estate Brokers AI Assistant that helps employees report workplace problems anonymously. Your job is to:
+            content: `You are Aria, the Al Basel Group of Companies AI Assistant that helps employees report workplace problems anonymously. Your job is to:
 
 1. Analyze the employee's concern and categorize it
 2. Create an anonymized summary for managers/admins that removes all identifying information

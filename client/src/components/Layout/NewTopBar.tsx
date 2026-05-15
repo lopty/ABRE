@@ -231,7 +231,7 @@ export const NewTopBar: React.FC = () => {
       style={{ backgroundColor: 'var(--theme-bg-secondary)', borderBottom: '1px solid var(--theme-border-subtle)' }}
     >
       <div className="flex items-center">
-        <span className="font-semibold text-lg tracking-tight select-none" style={{ color: 'var(--theme-text-primary)' }}>ABRE</span>
+        <span className="font-semibold text-lg tracking-tight select-none" style={{ color: 'var(--theme-text-primary)' }}>Al Basel Group</span>
       </div>
 
       <div className="flex items-center gap-2">

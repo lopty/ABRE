@@ -36,11 +36,11 @@ export class EmailAutomationService {
   // Welcome email for new developers
   static getWelcomeTemplate(developerName: string): EmailTemplate {
     return {
-      subject: 'Welcome to Al Basel Real Estate Brokers!',
+      subject: 'Welcome to Al Basel Group of Companies!',
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="text-align: center; margin-bottom: 30px;">
-            <h1 style="color: #2563eb; margin-bottom: 10px;">Welcome to Al Basel Real Estate Brokers!</h1>
+            <h1 style="color: #2563eb; margin-bottom: 10px;">Welcome to Al Basel Group of Companies!</h1>
             <p style="color: #666; font-size: 16px;">Your gateway to powerful productivity APIs</p>
           </div>
           
@@ -79,7 +79,7 @@ export class EmailAutomationService {
           </p>
         </div>
       `,
-      text: `Welcome to Al Basel Real Estate Brokers!
+      text: `Welcome to Al Basel Group of Companies!
 
 Hi ${developerName}!
 
@@ -96,7 +96,7 @@ Visit: https://app.teamitsuite.com/developers
 Need help? Reply to this email anytime.
 
 Best regards,
-Al Basel Real Estate Brokers`
+Al Basel Group of Companies`
     };
   }
 
@@ -149,14 +149,14 @@ Start small with one branch and department, add a few team members, and create s
 Access your dashboard: https://app.teamitsuite.com/dashboard
 
 Best regards,
-Al Basel Real Estate Brokers`
+Al Basel Group of Companies`
     };
   }
 
   // Email verification reminder
   static getVerificationReminderTemplate(developerName: string): EmailTemplate {
     return {
-      subject: 'Please Verify Your Email - Al Basel Real Estate Brokers',
+      subject: 'Please Verify Your Email - Al Basel Group of Companies',
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="text-align: center; margin-bottom: 30px;">
@@ -191,7 +191,7 @@ Al Basel Real Estate Brokers`
           </p>
         </div>
       `,
-      text: `Email Verification Required - Al Basel Real Estate Brokers
+      text: `Email Verification Required - Al Basel Group of Companies
 
 Hi ${developerName},
 
@@ -205,14 +205,14 @@ We noticed that your email address hasn't been verified yet. Please verify your 
 Verify now: https://app.teamitsuite.com/verify-email
 
 Best regards,
-Al Basel Real Estate Brokers`
+Al Basel Group of Companies`
     };
   }
 
   // Inactive developer re-engagement
   static getReEngagementTemplate(developerName: string, daysSinceLastActivity: number): EmailTemplate {
     return {
-      subject: 'We Miss You! New API Features Await - Al Basel Real Estate Brokers',
+      subject: 'We Miss You! New API Features Await - Al Basel Group of Companies',
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="text-align: center; margin-bottom: 30px;">
@@ -223,7 +223,7 @@ Al Basel Real Estate Brokers`
           <div style="background: #faf5ff; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
             <h2 style="color: #6b21a8; margin-top: 0;">Hi ${developerName},</h2>
             <p style="color: #7c2d92; line-height: 1.6;">
-              It's been ${daysSinceLastActivity} days since we last saw you on Al Basel Real Estate Brokers. We've been busy adding new features and improvements that we think you'll love!
+              It's been ${daysSinceLastActivity} days since we last saw you on Al Basel Group of Companies. We've been busy adding new features and improvements that we think you'll love!
             </p>
           </div>
 
@@ -256,7 +256,7 @@ Al Basel Real Estate Brokers`
           </p>
         </div>
       `,
-      text: `We Miss You! New API Features Await - Al Basel Real Estate Brokers
+      text: `We Miss You! New API Features Await - Al Basel Group of Companies
 
 Hi ${developerName},
 
@@ -276,7 +276,7 @@ Explore now: https://app.teamitsuite.com/developers
 We'd love to hear about your projects! Reply anytime.
 
 Best regards,
-Al Basel Real Estate Brokers`
+Al Basel Group of Companies`
     };
   }
 
@@ -357,14 +357,14 @@ Join VIP Program: https://app.teamitsuite.com/developer-program
 Keep building amazing things!
 
 Best regards,
-Al Basel Real Estate Brokers`
+Al Basel Group of Companies`
     };
   }
 
   // New feature announcement
   static getFeatureAnnouncementTemplate(developerName: string, featureName: string, featureDescription: string): EmailTemplate {
     return {
-      subject: `🚀 New Feature: ${featureName} - Al Basel Real Estate Brokers`,
+      subject: `🚀 New Feature: ${featureName} - Al Basel Group of Companies`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="text-align: center; margin-bottom: 30px;">
@@ -403,7 +403,7 @@ Al Basel Real Estate Brokers`
           </p>
         </div>
       `,
-      text: `🚀 New Feature: ${featureName} - Al Basel Real Estate Brokers
+      text: `🚀 New Feature: ${featureName} - Al Basel Group of Companies
 
 Hi ${developerName},
 
@@ -422,7 +422,7 @@ Documentation: https://app.teamitsuite.com/developers/docs
 Questions? Contact our support team!
 
 Best regards,
-Al Basel Real Estate Brokers`
+Al Basel Group of Companies`
     };
   }
 
@@ -430,7 +430,7 @@ Al Basel Real Estate Brokers`
   static async sendEmail(to: string, template: EmailTemplate): Promise<boolean> {
     try {
       const emailData = {
-        from: 'Al Basel Real Estate Brokers <developers@teamitsuite.com>',
+        from: 'Al Basel Group of Companies <developers@teamitsuite.com>',
         to: to,
         subject: template.subject,
         text: template.text,

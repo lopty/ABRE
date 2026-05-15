@@ -652,9 +652,9 @@ export class TelegramBotService {
     }
 
     await this.sendMessage(chatId,
-      `👋 Hello! I'm <b>ARIA</b>, your ABRE virtual manager.\n\n` +
+      `👋 Hello! I'm <b>ARIA</b>, your Al Basel Group virtual manager.\n\n` +
       `To get started, link your Telegram account:\n\n` +
-      `1️⃣ Log in to ABRE web app\n` +
+      `1️⃣ Log in to Al Basel Group web app\n` +
       `2️⃣ Go to Profile → Connected Apps\n` +
       `3️⃣ Click "Connect Telegram" and copy the code\n` +
       `4️⃣ Send me: <code>/link YOUR_CODE</code>`
@@ -664,7 +664,7 @@ export class TelegramBotService {
   private async handleLink(chatId: string, telegramUserId: string, args: string[], message: TelegramMessage): Promise<void> {
     if (args.length === 0) {
       await this.sendMessage(chatId,
-        `To link your account, use:\n<code>/link YOUR_CODE</code>\n\nGet your code from ABRE Settings → Integrations → Telegram`
+        `To link your account, use:\n<code>/link YOUR_CODE</code>\n\nGet your code from Al Basel Group Settings → Integrations → Telegram`
       );
       return;
     }
@@ -692,7 +692,7 @@ export class TelegramBotService {
 
     if (pendingAccount.length === 0) {
       await this.sendMessage(chatId,
-        `❌ Invalid or expired link code. Please generate a new code from ABRE Settings.`
+        `❌ Invalid or expired link code. Please generate a new code from Al Basel Group Settings.`
       );
       return;
     }
@@ -727,7 +727,7 @@ export class TelegramBotService {
     
     await this.sendMessage(chatId,
       `✅ <b>Account linked successfully!</b>\n\n` +
-      `Hello ${roleLabel}! I'm now connected to your ABRE account.\n\n` +
+      `Hello ${roleLabel}! I'm now connected to your Al Basel Group account.\n\n` +
       `I'll notify you about:\n` +
       `• 📋 New task assignments\n` +
       `• 📅 Meeting reminders\n` +
@@ -742,7 +742,7 @@ export class TelegramBotService {
     const linkedAccount = await this.getLinkedAccount(telegramUserId);
     
     if (!linkedAccount) {
-      await this.sendMessage(chatId, `Your Telegram isn't linked to any ABRE account.`);
+      await this.sendMessage(chatId, `Your Telegram isn't linked to any Al Basel Group account.`);
       return;
     }
 
@@ -751,7 +751,7 @@ export class TelegramBotService {
       .where(eq(telegramAccounts.id, linkedAccount.id));
 
     await this.sendMessage(chatId,
-      `✅ Your Telegram has been unlinked from ABRE.\n\nYou won't receive notifications anymore. Use /link to reconnect.`
+      `✅ Your Telegram has been unlinked from Al Basel Group.\n\nYou won't receive notifications anymore. Use /link to reconnect.`
     );
   }
 
@@ -1913,7 +1913,7 @@ export class TelegramBotService {
 
     const message = 
       `💬 <b>Complaints & Feedback</b>\n\n` +
-      `Team feedback and complaints are available in the ABRE web app for full review and response.\n\n` +
+      `Team feedback and complaints are available in the Al Basel Group web app for full review and response.\n\n` +
       `<i>Tip: Check the web app to review, respond to, and resolve team member concerns.</i>`;
 
     await this.sendMessage(chatId, message, { replyMarkup: this.getBackToMenuKeyboard() });
@@ -2207,7 +2207,7 @@ export class TelegramBotService {
         `💬 <b>New Team Feedback</b>\n\n` +
         `<b>${feedback.subject}</b>\n\n` +
         `From: ${feedback.isAnonymous ? 'Anonymous' : feedback.submitterName || 'Team Member'}\n\n` +
-        `<i>Review in ABRE web app for details.</i>`;
+        `<i>Review in Al Basel Group web app for details.</i>`;
 
       const success = await this.sendMessage(account.telegramChatId, message, {
         replyMarkup: { inline_keyboard: [[{ text: '🏠 Main Menu', callback_data: 'back_to_menu' }]] }
@@ -2249,7 +2249,7 @@ export class TelegramBotService {
         `<b>${lead.companyName}</b>\n` +
         `Contact: ${lead.contactName}${valueStr}\n\n` +
         `Added by: ${lead.createdByName}\n\n` +
-        `<i>View in ABRE CRM for details.</i>`;
+        `<i>View in Al Basel Group CRM for details.</i>`;
 
       const success = await this.sendMessage(account.telegramChatId, message, {
         replyMarkup: { inline_keyboard: [[{ text: '🏠 Main Menu', callback_data: 'back_to_menu' }]] }
@@ -2290,7 +2290,7 @@ export class TelegramBotService {
         `${severityEmoji} <b>${complaint.subject}</b>\n\n` +
         `Severity: ${complaint.severity.toUpperCase()}\n` +
         `From: ${complaint.submitterName}\n\n` +
-        `<i>Review in ABRE web app for details.</i>`;
+        `<i>Review in Al Basel Group web app for details.</i>`;
 
       const success = await this.sendMessage(account.telegramChatId, message, {
         replyMarkup: { inline_keyboard: [[{ text: '🏠 Main Menu', callback_data: 'back_to_menu' }]] }

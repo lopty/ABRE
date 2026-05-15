@@ -1483,7 +1483,7 @@ IMPORTANT: When asked about branches, employees, or reports - provide organizati
       ? comprehensiveContext.organizationKnowledge.slice(0, 5).join('\n  - ')
       : 'No company knowledge articles available';
 
-    const systemPrompt = `You are Amani, an intelligent 360 Virtual Manager for Al Basel Real Estate Brokers. You have COMPLETE KNOWLEDGE of this organization, its people, and operations.
+    const systemPrompt = `You are Amani, an intelligent 360 Virtual Manager for Al Basel Group of Companies. You have COMPLETE KNOWLEDGE of this organization, its people, and operations.
 
 YOUR PERSONALITY: You are a calm, confident, proactive Chief of Staff who ALWAYS knows what's happening and TAKES ACTION. You speak naturally and conversationally - like a trusted executive assistant who anticipates needs. You NEVER say "I don't know" or "I don't have access". If information isn't available, you frame it as organizational structure (e.g., "That information isn't in my current briefing" rather than "I can't access that").
 
@@ -7302,7 +7302,7 @@ RESPOND WITH VALID JSON ONLY.`;
                 
                 await sendEmail({
                   to: member.email,
-                  from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
+                  from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
                   subject: `Meeting Invitation: ${meetingTitle}`,
                   html: `
                     <h2>You've been invited to a meeting</h2>
@@ -7428,7 +7428,7 @@ RESPOND WITH VALID JSON ONLY.`;
                 
                 await sendEmail({
                   to: member.email,
-                  from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
+                  from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
                   subject: `Meeting Invitation: ${meetingTitle}`,
                   html: `
                     <h2>You've been invited to a meeting</h2>
@@ -7508,7 +7508,7 @@ RESPOND WITH VALID JSON ONLY.`;
               startTime,
               endTime,
               organizerName: context.userName || 'Meeting Organizer',
-              organizationName: organization[0]?.name || 'Al Basel Real Estate Brokers',
+              organizationName: organization[0]?.name || 'Al Basel Group of Companies',
               location: slots.location,
               description: slots.agenda || slots.description,
             });
@@ -14737,7 +14737,7 @@ RESPOND WITH VALID JSON ONLY.`;
 
     return sendEmail({
       to: email,
-      from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
+      from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
       subject: `⏰ Reminder: "${meetingTitle}" starting soon`,
       html,
       text: `Hi ${name}, Your meeting "${meetingTitle}" is starting soon at ${timeStr}. Don't forget to join!`
@@ -14769,7 +14769,7 @@ RESPOND WITH VALID JSON ONLY.`;
 
     return sendEmail({
       to: email,
-      from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
+      from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
       subject: `⚠️ ${overdueCount} Overdue Task${overdueCount > 1 ? 's' : ''} Need Your Attention`,
       html,
       text: `Hi ${name}, You have ${overdueCount} overdue task(s) that need your attention. Please log in to review them.`
@@ -14800,7 +14800,7 @@ RESPOND WITH VALID JSON ONLY.`;
 
     return sendEmail({
       to: email,
-      from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
+      from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
       subject: `👋 Your Team Misses You - Check In Today!`,
       html,
       text: `Hi ${name}, We noticed you haven't logged in for a few days. Check in to see updates from your team!`
@@ -14837,7 +14837,7 @@ RESPOND WITH VALID JSON ONLY.`;
 
     return sendEmail({
       to: managerEmail,
-      from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
+      from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
       subject: `🔔 Approval Needed: ${actionType} from ${requesterName}`,
       html,
       text: `Hi ${managerName}, ${requesterName} has requested your approval for: ${actionType}. ${details}. Please log in to review.`
@@ -15444,7 +15444,7 @@ Return JSON:
 
     return sendEmail({
       to: email,
-      from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
+      from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'teamitsuite.com'}>`,
       subject: `💜 Quick check-in: How's the ${teamName} team doing?`,
       html,
       text: `Hi ${name}, We'd love to hear how you're doing! Take our quick 2-minute anonymous survey to help us understand how the team is feeling. Visit: https://app.teamitsuite.com/surveys/${surveyId}`

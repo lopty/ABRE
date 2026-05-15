@@ -639,7 +639,7 @@ export async function registerRoutes(app: Express, httpServer?: Server): Promise
           </div>
           
           <div style="padding: 15px; text-align: center; background: #1e293b; border-radius: 0 0 10px 10px;">
-            <p style="margin: 0; color: #94a3b8; font-size: 12px;">Al Basel Real Estate Brokers</p>
+            <p style="margin: 0; color: #94a3b8; font-size: 12px;">Al Basel Group of Companies</p>
           </div>
         </div>
       `;
@@ -662,7 +662,7 @@ Reply to: ${email}
 
       const emailResult = await sendEmail({
         to: 'support@albaselrealestate.ae',
-        from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
+        from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
         subject: `[${issueLabel}] Support Request from ${name} - ${company}`,
         html: htmlContent,
         text: textContent
@@ -5985,7 +5985,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
                 startTime,
                 endTime,
                 organizerName: req.user.name || 'Meeting Organizer',
-                organizationName: organization?.name || 'Al Basel Real Estate Brokers',
+                organizationName: organization?.name || 'Al Basel Group of Companies',
                 location: meeting.location || undefined,
                 description: meeting.description || undefined
               });
@@ -6133,7 +6133,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
               try {
                 const organizer = await storage.getUser(req.user.id);
                 const changeType = meeting.status === 'cancelled' ? 'Cancelled' : 'Updated';
-                const fromEmail = `${organizer?.name || 'Al Basel Real Estate Brokers'} <noreply@${process.env.MAILGUN_DOMAIN || 'albaselrealestate.ae'}>`;
+                const fromEmail = `${organizer?.name || 'Al Basel Group of Companies'} <noreply@${process.env.MAILGUN_DOMAIN || 'albaselrealestate.ae'}>`;
                 const result = await sendEmail({
                   to: attendee.externalEmail,
                   from: fromEmail,
@@ -6149,7 +6149,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
                       ${meeting.description ? `<li>Description: ${meeting.description}</li>` : ''}
                     </ul>
                     ${meeting.status === 'cancelled' ? '<p style="color: red;"><strong>This meeting has been cancelled.</strong></p>' : ''}
-                    <p>Best regards,<br>${organizer?.name || 'Al Basel Real Estate Brokers'}</p>
+                    <p>Best regards,<br>${organizer?.name || 'Al Basel Group of Companies'}</p>
                   `
                 });
                 if (result) {
@@ -6230,7 +6230,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             if (!wasExisting) {
               try {
                 const organizer = await storage.getUser(req.user.id);
-                const fromEmail = `${organizer?.name || 'Al Basel Real Estate Brokers'} <noreply@${process.env.MAILGUN_DOMAIN || 'albaselrealestate.ae'}>`;
+                const fromEmail = `${organizer?.name || 'Al Basel Group of Companies'} <noreply@${process.env.MAILGUN_DOMAIN || 'albaselrealestate.ae'}>`;
                 const result = await sendEmail({
                   to: guest.email,
                   from: fromEmail,
@@ -6246,7 +6246,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
                       <li>Time: ${new Date(meeting.startTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })} - ${new Date(meeting.endTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</li>
                       ${meeting.description ? `<li>Description: ${meeting.description}</li>` : ''}
                     </ul>
-                    <p>Best regards,<br>${organizer?.name || 'Al Basel Real Estate Brokers'}</p>
+                    <p>Best regards,<br>${organizer?.name || 'Al Basel Group of Companies'}</p>
                   `
                 });
                 if (result) {
@@ -10640,7 +10640,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       for (const { name, template } of allTemplates) {
         try {
           await mg.messages.create(domain, {
-            from: `Al Basel Real Estate Brokers <noreply@albaselrealestate.ae>`,
+            from: `Al Basel Group of Companies <noreply@albaselrealestate.ae>`,
             to: testEmail,
             subject: `[TEST] ${template.subject}`,
             text: template.text,
@@ -14223,7 +14223,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           <hr style="border:none;border-top:1px solid #eee;margin:24px 0;" />
           ${htmlContent || ''}
           <hr style="border:none;border-top:1px solid #eee;margin:24px 0;" />
-          <p style="font-size:12px;color:#888;">This document was sent via ABRE — Al Basel Real Estate Brokers</p>
+          <p style="font-size:12px;color:#888;">This document was sent via ABRE — Al Basel Group of Companies</p>
         </div>`;
 
       const { sendEmail } = await import('./mailgun');

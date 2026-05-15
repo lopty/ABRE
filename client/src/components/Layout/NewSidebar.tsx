@@ -389,7 +389,7 @@ export const NewSidebar: React.FC = () => {
             className="text-xs font-bold tracking-widest pl-1.5 whitespace-nowrap"
             style={{ color: 'var(--theme-text-primary)', letterSpacing: '0.18em' }}
           >
-            ABRE
+            Al Basel Group
           </span>
         )}
         <button

@@ -67,7 +67,7 @@ export class FeatureEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Your wellness is our priority</p>
-            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Real Estate Brokers • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group of Companies • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -121,7 +121,7 @@ export class FeatureEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Customize your productivity toolkit</p>
-            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Real Estate Brokers • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group of Companies • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -175,7 +175,7 @@ export class FeatureEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Make work fun and rewarding</p>
-            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Real Estate Brokers • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group of Companies • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -229,7 +229,7 @@ export class FeatureEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Better communication, better results</p>
-            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Real Estate Brokers • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group of Companies • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -283,7 +283,7 @@ export class FeatureEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Intelligent insights for intelligent teams</p>
-            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Real Estate Brokers • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group of Companies • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -328,7 +328,7 @@ export class FeatureEmailService {
 
           if (template && user.email) {
             const result = await mg.messages.create(domain, {
-              from: `Al Basel Real Estate Brokers <features@albaselrealestate.ae>`,
+              from: `Al Basel Group of Companies <features@albaselrealestate.ae>`,
               to: user.email,
               subject: template.subject,
               text: template.text,

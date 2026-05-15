@@ -1,4 +1,4 @@
-// Comprehensive translation system for ABRE
+// Comprehensive translation system for Al Basel Group
 // Supporting 25+ languages including RTL languages like Arabic
 
 export interface TranslationData {

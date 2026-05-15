@@ -3086,7 +3086,7 @@ export class DatabaseStorage implements IStorage {
 
       // Create email template
       const template = {
-        subject: campaignData.subject || 'ABRE Campaign',
+        subject: campaignData.subject || 'Al Basel Group Campaign',
         html: processedHtmlContent,
         text: campaignData.textContent || 'Default email content'
       };
@@ -3099,7 +3099,7 @@ export class DatabaseStorage implements IStorage {
         try {
           // Get user information for personalization
           let userName = 'User';
-          let organizationName = 'ABRE';
+          let organizationName = 'Al Basel Group';
           
           // Try to find user in database by email
           const user = await this.getUserByEmail(recipient);
@@ -3151,7 +3151,7 @@ export class DatabaseStorage implements IStorage {
         failedCount: failedCount,
         totalTargeted: recipients.length,
         sentAt: new Date().toISOString(),
-        subject: campaignData.subject || 'ABRE Campaign',
+        subject: campaignData.subject || 'Al Basel Group Campaign',
         template: campaignData.template || 'default',
         senderIdentity: campaignData.senderIdentity || 'default',
         deliveryRate: recipients.length > 0 ? `${Math.round((successCount / recipients.length) * 100)}%` : '0%'

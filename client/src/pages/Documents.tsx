@@ -171,7 +171,7 @@ function generateDocumentHTML(
 <div class="page">
   <div class="header">
     <div class="logo-area">
-      ${branch?.logo ? `<img src="${branch.logo}" alt="${branch.name}" />` : `<div class="company-name">${branch?.name || 'ABRE'}</div>`}
+      ${branch?.logo ? `<img src="${branch.logo}" alt="${branch.name}" />` : `<div class="company-name">${branch?.name || 'Al Basel Group'}</div>`}
       <div class="brand-info">
         ${branch?.address ? `<div>${branch.address}</div>` : ''}
         ${branch?.phone ? `<div>Tel: ${branch.phone}</div>` : ''}
@@ -244,7 +244,7 @@ function generateDocumentHTML(
   </div>` : ''}
   <div class="footer">
     <div class="footer-brand">
-      <strong>${branch?.name || 'ABRE'}</strong><br/>
+      <strong>${branch?.name || 'Al Basel Group'}</strong><br/>
       <span>Thank you for your business.</span>
     </div>
     <div class="signature-area">
@@ -928,7 +928,7 @@ function LivePreview({ doc, branch, client, deal }: { doc: DocumentRecord; branc
         <div>
           {branch?.logo
             ? <img src={branch.logo} alt={branch.name} style={{ maxHeight: '50px', maxWidth: '140px', objectFit: 'contain' }} />
-            : <div style={{ fontSize: '18px', fontWeight: 700, color }}>{branch?.name || 'ABRE'}</div>
+            : <div style={{ fontSize: '18px', fontWeight: 700, color }}>{branch?.name || 'Al Basel Group'}</div>
           }
           <div style={{ fontSize: '11px', color: '#888', lineHeight: '1.6', marginTop: '4px' }}>
             {branch?.address && <div>{branch.address}</div>}
@@ -1030,7 +1030,7 @@ function LivePreview({ doc, branch, client, deal }: { doc: DocumentRecord; branc
       {/* Footer */}
       <div style={{ marginTop: '32px', paddingTop: '16px', borderTop: '1px solid #eee', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <div style={{ fontSize: '12px', color: '#aaa' }}>
-          <span style={{ color, fontWeight: 600 }}>{branch?.name || 'ABRE'}</span> — Thank you for your business.
+          <span style={{ color, fontWeight: 600 }}>{branch?.name || 'Al Basel Group'}</span> — Thank you for your business.
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ width: '120px', borderTop: '1px solid #ccc', marginLeft: 'auto', paddingTop: '4px', fontSize: '10px', color: '#aaa' }}>Authorized Signature</div>
@@ -1080,7 +1080,7 @@ function SendEmailModal({ doc, branch, client, deal, onClose, onSent }: {
   const [toEmail, setToEmail] = useState(client?.email || '');
   const [toName, setToName] = useState(client?.name || '');
   const [emailBody, setEmailBody] = useState(
-    `Dear ${client?.name || 'Sir/Madam'},\n\nPlease find attached the ${DOC_LABELS[doc.documentType]} ${doc.documentNumber}${doc.subject ? ' for ' + doc.subject : ''}.\n\nPlease review and revert at your earliest convenience.\n\nBest regards,\n${branch?.name || 'ABRE'}`
+    `Dear ${client?.name || 'Sir/Madam'},\n\nPlease find attached the ${DOC_LABELS[doc.documentType]} ${doc.documentNumber}${doc.subject ? ' for ' + doc.subject : ''}.\n\nPlease review and revert at your earliest convenience.\n\nBest regards,\n${branch?.name || 'Al Basel Group'}`
   );
   const [sending, setSending] = useState(false);
 

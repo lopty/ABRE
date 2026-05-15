@@ -3,7 +3,7 @@ import { storage } from "./storage";
 
 const ADMIN_EMAIL = "admin@albaselrealestate.ae";
 const ADMIN_PASSWORD = "Admin@123";
-const ORG_NAME = "Al Basel Real Estate Brokers";
+const ORG_NAME = "Al Basel Group of Companies";
 
 export async function seedAdminAccount() {
   try {

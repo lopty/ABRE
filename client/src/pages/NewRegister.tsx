@@ -6,7 +6,7 @@ import useErrorHandler from '../hooks/useErrorHandler';
 import { User, Mail, Lock, Building, Upload, Image as ImageIcon, Loader2, Phone, Globe, Search } from 'lucide-react';
 import { validatePhoneNumber } from '../utils/phoneValidation';
 const LogoIcon = () => (
-  <img src="/team-it-icon.png" alt="ABRE" className="w-16 h-16 object-contain" />
+  <img src="/team-it-icon.png" alt="Al Basel Group" className="w-16 h-16 object-contain" />
 );
 
 // Complete list of all countries sorted alphabetically

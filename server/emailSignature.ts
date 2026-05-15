@@ -24,7 +24,7 @@ export function generateEmailSignatureHtml(
 ): string {
   if (!config.emailSignatureEnabled) return '';
 
-  const companyName = config.companyDisplayName || 'ABRE';
+  const companyName = config.companyDisplayName || 'Al Basel Group';
   const primaryColor = config.primaryColor || '#2563eb';
 
   const socialLinks: string[] = [];
@@ -84,7 +84,7 @@ export function generateEmailSignatureText(
 ): string {
   if (!config.emailSignatureEnabled) return '';
 
-  const companyName = config.companyDisplayName || 'ABRE';
+  const companyName = config.companyDisplayName || 'Al Basel Group';
   const lines: string[] = [
     '',
     '---',
@@ -129,8 +129,8 @@ export async function getCompanyDisplayName(organizationId: string): Promise<str
       companyDisplayName: organizations.companyDisplayName,
       name: organizations.name,
     }).from(organizations).where(eq(organizations.id, organizationId));
-    return org?.companyDisplayName || org?.name || 'ABRE';
+    return org?.companyDisplayName || org?.name || 'Al Basel Group';
   } catch (err) {
-    return 'ABRE';
+    return 'Al Basel Group';
   }
 }

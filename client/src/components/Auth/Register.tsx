@@ -89,7 +89,7 @@ const Register = () => {
             <div className="text-center mb-4">
               <img 
                 src="/team-it-icon.png" 
-                alt="ABRE Logo" 
+                alt="Al Basel Group Logo" 
                 className="auth-logo mx-auto w-16 h-16 object-contain"
                 onError={(e) => {
                   e.currentTarget.src = '/team-logo.webp';

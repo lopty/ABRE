@@ -24,7 +24,7 @@ export class DailyEmailService {
   // 1. Organization Admin/Owner - No Team Members Added Yet
   static getOrganizationOnboardingTemplate(userName: string, organizationName: string): DailyEmailTemplate {
     return {
-      subject: `${userName}, let's build your team on ABRE! 🚀`,
+      subject: `${userName}, let's build your team on Al Basel Group! 🚀`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
           <div style="text-align: center; margin-bottom: 30px;">
@@ -35,7 +35,7 @@ export class DailyEmailService {
           <div style="background: #ffffff; padding: 25px; border-radius: 12px; margin-bottom: 25px; border: 2px solid #e2e8f0;">
             <h2 style="color: #1e293b; margin-top: 0; font-size: 22px;">Hi ${userName}! 👋</h2>
             <p style="color: #475569; line-height: 1.6; font-size: 16px;">
-              You've successfully created ${organizationName} on ABRE, but you're missing the most important part - your team! 
+              You've successfully created ${organizationName} on Al Basel Group, but you're missing the most important part - your team! 
             </p>
             <p style="color: #475569; line-height: 1.6; font-size: 16px;">
               Here's what you can achieve when you add team members:
@@ -52,7 +52,7 @@ export class DailyEmailService {
           <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981; margin-bottom: 25px;">
             <h3 style="color: #10b981; margin-top: 0; font-size: 18px;">Quick Start: Add Your First Team Member</h3>
             <ol style="color: #065f46; line-height: 1.8; font-size: 15px;">
-              <li>Log into your ABRE dashboard</li>
+              <li>Log into your Al Basel Group dashboard</li>
               <li>Go to "Users" section</li>
               <li>Click "Add User" and invite team members</li>
               <li>Assign roles: Branch Manager, Coordinator, or Employee</li>
@@ -68,7 +68,7 @@ export class DailyEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Need help? We're here for you!</p>
-            <p style="color: #cbd5e1; font-size: 12px;">ABRE Support • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group Support • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -90,7 +90,7 @@ export class DailyEmailService {
           <div style="background: #ffffff; padding: 25px; border-radius: 12px; margin-bottom: 25px; border: 2px solid #e2e8f0;">
             <h2 style="color: #1e293b; margin-top: 0; font-size: 22px;">Hi ${userName}! 👋</h2>
             <p style="color: #475569; line-height: 1.6; font-size: 16px;">
-              Welcome to ABRE! You're now connected with ${organizationName} and ready to boost your productivity.
+              Welcome to Al Basel Group! You're now connected with ${organizationName} and ready to boost your productivity.
             </p>
             <p style="color: #475569; line-height: 1.6; font-size: 16px;">
               Here's what you can do right away:
@@ -105,7 +105,7 @@ export class DailyEmailService {
           </div>
 
           <div style="background: #faf5ff; padding: 20px; border-radius: 8px; border-left: 4px solid #a855f7; margin-bottom: 25px;">
-            <h3 style="color: #6b21a8; margin-top: 0; font-size: 18px;">Your Daily Routine on ABRE</h3>
+            <h3 style="color: #6b21a8; margin-top: 0; font-size: 18px;">Your Daily Routine on Al Basel Group</h3>
             <ol style="color: #7c2d92; line-height: 1.8; font-size: 15px;">
               <li>Check your dashboard for new tasks</li>
               <li>Update progress on ongoing work</li>
@@ -123,7 +123,7 @@ export class DailyEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Questions? Your team lead is here to help!</p>
-            <p style="color: #cbd5e1; font-size: 12px;">ABRE • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -180,7 +180,7 @@ export class DailyEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Leading with excellence every day</p>
-            <p style="color: #cbd5e1; font-size: 12px;">ABRE Leadership • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group Leadership • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -237,7 +237,7 @@ export class DailyEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Coordination excellence every day</p>
-            <p style="color: #cbd5e1; font-size: 12px;">ABRE Coordination • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group Coordination • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -294,7 +294,7 @@ export class DailyEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Command and control excellence</p>
-            <p style="color: #cbd5e1; font-size: 12px;">ABRE Admin • support@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group Admin • support@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -305,7 +305,7 @@ export class DailyEmailService {
   // 6. Trial User - Conversion Focus
   static getTrialUserTemplate(userName: string, daysLeft: number): DailyEmailTemplate {
     return {
-      subject: `${userName}, ${daysLeft} days left in your ABRE trial! 🚀`,
+      subject: `${userName}, ${daysLeft} days left in your Al Basel Group trial! 🚀`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white;">
           <div style="text-align: center; margin-bottom: 30px;">
@@ -316,7 +316,7 @@ export class DailyEmailService {
           <div style="background: #ffffff; padding: 25px; border-radius: 12px; margin-bottom: 25px; border: 2px solid #e2e8f0;">
             <h2 style="color: #1e293b; margin-top: 0; font-size: 22px;">Hi ${userName}! ⚡</h2>
             <p style="color: #475569; line-height: 1.6; font-size: 16px;">
-              You've been exploring ABRE's powerful features, and we hope you're loving the productivity boost! 
+              You've been exploring Al Basel Group's powerful features, and we hope you're loving the productivity boost! 
               Don't let this momentum stop - upgrade now to keep the success going.
             </p>
           </div>
@@ -348,7 +348,7 @@ export class DailyEmailService {
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
             <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 5px;">Questions about upgrading? We're here to help!</p>
-            <p style="color: #cbd5e1; font-size: 12px;">ABRE Sales • sales@albaselrealestate.ae</p>
+            <p style="color: #cbd5e1; font-size: 12px;">Al Basel Group Sales • sales@albaselrealestate.ae</p>
           </div>
         </div>
       `,
@@ -445,7 +445,7 @@ export class DailyEmailService {
   private async sendEmail(to: string, template: DailyEmailTemplate): Promise<boolean> {
     try {
       const emailData = {
-        from: 'ABRE Daily <noreply@albaselrealestate.ae>',
+        from: 'Al Basel Group Daily <noreply@albaselrealestate.ae>',
         to: to,
         subject: template.subject,
         text: template.text,
@@ -511,7 +511,7 @@ export class DailyEmailService {
           </div>
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
-            <p style="color: #cbd5e1; font-size: 14px;">Stay productive with ABRE</p>
+            <p style="color: #cbd5e1; font-size: 14px;">Stay productive with Al Basel Group</p>
           </div>
         </div>
       `,
@@ -618,7 +618,7 @@ export class DailyEmailService {
           </div>
 
           <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 30px;">
-            <p style="color: #cbd5e1; font-size: 14px;">Data-driven leadership with ABRE</p>
+            <p style="color: #cbd5e1; font-size: 14px;">Data-driven leadership with Al Basel Group</p>
           </div>
         </div>
       `,

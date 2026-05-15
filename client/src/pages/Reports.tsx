@@ -132,14 +132,14 @@ const Reports: React.FC = () => {
       try {
         const brandingResponse = await apiCall('/api/organization/branding', { token: token! });
         organizationBranding = {
-          name: brandingResponse?.name || organization?.name || 'ABRE',
+          name: brandingResponse?.name || organization?.name || 'Al Basel Group',
           logoData: brandingResponse?.logoData || null,
           primaryColor: brandingResponse?.primaryColor || '#8ab4f8',
           email: organization?.email || null
         };
       } catch (brandingError) {
         organizationBranding = {
-          name: organization?.name || 'ABRE', logoData: null,
+          name: organization?.name || 'Al Basel Group', logoData: null,
           primaryColor: '#8ab4f8', email: organization?.email || null
         };
       }
@@ -180,14 +180,14 @@ const Reports: React.FC = () => {
       try {
         const brandingResponse = await apiCall('/api/organization/branding', { token: token! });
         organizationBranding = {
-          name: brandingResponse?.name || organization?.name || 'ABRE',
+          name: brandingResponse?.name || organization?.name || 'Al Basel Group',
           logoData: brandingResponse?.logoData || null,
           primaryColor: brandingResponse?.primaryColor || '#8ab4f8',
           email: organization?.email || null
         };
       } catch (brandingError) {
         organizationBranding = {
-          name: organization?.name || 'ABRE', logoData: null,
+          name: organization?.name || 'Al Basel Group', logoData: null,
           primaryColor: '#8ab4f8', email: organization?.email || null
         };
       }
@@ -284,14 +284,14 @@ const Reports: React.FC = () => {
       try {
         const brandingResponse = await apiCall('/api/organization/branding', { token: token! });
         organizationBranding = {
-          name: brandingResponse?.name || organization?.name || 'ABRE',
+          name: brandingResponse?.name || organization?.name || 'Al Basel Group',
           logoData: brandingResponse?.logoData || null,
           primaryColor: brandingResponse?.primaryColor || '#8ab4f8',
           email: organization?.email || null
         };
       } catch (brandingError) {
         organizationBranding = {
-          name: organization?.name || 'ABRE', logoData: null,
+          name: organization?.name || 'Al Basel Group', logoData: null,
           primaryColor: '#8ab4f8', email: organization?.email || null
         };
       }

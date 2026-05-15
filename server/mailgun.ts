@@ -131,7 +131,7 @@ export async function sendPasswordResetEmail(email: string, resetToken: string, 
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
       <h2 style="color: #2563eb;">${title}</h2>
-      <p>You requested to reset your password for your Al Basel Real Estate Brokers ${accountType} account.</p>
+      <p>You requested to reset your password for your Al Basel Group of Companies ${accountType} account.</p>
       <p>Click the button below to reset your password:</p>
       <a href="${resetUrl}" style="display: inline-block; background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 16px 0;">Reset Password</a>
       <p>Or copy and paste this link in your browser:</p>
@@ -146,10 +146,10 @@ export async function sendPasswordResetEmail(email: string, resetToken: string, 
   
   const emailResult = await sendEmail({
     to: email,
-    from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
+    from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
     subject: title,
     html,
-    text: `Reset your Al Basel Real Estate Brokers ${accountType} password by visiting: ${resetUrl}`
+    text: `Reset your Al Basel Group of Companies ${accountType} password by visiting: ${resetUrl}`
   });
   
   if (!emailResult) {
@@ -172,13 +172,13 @@ export async function sendEmailVerificationEmail(email: string, verificationToke
   const verificationUrl = `${baseUrl}/verify-email?token=${verificationToken}`;
   
   // Determine account type based on user role
-  const accountType = userRole ? getRoleDisplayName(userRole) : 'Al Basel Real Estate Brokers';
+  const accountType = userRole ? getRoleDisplayName(userRole) : 'Al Basel Group of Companies';
   const accountDescription = userRole ? getAccountDescription(userRole) : 'account';
   
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
       <h2 style="color: #2563eb;">Verify Your ${accountType} Account</h2>
-      <p>Welcome to Al Basel Real Estate Brokers! Please verify your email address to complete your ${accountDescription} setup.</p>
+      <p>Welcome to Al Basel Group of Companies! Please verify your email address to complete your ${accountDescription} setup.</p>
       <p>Click the button below to verify your email:</p>
       <a href="${verificationUrl}" style="display: inline-block; background-color: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 16px 0;">Verify Email</a>
       <p>Or copy and paste this link in your browser:</p>
@@ -191,7 +191,7 @@ export async function sendEmailVerificationEmail(email: string, verificationToke
   
   return sendEmail({
     to: email,
-    from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
+    from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
     subject: `Verify Your ${accountType} Account`,
     html,
     text: `Verify your ${accountType} account by visiting: ${verificationUrl}`
@@ -232,7 +232,7 @@ export async function sendPasswordChangedNotification(email: string, resetterNam
       <p>This is to notify you that your account password has been reset by ${resetterName}.</p>
       <p>If you did not request this change or have any concerns, please contact your administrator immediately.</p>
       <p style="color: #666; font-size: 14px;">This is an automated notification. Please do not reply to this email.</p>
-      <p style="color: #666; font-size: 14px;">Al Basel Real Estate Brokers</p>
+      <p style="color: #666; font-size: 14px;">Al Basel Group of Companies</p>
     </div>
   `;
 
@@ -240,7 +240,7 @@ export async function sendPasswordChangedNotification(email: string, resetterNam
   
   return sendEmail({
     to: email,
-    from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
+    from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
     subject: 'Password Reset Notification',
     html,
     text: `Your password has been reset by ${resetterName}. If you did not request this change, please contact your administrator immediately.`
@@ -280,7 +280,7 @@ export async function sendTaskAssignmentNotification(
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: white; padding: 30px; border-radius: 10px 10px 0 0; text-align: center;">
         <h1 style="margin: 0; font-size: 28px; font-weight: bold;">📋 New Task Assigned</h1>
-        <p style="margin: 10px 0 0; font-size: 16px; opacity: 0.9;">Al Basel Real Estate Brokers</p>
+        <p style="margin: 10px 0 0; font-size: 16px; opacity: 0.9;">Al Basel Group of Companies</p>
       </div>
       
       <div style="background: #f8fafc; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e2e8f0;">
@@ -324,7 +324,7 @@ export async function sendTaskAssignmentNotification(
         </div>
         
         <p style="color: #94a3b8; font-size: 12px; margin: 25px 0 0; text-align: center;">
-          This is an automated notification from Al Basel Real Estate Brokers. Please do not reply to this email.
+          This is an automated notification from Al Basel Group of Companies. Please do not reply to this email.
         </p>
       </div>
     </div>
@@ -348,7 +348,7 @@ View your tasks: ${taskUrl}
 If you have any questions, please contact ${assignerName}.
 
 ---
-This is an automated notification from Al Basel Real Estate Brokers.
+This is an automated notification from Al Basel Group of Companies.
   `;
 
   console.log(`Sending task assignment notification to: ${assigneeEmail} (${getEmailProvider(assigneeEmail)})`);
@@ -356,7 +356,7 @@ This is an automated notification from Al Basel Real Estate Brokers.
   
   return sendEmail({
     to: assigneeEmail,
-    from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
+    from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
     subject: `📋 New Task Assigned: ${taskTitle}`,
     html,
     text: textContent
@@ -445,14 +445,14 @@ You can now:
 
 Need help? Contact our support team.
 
-Al Basel Real Estate Brokers
+Al Basel Group of Companies
   `;
 
   console.log(`Sending welcome email to organization admin: ${email} (${getEmailProvider(email)})`);
   
   return sendEmail({
     to: email,
-    from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
+    from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
     subject: `🎉 Welcome to ${organizationName}!`,
     html,
     text: textContent
@@ -548,14 +548,14 @@ WHAT YOU CAN DO:
 
 Welcome to the team!
 
-Al Basel Real Estate Brokers
+Al Basel Group of Companies
   `;
 
   console.log(`Sending team member welcome email to: ${memberEmail} (${getEmailProvider(memberEmail)})`);
   
   return sendEmail({
     to: memberEmail,
-    from: `Al Basel Real Estate Brokers <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
+    from: `Al Basel Group of Companies <noreply@${process.env.MAILGUN_DOMAIN || 'sandbox5dfb7c21a6154cc9be1afa9081cc11eb.mailgun.org'}>`,
     subject: `👋 Welcome to ${organizationName} - You're Now Part of the Team!`,
     html,
     text: textContent
@@ -643,7 +643,7 @@ function generateICSContent(params: {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Al Basel Real Estate Brokers//Meeting Invitation//EN',
+    'PRODID:-//Al Basel Group of Companies//Meeting Invitation//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:REQUEST',
     'BEGIN:VEVENT',
