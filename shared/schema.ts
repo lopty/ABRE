@@ -179,6 +179,7 @@ export const users = pgTable("users", {
   personalAriaBizHoursEnd: text("personal_aria_biz_hours_end").default("18:00"),
   personalAriaBizTimezone: text("personal_aria_biz_timezone").default("Asia/Dubai"),
   personalAriaBizDays: text("personal_aria_biz_days").array().default(['monday','tuesday','wednesday','thursday','friday']),
+  whatsappPhone: text("whatsapp_phone"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -4632,3 +4633,19 @@ export const insertNotificationPreferenceSchema = createInsertSchema(notificatio
   id: true, updatedAt: true,
 });
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;
+
+// WhatsApp Messages — customer ↔ ARIA/staff conversations
+export const whatsappMessages = pgTable("whatsapp_messages", {
+  id:             uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  contactPhone:   text("contact_phone").notNull(),
+  contactName:    text("contact_name"),
+  direction:      text("direction").notNull().default("inbound"),
+  messageText:    text("message_text").notNull(),
+  waMessageId:    text("wa_message_id"),
+  sentByUserId:   uuid("sent_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  isAriaReply:    boolean("is_aria_reply").default(false),
+  sentAt:         timestamp("sent_at").defaultNow(),
+  createdAt:      timestamp("created_at").defaultNow(),
+});
+export type WhatsAppMessage = typeof whatsappMessages.$inferSelect;

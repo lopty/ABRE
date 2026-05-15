@@ -458,6 +458,27 @@ export async function runMigrations() {
       )
     `);
 
+    // WhatsApp phone on users (for staff notifications + staff identification)
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS whatsapp_phone TEXT`);
+
+    // WhatsApp messages table (customer ↔ ARIA/staff conversations)
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS whatsapp_messages (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        contact_phone TEXT NOT NULL,
+        contact_name TEXT,
+        direction TEXT NOT NULL DEFAULT 'inbound',
+        message_text TEXT NOT NULL,
+        wa_message_id TEXT,
+        sent_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        is_aria_reply BOOLEAN DEFAULT FALSE,
+        sent_at TIMESTAMP DEFAULT NOW(),
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_whatsapp_messages_org_phone ON whatsapp_messages(organization_id, contact_phone)`);
+
     // Meta Ads Integration settings on organizations
     await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_page_access_token TEXT`);
     await db.execute(sql`ALTER TABLE organizations ADD COLUMN IF NOT EXISTS meta_webhook_verify_token TEXT DEFAULT 'abre_meta_verify'`);

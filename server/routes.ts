@@ -14713,10 +14713,10 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     }
   });
 
-  // ── Meta Ads Integration ─────────────────────────────────────────────────────
-  // Import inline to avoid circular deps
+  // ── Meta Ads + WhatsApp Integration ─────────────────────────────────────────
   const { fetchMetaLeadData, parseMetaLeadFields, upsertMetaLead, getMetaSettings } = await import('./metaService');
-  const { organizations } = await import('../shared/schema');
+  const { organizations, whatsappMessages: waMessagesTable } = await import('../shared/schema');
+  const { whatsappService } = await import('./whatsappService');
 
   // GET  /api/organization/meta-settings  — retrieve current Meta config
   app.get('/api/organization/meta-settings', authenticateToken, async (req, res) => {
@@ -14841,32 +14841,21 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             }
           }
 
-          // ── WhatsApp Click-to-WhatsApp ─────────────────────────────────────
+          // ── WhatsApp: route through full whatsappService (staff bot / customer auto-reply) ──
           if (field === 'messages' && org.metaWhatsappEnabled) {
-            const messages   = value?.messages || [];
-            const contacts   = value?.contacts || [];
-            if (!messages.length) continue;
+            const msgs     = value?.messages || [];
+            const contacts = value?.contacts || [];
+            if (!msgs.length) continue;
 
-            for (const msg of messages) {
-              // Only process inbound messages (not status updates)
+            for (const msg of msgs) {
               if (msg.type === 'text' || msg.type === 'image' || msg.type === 'document') {
-                const waId    = msg.from;
+                const waId    = msg.from as string;
                 const contact = contacts.find((c: any) => c.wa_id === waId);
                 const name    = contact?.profile?.name || waId;
-                const text    = msg.text?.body || msg.image?.caption || '';
+                const text    = msg.text?.body || msg.image?.caption || msg.document?.caption || '';
 
-                try {
-                  const result = await upsertMetaLead(org.id, {
-                    name,
-                    phone:   `+${waId}`,
-                    message: text,
-                    source:  'Meta - WhatsApp',
-                  }, org.metaDefaultAssigneeId);
-
-                  console.log(`[Meta Webhook] WhatsApp lead ${result.isDuplicate ? 'already exists' : 'created'}: client ${result.clientId}`);
-                } catch (err) {
-                  console.error('[Meta Webhook] WhatsApp processing error:', err);
-                }
+                whatsappService.handleIncoming(waId, name, text, org.id, msg.id)
+                  .catch((err: any) => console.error('[Meta Webhook] WhatsApp handleIncoming error:', err));
               }
             }
           }
@@ -14874,6 +14863,117 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       }
     } catch (err) {
       console.error('[Meta Webhook] Unhandled error:', err);
+    }
+  });
+
+  // ── WhatsApp API routes ──────────────────────────────────────────────────────
+
+  // POST /api/whatsapp/send — manual send to a client phone
+  app.post('/api/whatsapp/send', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { phone, message } = req.body;
+      if (!phone || !message) return res.status(400).json({ message: 'phone and message are required' });
+
+      const sent = await whatsappService.sendToClient(phone, message, user.organizationId, user.id);
+      if (!sent) return res.status(503).json({ message: 'Failed to send — check WhatsApp settings' });
+      res.json({ message: 'Sent' });
+    } catch (e) {
+      console.error('WhatsApp send error:', e);
+      res.status(500).json({ message: 'Failed to send WhatsApp message' });
+    }
+  });
+
+  // GET /api/whatsapp/conversations — list unique contact phones
+  app.get('/api/whatsapp/conversations', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const rows = await db.execute(sql`
+        SELECT DISTINCT ON (contact_phone)
+          contact_phone, contact_name, message_text, direction, is_aria_reply, sent_at
+        FROM whatsapp_messages
+        WHERE organization_id = ${user.organizationId}
+        ORDER BY contact_phone, sent_at DESC
+      `);
+      res.json(rows.rows);
+    } catch (e) {
+      console.error('WhatsApp conversations error:', e);
+      res.status(500).json({ message: 'Failed to load conversations' });
+    }
+  });
+
+  // GET /api/whatsapp/conversations/:phone — messages for a contact
+  app.get('/api/whatsapp/conversations/:phone', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const phone = decodeURIComponent(req.params.phone).replace(/^\+/, '');
+      const msgs = await db.select().from(waMessagesTable).where(
+        and(
+          eq(waMessagesTable.organizationId, user.organizationId),
+          eq(waMessagesTable.contactPhone, phone),
+        )
+      ).orderBy(asc(waMessagesTable.sentAt)).limit(200);
+      res.json(msgs);
+    } catch (e) {
+      console.error('WhatsApp messages error:', e);
+      res.status(500).json({ message: 'Failed to load messages' });
+    }
+  });
+
+  // PUT /api/profile/whatsapp — save user's own WhatsApp phone
+  app.put('/api/profile/whatsapp', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { whatsappPhone } = req.body;
+      const normalized = whatsappPhone ? whatsappPhone.replace(/^\+/, '').replace(/\s/g, '') : null;
+      await db.update(users).set({ whatsappPhone: normalized, updatedAt: new Date() })
+        .where(eq(users.id, user.id));
+      res.json({ message: 'WhatsApp phone saved', whatsappPhone: normalized });
+    } catch (e) {
+      console.error('WhatsApp phone save error:', e);
+      res.status(500).json({ message: 'Failed to save WhatsApp phone' });
+    }
+  });
+
+  // GET /api/profile/whatsapp — get user's WhatsApp phone + notification channel pref
+  app.get('/api/profile/whatsapp', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const [[u], [profile]] = await Promise.all([
+        db.select({ whatsappPhone: users.whatsappPhone }).from(users).where(eq(users.id, user.id)),
+        db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq(userProfiles.userId, user.id)),
+      ]);
+      const prefs = (profile?.preferences as Record<string, any>) || {};
+      res.json({
+        whatsappPhone: u?.whatsappPhone || '',
+        notifChannel: prefs.notificationDeliveryChannel || 'email',
+      });
+    } catch (e) {
+      res.status(500).json({ message: 'Failed to load WhatsApp settings' });
+    }
+  });
+
+  // PUT /api/profile/notif-channel — save notification delivery channel preference
+  app.put('/api/profile/notif-channel', authenticateToken, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { notifChannel } = req.body;
+      const valid = ['email', 'telegram', 'whatsapp', 'both', 'all'];
+      if (!valid.includes(notifChannel)) return res.status(400).json({ message: 'Invalid channel' });
+
+      const [existing] = await db.select().from(userProfiles).where(eq(userProfiles.userId, user.id));
+      const currentPrefs = (existing?.preferences as Record<string, any>) || {};
+      const newPrefs = { ...currentPrefs, notificationDeliveryChannel: notifChannel };
+
+      if (existing) {
+        await db.update(userProfiles).set({ preferences: newPrefs }).where(eq(userProfiles.userId, user.id));
+      } else {
+        await db.insert(userProfiles).values({ userId: user.id, organizationId: user.organizationId, preferences: newPrefs });
+      }
+      res.json({ message: 'Notification channel saved' });
+    } catch (e) {
+      console.error('Notif channel save error:', e);
+      res.status(500).json({ message: 'Failed to save notification channel' });
     }
   });
 

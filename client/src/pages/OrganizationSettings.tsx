@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { Settings, Upload, Palette, Save, Trash2, Mail, Globe, Phone, MapPin, Link, Clock, Bot } from 'lucide-react';
+import { Settings, Upload, Palette, Save, Trash2, Mail, Globe, Phone, MapPin, Link, Clock, Bot, MessageSquare, Zap, Copy, CheckCircle, ToggleLeft, ToggleRight } from 'lucide-react';
 import PremiumIcon from '../components/PremiumIcon';
 import { useApiOptimized } from '../hooks/useApiOptimized';
 import { useAuth } from '../contexts/AuthContext';
@@ -27,6 +27,18 @@ export default function OrganizationSettings() {
     emailSignatureEnabled: false,
   });
 
+  const [metaForm, setMetaForm] = useState({
+    metaPageAccessToken: '',
+    metaWebhookVerifyToken: 'abre_meta_verify',
+    metaWhatsappPhoneNumberId: '',
+    metaPageId: '',
+    metaDefaultAssigneeId: '',
+    metaLeadgenEnabled: false,
+    metaWhatsappEnabled: false,
+  });
+  const [metaLoaded, setMetaLoaded] = useState(false);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+
   const [autoReplyForm, setAutoReplyForm] = useState({
     ariaAutoReplyEnabled: false,
     ariaAutoReplyAfterMinutes: 30,
@@ -36,7 +48,54 @@ export default function OrganizationSettings() {
     businessDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] as string[],
   });
 
+  const isAdmin = user && ['Admin', 'Organization Owner'].includes((user as any).role);
+
   const { data: branding, loading } = useApiOptimized('/api/organization/branding');
+  const { data: teamMembers } = useQuery({
+    queryKey: ['team-members'],
+    queryFn: async () => {
+      const token = localStorage.getItem('token');
+      const r = await fetch('/api/users/team-members', { headers: { Authorization: `Bearer ${token}` } });
+      return r.json();
+    },
+  });
+
+  // Load Meta settings
+  useEffect(() => {
+    if (!isAdmin || metaLoaded) return;
+    const token = localStorage.getItem('token');
+    fetch('/api/organization/meta-settings', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d) return;
+        setMetaForm({
+          metaPageAccessToken: d._hasToken ? '••••••••' : '',
+          metaWebhookVerifyToken: d.metaWebhookVerifyToken || 'abre_meta_verify',
+          metaWhatsappPhoneNumberId: d.metaWhatsappPhoneNumberId || '',
+          metaPageId: d.metaPageId || '',
+          metaDefaultAssigneeId: d.metaDefaultAssigneeId || '',
+          metaLeadgenEnabled: d.metaLeadgenEnabled || false,
+          metaWhatsappEnabled: d.metaWhatsappEnabled || false,
+        });
+        setMetaLoaded(true);
+      })
+      .catch(() => {});
+  }, [isAdmin, metaLoaded]);
+
+  const saveMetaMutation = useMutation({
+    mutationFn: async (data: typeof metaForm) => {
+      const token = localStorage.getItem('token');
+      const r = await fetch('/api/organization/meta-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(data),
+      });
+      if (!r.ok) throw new Error('Failed to save');
+      return r.json();
+    },
+    onSuccess: () => toast.success('Meta settings saved'),
+    onError: () => toast.error('Failed to save Meta settings'),
+  });
 
   useEffect(() => {
     if (branding?.primaryColor) {
@@ -682,6 +741,172 @@ export default function OrganizationSettings() {
               </div>
             </div>
           </div>
+
+          {/* Meta Ads Integration */}
+          {isAdmin && (
+            <div className="bg-gray-900 border border-gray-800 rounded-lg">
+              <div className="p-6 border-b border-gray-700">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-md" style={{ background: 'linear-gradient(135deg, #1877f2 0%, #42a5f5 100%)' }}>
+                    <Zap className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-medium text-white">Meta Ads Integration</h3>
+                    <p className="text-sm text-gray-400">Connect Facebook/Instagram Lead Gen Forms and Click-to-WhatsApp ads</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-6 space-y-6">
+                {/* Feature toggles */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <button
+                    onClick={() => setMetaForm(f => ({ ...f, metaLeadgenEnabled: !f.metaLeadgenEnabled }))}
+                    className={`flex items-center justify-between p-4 rounded-lg border transition-all ${metaForm.metaLeadgenEnabled ? 'border-blue-500 bg-blue-500/10' : 'border-gray-700 bg-gray-800/50'}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <MessageSquare className={`w-4 h-4 ${metaForm.metaLeadgenEnabled ? 'text-blue-400' : 'text-gray-500'}`} />
+                      <div className="text-left">
+                        <p className="text-sm font-medium text-white">Lead Gen Forms</p>
+                        <p className="text-xs text-gray-400">Auto-import Facebook form leads</p>
+                      </div>
+                    </div>
+                    {metaForm.metaLeadgenEnabled
+                      ? <ToggleRight className="w-5 h-5 text-blue-400" />
+                      : <ToggleLeft className="w-5 h-5 text-gray-500" />}
+                  </button>
+
+                  <button
+                    onClick={() => setMetaForm(f => ({ ...f, metaWhatsappEnabled: !f.metaWhatsappEnabled }))}
+                    className={`flex items-center justify-between p-4 rounded-lg border transition-all ${metaForm.metaWhatsappEnabled ? 'border-green-500 bg-green-500/10' : 'border-gray-700 bg-gray-800/50'}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <MessageSquare className={`w-4 h-4 ${metaForm.metaWhatsappEnabled ? 'text-green-400' : 'text-gray-500'}`} />
+                      <div className="text-left">
+                        <p className="text-sm font-medium text-white">WhatsApp Channel</p>
+                        <p className="text-xs text-gray-400">Click-to-WhatsApp ads + ARIA auto-reply</p>
+                      </div>
+                    </div>
+                    {metaForm.metaWhatsappEnabled
+                      ? <ToggleRight className="w-5 h-5 text-green-400" />
+                      : <ToggleLeft className="w-5 h-5 text-gray-500" />}
+                  </button>
+                </div>
+
+                {/* Webhook URL */}
+                <div>
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2 block">Webhook URL (paste into Meta Developer App)</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      readOnly
+                      value={`${window.location.origin}/api/webhooks/meta`}
+                      className="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-md text-gray-300 text-sm font-mono"
+                    />
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(`${window.location.origin}/api/webhooks/meta`);
+                        setCopiedWebhook(true);
+                        setTimeout(() => setCopiedWebhook(false), 2000);
+                      }}
+                      className="p-2 bg-gray-700 hover:bg-gray-600 rounded-md transition-colors"
+                      title="Copy URL"
+                    >
+                      {copiedWebhook ? <CheckCircle className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4 text-gray-400" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Credentials grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2 block">Page Access Token</label>
+                    <input
+                      type="password"
+                      value={metaForm.metaPageAccessToken}
+                      onChange={e => setMetaForm(f => ({ ...f, metaPageAccessToken: e.target.value }))}
+                      placeholder="EAAxxxx..."
+                      className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-md text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">From Meta Developer App → Access Tokens</p>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2 block">Webhook Verify Token</label>
+                    <input
+                      type="text"
+                      value={metaForm.metaWebhookVerifyToken}
+                      onChange={e => setMetaForm(f => ({ ...f, metaWebhookVerifyToken: e.target.value }))}
+                      placeholder="abre_meta_verify"
+                      className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-md text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Enter this same value in Meta webhook settings</p>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2 block">WhatsApp Phone Number ID</label>
+                    <input
+                      type="text"
+                      value={metaForm.metaWhatsappPhoneNumberId}
+                      onChange={e => setMetaForm(f => ({ ...f, metaWhatsappPhoneNumberId: e.target.value }))}
+                      placeholder="1234567890"
+                      className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-md text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Meta Developer App → WhatsApp → Phone Numbers</p>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2 block">Facebook Page ID</label>
+                    <input
+                      type="text"
+                      value={metaForm.metaPageId}
+                      onChange={e => setMetaForm(f => ({ ...f, metaPageId: e.target.value }))}
+                      placeholder="1234567890"
+                      className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-md text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Found in your Facebook Page settings → About</p>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2 block">Default Lead Assignee</label>
+                    <select
+                      value={metaForm.metaDefaultAssigneeId}
+                      onChange={e => setMetaForm(f => ({ ...f, metaDefaultAssigneeId: e.target.value }))}
+                      className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-md text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    >
+                      <option value="">— Auto-assign (round robin) —</option>
+                      {(teamMembers || []).map((m: any) => (
+                        <option key={m.id} value={m.id}>{m.firstName} {m.lastName} ({m.role})</option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-gray-500 mt-1">Leads from Meta ads will be assigned to this team member</p>
+                  </div>
+                </div>
+
+                {/* Setup instructions */}
+                <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-4">
+                  <p className="text-xs font-semibold text-blue-400 uppercase tracking-widest mb-3">Quick Setup Guide</p>
+                  <ol className="space-y-2 text-xs text-gray-400">
+                    <li><span className="text-blue-400 font-semibold">1.</span> Go to <a href="https://developers.facebook.com" target="_blank" rel="noreferrer" className="text-blue-400 underline">developers.facebook.com</a> → My Apps → Your App → Webhooks</li>
+                    <li><span className="text-blue-400 font-semibold">2.</span> Paste the Webhook URL above and set the Verify Token to match the value in this form</li>
+                    <li><span className="text-blue-400 font-semibold">3.</span> Subscribe to <code className="bg-gray-800 px-1 rounded">leadgen</code> (for Lead Forms) and/or <code className="bg-gray-800 px-1 rounded">messages</code> (for WhatsApp) events on your Page</li>
+                    <li><span className="text-blue-400 font-semibold">4.</span> Generate a Page Access Token with <code className="bg-gray-800 px-1 rounded">pages_read_engagement</code>, <code className="bg-gray-800 px-1 rounded">leads_retrieval</code>, <code className="bg-gray-800 px-1 rounded">whatsapp_business_messaging</code> permissions</li>
+                    <li><span className="text-blue-400 font-semibold">5.</span> Save settings below — new leads and WhatsApp messages will flow into ABRE automatically</li>
+                  </ol>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => saveMetaMutation.mutate(metaForm)}
+                    disabled={saveMetaMutation.isPending}
+                    className="inline-flex items-center gap-2 bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors text-sm font-medium"
+                  >
+                    <Save className="w-4 h-4" />
+                    {saveMetaMutation.isPending ? 'Saving...' : 'Save Meta Settings'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

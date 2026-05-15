@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Camera, Save, X, Sun, Moon, Mail, Bot } from 'lucide-react';
+import { Camera, Save, X, Sun, Moon, Mail, Bot, MessageCircle } from 'lucide-react';
 import ConnectedApps from '../components/ConnectedApps';
 
 const Profile: React.FC = () => {
@@ -65,6 +65,10 @@ const Profile: React.FC = () => {
   });
   const [isSavingSig, setIsSavingSig] = useState(false);
   const [isSavingAria, setIsSavingAria] = useState(false);
+  const [whatsappPhone, setWhatsappPhone] = useState('');
+  const [isSavingWhatsapp, setIsSavingWhatsapp] = useState(false);
+  const [notifChannel, setNotifChannel] = useState<'email' | 'telegram' | 'whatsapp' | 'both' | 'all'>('email');
+  const [isSavingNotifChannel, setIsSavingNotifChannel] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -121,6 +125,52 @@ const Profile: React.FC = () => {
       toast.error('Failed to save auto-reply settings');
     } finally {
       setIsSavingAria(false);
+    }
+  };
+
+  // Load WhatsApp phone + notification channel
+  useEffect(() => {
+    if (!token) return;
+    fetch('/api/profile/whatsapp', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(d => {
+        setWhatsappPhone(d.whatsappPhone || '');
+        setNotifChannel(d.notifChannel || 'email');
+      })
+      .catch(() => {});
+  }, [token]);
+
+  const handleSaveWhatsapp = async () => {
+    try {
+      setIsSavingWhatsapp(true);
+      const r = await fetch('/api/profile/whatsapp', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ whatsappPhone }),
+      });
+      if (!r.ok) throw new Error();
+      toast.success('WhatsApp number saved');
+    } catch {
+      toast.error('Failed to save WhatsApp number');
+    } finally {
+      setIsSavingWhatsapp(false);
+    }
+  };
+
+  const handleSaveNotifChannel = async () => {
+    try {
+      setIsSavingNotifChannel(true);
+      const r = await fetch('/api/profile/notif-channel', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ notifChannel }),
+      });
+      if (!r.ok) throw new Error();
+      toast.success('Notification channel saved');
+    } catch {
+      toast.error('Failed to save notification channel');
+    } finally {
+      setIsSavingNotifChannel(false);
     }
   };
 
@@ -741,6 +791,74 @@ const Profile: React.FC = () => {
                 <Save style={{ width: '12px', height: '12px' }} />
                 {isSavingAria ? 'Saving...' : 'Save Auto-Reply'}
               </button>
+            </div>
+          </section>
+
+          {/* WhatsApp & Notifications */}
+          <section style={{ marginBottom: '48px' }}>
+            <h3 style={{ fontSize: '9px', fontWeight: 700, color: '#52525b', textTransform: 'uppercase', letterSpacing: '0.3em', marginBottom: '20px' }}>WhatsApp & Notifications</h3>
+
+            {/* WhatsApp phone */}
+            <div style={{ background: 'rgba(37,211,102,0.04)', border: '1px solid rgba(37,211,102,0.12)', borderRadius: '16px', padding: '20px', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+                <MessageCircle style={{ width: '16px', height: '16px', color: '#25d366' }} />
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#fff' }}>My WhatsApp Number</span>
+              </div>
+              <p style={{ fontSize: '11px', color: '#71717a', marginBottom: '14px' }}>
+                ARIA will send you system notifications here. Use your full number with country code (e.g. 971501234567 — no + or spaces).
+              </p>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type="tel"
+                  value={whatsappPhone}
+                  onChange={e => setWhatsappPhone(e.target.value.replace(/\D/g, ''))}
+                  placeholder="971501234567"
+                  style={{ flex: 1, padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(37,211,102,0.2)', backgroundColor: 'rgba(255,255,255,0.03)', color: '#fff', fontSize: '13px', outline: 'none' }}
+                />
+                <button
+                  onClick={handleSaveWhatsapp}
+                  disabled={isSavingWhatsapp}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 18px', background: 'linear-gradient(135deg, #25d366 0%, #128c7e 100%)', color: '#fff', borderRadius: '10px', fontSize: '11px', fontWeight: 700, border: 'none', cursor: isSavingWhatsapp ? 'not-allowed' : 'pointer', opacity: isSavingWhatsapp ? 0.6 : 1 }}
+                >
+                  <Save style={{ width: '12px', height: '12px' }} />
+                  {isSavingWhatsapp ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </div>
+
+            {/* Notification delivery channel */}
+            <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)', borderRadius: '16px', padding: '20px' }}>
+              <div style={{ marginBottom: '14px' }}>
+                <p style={{ fontSize: '13px', fontWeight: 600, color: '#fff', marginBottom: '4px' }}>Notification Delivery Channel</p>
+                <p style={{ fontSize: '11px', color: '#71717a' }}>Choose how ARIA and the system delivers alerts to you.</p>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' as const, marginBottom: '14px' }}>
+                {[
+                  { value: 'email',    label: '✉️ Email only' },
+                  { value: 'telegram', label: '✈️ Telegram only' },
+                  { value: 'whatsapp', label: '💬 WhatsApp only' },
+                  { value: 'both',     label: '✉️+✈️ Email + Telegram' },
+                  { value: 'all',      label: '🔔 All channels' },
+                ].map(opt => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setNotifChannel(opt.value as any)}
+                    style={{ padding: '7px 14px', borderRadius: '8px', fontSize: '11px', fontWeight: 600, border: 'none', cursor: 'pointer', transition: 'all 0.15s', ...(notifChannel === opt.value ? { background: '#9333ea', color: '#fff' } : { background: 'rgba(255,255,255,0.04)', color: '#71717a' }) }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  onClick={handleSaveNotifChannel}
+                  disabled={isSavingNotifChannel}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 24px', background: 'linear-gradient(135deg, #9333ea 0%, #7c3aed 100%)', color: '#fff', borderRadius: '10px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: '0.1em', border: '1px solid #a855f7', cursor: isSavingNotifChannel ? 'not-allowed' : 'pointer', opacity: isSavingNotifChannel ? 0.6 : 1 }}
+                >
+                  <Save style={{ width: '12px', height: '12px' }} />
+                  {isSavingNotifChannel ? 'Saving...' : 'Save Channel'}
+                </button>
+              </div>
             </div>
           </section>
 
