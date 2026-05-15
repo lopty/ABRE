@@ -110,19 +110,23 @@ export class BusinessEmailService {
   // Extract base64 data-URL images from HTML and convert to CID inline attachments
   private extractInlineImages(html: string): { html: string; inlineAttachments: any[] } {
     const inlineAttachments: any[] = [];
-    const dataUrlRegex = /<img([^>]*)\ssrc="(data:(image\/[a-zA-Z+]+);base64,([^"]+))"([^>]*)>/gi;
     let index = 0;
-    const patchedHtml = html.replace(dataUrlRegex, (_match, before, _dataUrl, mimeType, base64Data, after) => {
-      const cid = `inline-image-${index++}@albasel`;
-      const ext = mimeType.split('/')[1]?.split('+')[0] || 'png';
-      inlineAttachments.push({
-        filename: `image${index}.${ext}`,
-        content: Buffer.from(base64Data, 'base64'),
-        contentType: mimeType,
-        cid,
-      });
-      return `<img${before} src="cid:${cid}"${after}>`;
-    });
+    // Match just the src attribute value — simple and reliable regardless of tag structure
+    const patchedHtml = html.replace(/src="(data:image\/([^;]+);base64,([^"]+))"/gi,
+      (_match, _fullDataUrl, mimeSubtype, base64Data) => {
+        const cid = `inline-image-${index}@albasel`;
+        const ext = mimeSubtype.split('+')[0] || 'png';
+        inlineAttachments.push({
+          filename: `image${index + 1}.${ext}`,
+          content: Buffer.from(base64Data, 'base64'),
+          contentType: `image/${mimeSubtype}`,
+          cid,
+          contentDisposition: 'inline',
+        });
+        index++;
+        return `src="cid:${cid}"`;
+      }
+    );
     return { html: patchedHtml, inlineAttachments };
   }
 
