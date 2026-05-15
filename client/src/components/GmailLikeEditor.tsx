@@ -367,6 +367,11 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
           </div>
         </div>
 
+        {/* Constrain images to editor width */}
+        <style>{`
+          [contenteditable] img { max-width: 100% !important; height: auto !important; display: block; }
+        `}</style>
+
         {/* Editor */}
         <div className="relative">
           <div
@@ -378,8 +383,10 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
             style={{
               lineHeight: '1.6',
               fontSize: '14px',
-              fontFamily: 'system-ui, -apple-system, sans-serif'
+              fontFamily: 'system-ui, -apple-system, sans-serif',
             }}
+            // Images must never overflow the editor width
+            // injected via a <style> tag rendered alongside the editor
             data-placeholder={placeholder}
             suppressContentEditableWarning={true}
           />
