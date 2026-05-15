@@ -107,6 +107,22 @@ export class BusinessEmailService {
     });
   }
 
+  // Inline-style all <img> tags so Gmail (which strips <style> blocks) still constrains them
+  private inlineImageStyles(html: string): string {
+    return html.replace(/<img(\s[^>]*)?>/gi, (match, attrs = '') => {
+      // Already has a style attribute — inject max-width into it
+      if (/\bstyle\s*=/i.test(attrs)) {
+        return match.replace(
+          /\bstyle\s*=\s*"([^"]*)"/i,
+          (_m, existing) =>
+            `style="${existing};max-width:100%!important;height:auto!important;display:block;border-radius:6px;margin:12px 0;"`
+        );
+      }
+      // No style attribute — add one
+      return `<img${attrs} style="max-width:100%!important;height:auto!important;display:block;border-radius:6px;margin:12px 0;">`;
+    });
+  }
+
   // Extract base64 data-URL images from HTML and convert to CID inline attachments
   private extractInlineImages(html: string): { html: string; inlineAttachments: any[] } {
     const inlineAttachments: any[] = [];
@@ -153,6 +169,9 @@ export class BusinessEmailService {
         finalHtml = extracted.html;
         inlineAttachments = extracted.inlineAttachments;
       }
+
+      // Stamp inline styles on every <img> so Gmail can't strip them via <style> removal
+      if (finalHtml) finalHtml = this.inlineImageStyles(finalHtml);
 
       // Wrap in a professional 600px email template so images and content
       // never overflow and the email looks polished on all clients
