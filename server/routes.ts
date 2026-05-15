@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import path from "path";
 import crypto from "crypto";
+import fs from "fs";
 import subscriptionRoutes from './subscriptionRoutes';
 import { crmRoutes } from './crmRoutes';
 import leadRoutes from './leadRoutes';
@@ -7732,6 +7733,38 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     } catch (error) {
       console.error('Send email campaign error:', error);
       res.status(500).json({ message: 'Failed to send email campaign' });
+    }
+  });
+
+  // Mailchimp-style image hosting: upload image file, get back a stable public HTTPS URL
+  app.post('/api/crm/email-images/upload', authenticateToken, async (req: any, res) => {
+    try {
+      const { fileData, fileName, contentType } = req.body;
+      if (!fileData || !fileName || !contentType) {
+        return res.status(400).json({ message: 'fileData, fileName, and contentType are required' });
+      }
+      if (!contentType.startsWith('image/')) {
+        return res.status(400).json({ message: 'Only image files are allowed' });
+      }
+      const base64Data = fileData.replace(/^data:image\/[^;]+;base64,/, '');
+      const buffer = Buffer.from(base64Data, 'base64');
+      if (buffer.length > 10 * 1024 * 1024) {
+        return res.status(400).json({ message: 'Image exceeds 10MB limit' });
+      }
+      const ext = fileName.split('.').pop()?.toLowerCase() || contentType.split('/')[1] || 'png';
+      const imageId = crypto.randomUUID();
+      const savedName = `${imageId}.${ext}`;
+      const saveDir = path.join(process.cwd(), 'client', 'public', 'email-images');
+      if (!fs.existsSync(saveDir)) fs.mkdirSync(saveDir, { recursive: true });
+      fs.writeFileSync(path.join(saveDir, savedName), buffer);
+      // Build absolute public URL so it works in recipients' email clients
+      const proto = req.headers['x-forwarded-proto'] || 'https';
+      const host = process.env.REPLIT_DEV_DOMAIN || req.headers.host;
+      const publicUrl = `${proto}://${host}/email-images/${savedName}`;
+      res.json({ url: publicUrl });
+    } catch (error: any) {
+      console.error('Email image upload error:', error);
+      res.status(500).json({ message: 'Failed to upload image' });
     }
   });
 

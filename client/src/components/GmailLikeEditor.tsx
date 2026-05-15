@@ -64,24 +64,39 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
     editorRef.current?.focus();
   };
 
-  // Handle image upload — converts to base64 data URL in-browser (no server needed)
+  // Handle image upload — uploads to server and returns a stable public HTTPS URL (Mailchimp-style)
   const uploadImage = async (file: File): Promise<string> => {
-    if (file.size > 5 * 1048576) { // 5MB limit
-      throw new Error('File size exceeds 5MB limit');
+    if (file.size > 10 * 1048576) {
+      throw new Error('File size exceeds 10MB limit');
     }
-
     if (!file.type.startsWith('image/')) {
       throw new Error('Please select an image file');
     }
-
     setIsUploading(true);
     try {
-      return await new Promise<string>((resolve, reject) => {
+      // Read file as base64 data URL
+      const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result as string);
         reader.onerror = () => reject(new Error('Failed to read image file'));
         reader.readAsDataURL(file);
       });
+      // Upload to server — get back a hosted public URL
+      const token = localStorage.getItem('token');
+      const response = await fetch('/api/crm/email-images/upload', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ fileData: dataUrl, fileName: file.name, contentType: file.type }),
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.message || 'Upload failed');
+      }
+      const { url } = await response.json();
+      return url;
     } finally {
       setIsUploading(false);
     }
