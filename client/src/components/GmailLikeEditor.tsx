@@ -64,10 +64,10 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
     editorRef.current?.focus();
   };
 
-  // Handle image upload
+  // Handle image upload — converts to base64 data URL in-browser (no server needed)
   const uploadImage = async (file: File): Promise<string> => {
-    if (file.size > 1048576) { // 1MB limit
-      throw new Error('File size exceeds 1MB limit');
+    if (file.size > 5 * 1048576) { // 5MB limit
+      throw new Error('File size exceeds 5MB limit');
     }
 
     if (!file.type.startsWith('image/')) {
@@ -76,41 +76,12 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
 
     setIsUploading(true);
     try {
-      // Get upload URL
-      const response = await fetch('/api/admin/email-images/upload', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-key': 'replit123admin'
-        },
-        body: JSON.stringify({
-          fileName: file.name,
-          fileSize: file.size
-        })
+      return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.readAsDataURL(file);
       });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to get upload URL');
-      }
-
-      const { uploadUrl, objectPath } = await response.json();
-
-      // Upload file to storage
-      const uploadResponse = await fetch(uploadUrl, {
-        method: 'PUT',
-        body: file,
-        headers: {
-          'Content-Type': file.type,
-        }
-      });
-
-      if (!uploadResponse.ok) {
-        throw new Error('Failed to upload image');
-      }
-
-      // Return the object path for serving
-      return objectPath;
     } finally {
       setIsUploading(false);
     }
