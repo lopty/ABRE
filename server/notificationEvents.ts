@@ -98,6 +98,73 @@ export interface AnnouncementNotificationData {
   targetDescription: string;
 }
 
+export interface MaintenanceNotificationData {
+  organizationId: string;
+  ticketId: string;
+  title: string;
+  priority: string;
+  ticketType: string;
+  createdByName: string;
+  assignedUserId?: string;
+  propertyOrVehicleName?: string;
+  status?: string;
+}
+
+export interface DealStageNotificationData {
+  organizationId: string;
+  dealId: string;
+  dealTitle: string;
+  fromStage: string;
+  toStage: string;
+  assignedUserId?: string;
+  changedByName: string;
+  dealValue?: string;
+}
+
+export interface CommissionNotificationData {
+  organizationId: string;
+  commissionId: string;
+  dealId: string;
+  dealTitle?: string;
+  totalCommission: string;
+  agentShare?: string;
+  status: string;
+  recordedByName: string;
+}
+
+export interface LeaveRequestNotificationData {
+  organizationId: string;
+  requestId: string;
+  employeeId: string;
+  employeeName: string;
+  leaveType: string;
+  startDate: string;
+  endDate: string;
+  totalDays: number;
+  status?: string;
+  reviewerName?: string;
+}
+
+export interface DocumentExpiryNotificationData {
+  organizationId: string;
+  userId: string;
+  documentType: string;
+  expiryDate: string;
+  daysUntil: number;
+  userName: string;
+}
+
+export interface PropertyExpiryNotificationData {
+  organizationId: string;
+  propertyId: string;
+  propertyTitle: string;
+  expiryType: 'contract' | 'cheque';
+  expiryDate: string;
+  daysUntil: number;
+  amount?: string;
+  chequeNumber?: string;
+}
+
 export interface GenericNotificationData {
   userId: string;
   organizationId?: string;
@@ -113,6 +180,7 @@ export interface GenericNotificationData {
     colleagueId?: string;
     colleagueName?: string;
     actionType?: string;
+    scheduleKey?: string;
     [key: string]: any;
   };
 }
@@ -127,5 +195,55 @@ export const NOTIFICATION_EVENTS = {
   LEAD_CREATED: 'lead:created',
   COMPLAINT_CREATED: 'complaint:created',
   FEEDBACK_RECEIVED: 'feedback:received',
-  GENERIC: 'genericNotification'
+  MAINTENANCE_CREATED: 'maintenance:created',
+  MAINTENANCE_ASSIGNED: 'maintenance:assigned',
+  MAINTENANCE_STATUS_CHANGED: 'maintenance:status_changed',
+  DEAL_STAGE_CHANGED: 'deal:stage_changed',
+  COMMISSION_CREATED: 'commission:created',
+  LEAVE_REQUESTED: 'leave:requested',
+  LEAVE_STATUS_CHANGED: 'leave:status_changed',
+  DOCUMENT_EXPIRING: 'document:expiring',
+  PROPERTY_EXPIRING: 'property:expiring',
+  GENERIC: 'genericNotification',
 } as const;
+
+// Notification categories
+export const NOTIFICATION_CATEGORIES = {
+  WORK_ASSIGNMENT: 'work_assignment',
+  TASK_UPDATE: 'task_update',
+  ANNOUNCEMENT: 'announcement',
+  SYSTEM: 'system',
+  HR_ALERT: 'hr_alert',
+  FINANCE_ALERT: 'finance_alert',
+  MAINTENANCE_ALERT: 'maintenance_alert',
+  LEAD_ALERT: 'lead_alert',
+  DEAL_ALERT: 'deal_alert',
+  PROPERTY_ALERT: 'property_alert',
+} as const;
+
+export type NotificationCategory = typeof NOTIFICATION_CATEGORIES[keyof typeof NOTIFICATION_CATEGORIES];
+
+export const CATEGORY_LABELS: Record<string, string> = {
+  work_assignment: 'Work Assignments',
+  task_update: 'Task Updates',
+  announcement: 'Announcements',
+  system: 'System',
+  hr_alert: 'HR Alerts',
+  finance_alert: 'Finance',
+  maintenance_alert: 'Maintenance',
+  lead_alert: 'Leads',
+  deal_alert: 'Deals',
+  property_alert: 'Property Alerts',
+};
+
+// Default categories each role receives
+export const ROLE_DEFAULT_CATEGORIES: Record<string, string[]> = {
+  'Admin': Object.values(NOTIFICATION_CATEGORIES),
+  'Organization Owner': Object.values(NOTIFICATION_CATEGORIES),
+  'Branch Manager': ['work_assignment', 'task_update', 'announcement', 'system', 'hr_alert', 'maintenance_alert', 'lead_alert', 'deal_alert', 'property_alert'],
+  'HR Manager': ['work_assignment', 'task_update', 'announcement', 'system', 'hr_alert'],
+  'Finance Manager': ['work_assignment', 'task_update', 'announcement', 'system', 'finance_alert', 'deal_alert', 'property_alert'],
+  'Coordinator': ['work_assignment', 'task_update', 'announcement', 'system', 'maintenance_alert', 'lead_alert'],
+  'Employee': ['work_assignment', 'task_update', 'announcement', 'system'],
+  'Intern': ['work_assignment', 'task_update', 'announcement'],
+};

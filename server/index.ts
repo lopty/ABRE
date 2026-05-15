@@ -113,4 +113,7 @@ server.listen({
 
   const { startAutomationEngine } = await import("./automationEngine");
   startAutomationEngine();
+
+  const { startScheduledNotifications } = await import("./scheduledNotifications");
+  startScheduledNotifications();
 })();

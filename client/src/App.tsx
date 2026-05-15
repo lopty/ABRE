@@ -32,6 +32,7 @@ import OrganizationSettings from './pages/OrganizationSettings';
 import BranchSettings from './pages/BranchSettings';
 import BranchScheduleSettings from './pages/BranchScheduleSettings';
 import AriaKnowledgeBase from './pages/AriaKnowledgeBase';
+import NotificationCenter from './pages/NotificationCenter';
 import DealsPage from './pages/Deals';
 import Analytics from './pages/Analytics';
 import Performance from './pages/Performance';
@@ -286,6 +287,10 @@ function App() {
                             <ProtectedRoute allowedRoles={['Admin', 'Organization Owner', 'Branch Manager']}>
                               <NewAppLayout><BranchScheduleSettings /></NewAppLayout>
                             </ProtectedRoute>
+                          } />
+
+                          <Route path="/notifications" element={
+                            <ProtectedRoute><NewAppLayout><NotificationCenter /></NewAppLayout></ProtectedRoute>
                           } />
                           
                           <Route path="*" element={<Navigate to="/" replace />} />

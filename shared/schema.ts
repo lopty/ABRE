@@ -4605,3 +4605,22 @@ export const insertMaintenanceTicketSchema = createInsertSchema(maintenanceTicke
 });
 export type MaintenanceTicket = typeof maintenanceTickets.$inferSelect;
 export type InsertMaintenanceTicket = z.infer<typeof insertMaintenanceTicketSchema>;
+
+// Notification Preferences — per-user per-category channel settings
+export const notificationPreferences = pgTable("notification_preferences", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }).notNull(),
+  category: text("category").notNull(),
+  inApp: boolean("in_app").default(true).notNull(),
+  email: boolean("email").default(true).notNull(),
+  telegram: boolean("telegram").default(false).notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (t) => ({
+  userCategoryUniq: uniqueIndex("notif_pref_user_category_uniq").on(t.userId, t.category),
+}));
+
+export const insertNotificationPreferenceSchema = createInsertSchema(notificationPreferences).omit({
+  id: true, updatedAt: true,
+});
+export type NotificationPreference = typeof notificationPreferences.$inferSelect;

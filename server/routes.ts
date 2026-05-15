@@ -1123,6 +1123,35 @@ Reply to: ${email}
     }
   });
 
+  app.delete('/api/notifications/:id', authenticateToken, async (req, res) => {
+    try {
+      await notificationService.deleteNotification(req.params.id, req.user.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to delete notification' });
+    }
+  });
+
+  app.get('/api/notifications/preferences', authenticateToken, async (req, res) => {
+    try {
+      const prefs = await notificationService.getUserPreferences(req.user.id);
+      res.json(prefs);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to get preferences' });
+    }
+  });
+
+  app.put('/api/notifications/preferences', authenticateToken, async (req, res) => {
+    try {
+      const { category, inApp, email, telegram } = req.body;
+      if (!category) return res.status(400).json({ message: 'category is required' });
+      await notificationService.upsertPreference(req.user.id, req.user.organizationId, category, { inApp, email, telegram });
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to update preference' });
+    }
+  });
+
   // Profile routes
   app.get('/api/profile', authenticateToken, async (req, res) => {
     try {
@@ -12950,6 +12979,36 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       }
 
       const [deal] = await db.update(deals).set(updates).where(eq(deals.id, req.params.id)).returning();
+
+      // Notify on stage change
+      if (updates.stage && updates.stage !== existing.stage) {
+        try {
+          const changerName = user.name || user.email || 'Someone';
+          const fromLabel = existing.stage || 'Initial';
+          const toLabel = updates.stage;
+          // Notify the assigned agent
+          const assignedId = existing.assignedUserId || deal.assignedUserId;
+          if (assignedId && assignedId !== user.id) {
+            notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
+              userId: assignedId, organizationId: user.organizationId,
+              title: `Deal Stage Updated — ${deal.title}`,
+              message: `"${deal.title}" moved from ${fromLabel} → ${toLabel} by ${changerName}.`,
+              type: 'deal_alert', actionUrl: '/leads',
+              metadata: { dealId: deal.id, fromStage: fromLabel, toStage: toLabel },
+            });
+          }
+          // Notify managers of closed deals
+          if (updates.stage === 'closed_won' || updates.stage === 'closed') {
+            notificationService.notifyRoleUsers(user.organizationId, ['Branch Manager', 'Admin', 'Organization Owner', 'Finance Manager'], {
+              title: `Deal Closed Won — ${deal.title}`,
+              message: `"${deal.title}" has been successfully closed. Value: ${deal.dealValue ? `AED ${Number(deal.dealValue).toLocaleString()}` : 'N/A'}.`,
+              type: 'deal_alert', actionUrl: '/leads',
+              metadata: { dealId: deal.id },
+            }, assignedId || undefined);
+          }
+        } catch (e) { console.error('Deal stage notification error:', e); }
+      }
+
       res.json(deal);
     } catch (error) {
       console.error('Update deal error:', error);
@@ -13059,6 +13118,17 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         paymentDate: effectiveStatus === 'paid' && paymentDate ? new Date(paymentDate) : null,
         notes,
       }).returning();
+
+      // Notify Finance Managers of new commission
+      try {
+        notificationService.notifyRoleUsers(user.organizationId, ['Finance Manager', 'Admin', 'Organization Owner'], {
+          title: 'Commission Recorded',
+          message: `A commission of AED ${Number(totalCommission).toLocaleString()} has been recorded. Status: ${effectiveStatus}.`,
+          type: 'finance_alert', actionUrl: '/finance',
+          metadata: { commissionId: commission.id, dealId, totalCommission: totalCommission.toString(), status: effectiveStatus },
+        }, undefined);
+      } catch (e) { console.error('Commission notification error:', e); }
+
       res.status(201).json(commission);
     } catch (error) {
       console.error('Create commission error:', error);
@@ -13739,11 +13809,39 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     try {
       const user = (req as any).user;
       const { id, organizationId, createdAt, ...updateData } = req.body;
+
+      const [existing] = await db.select().from(maintenanceTickets)
+        .where(and(eq(maintenanceTickets.id, req.params.id), eq(maintenanceTickets.organizationId, user.organizationId)));
+
       const [ticket] = await db.update(maintenanceTickets)
         .set({ ...updateData, updatedAt: new Date() })
         .where(and(eq(maintenanceTickets.id, req.params.id), eq(maintenanceTickets.organizationId, user.organizationId)))
         .returning();
       if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+
+      // Notify newly assigned user
+      try {
+        const newAssigned = updateData.assignedUserId;
+        if (newAssigned && newAssigned !== existing?.assignedUserId && newAssigned !== user.id) {
+          notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
+            userId: newAssigned, organizationId: user.organizationId,
+            title: 'Maintenance Ticket Assigned to You',
+            message: `You have been assigned: "${ticket.title}" (${ticket.priority || 'normal'} priority).`,
+            type: 'maintenance_alert', actionUrl: '/aria-knowledge',
+            metadata: { ticketId: ticket.id, ticketTitle: ticket.title },
+          });
+        }
+        // Notify on completion
+        if (updateData.status === 'completed' && existing?.status !== 'completed') {
+          notificationService.notifyRoleUsers(user.organizationId, ['Branch Manager', 'Admin', 'Organization Owner'], {
+            title: `Maintenance Completed — ${ticket.title}`,
+            message: `The maintenance ticket "${ticket.title}" has been marked as completed.`,
+            type: 'maintenance_alert', actionUrl: '/aria-knowledge',
+            metadata: { ticketId: ticket.id },
+          }, user.id);
+        }
+      } catch (e) { console.error('Maintenance update notification error:', e); }
+
       res.json(ticket);
     } catch (error) {
       console.error('Update maintenance ticket error:', error);

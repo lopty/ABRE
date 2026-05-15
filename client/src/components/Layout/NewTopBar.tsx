@@ -373,17 +373,15 @@ export const NewTopBar: React.FC = () => {
                 )}
               </div>
 
-              {notifications.length > 0 && (
-                <div className="px-4 py-2" style={{ borderTop: '1px solid var(--theme-border-strong)', backgroundColor: 'rgba(255,255,255,0.02)' }}>
-                  <button
-                    onClick={() => { navigate('/dashboard'); setShowNotifications(false); }}
-                    className="w-full text-center text-xs font-medium hover:underline"
-                    style={{ color: 'var(--theme-accent)' }}
-                  >
-                    View all notifications
-                  </button>
-                </div>
-              )}
+              <div className="px-4 py-2" style={{ borderTop: '1px solid var(--theme-border-strong)', backgroundColor: 'rgba(255,255,255,0.02)' }}>
+                <button
+                  onClick={() => { navigate('/notifications'); setShowNotifications(false); }}
+                  className="w-full text-center text-xs font-medium hover:underline"
+                  style={{ color: 'var(--theme-accent)' }}
+                >
+                  {notifications.length > 0 ? 'View all notifications' : 'Open Notification Center'}
+                </button>
+              </div>
             </div>
           )}
         </div>

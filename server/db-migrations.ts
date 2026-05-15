@@ -444,6 +444,20 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS service_fee_period TEXT`);
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS service_fee_portal_url TEXT`);
 
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS notification_preferences (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        category TEXT NOT NULL,
+        in_app BOOLEAN NOT NULL DEFAULT true,
+        email BOOLEAN NOT NULL DEFAULT true,
+        telegram BOOLEAN NOT NULL DEFAULT false,
+        updated_at TIMESTAMP DEFAULT NOW(),
+        CONSTRAINT notif_pref_user_category_uniq UNIQUE (user_id, category)
+      )
+    `);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);
