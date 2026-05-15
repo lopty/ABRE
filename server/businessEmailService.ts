@@ -66,7 +66,7 @@ export class BusinessEmailService {
         host: this.config.imapHost,
         port: this.config.imapPort,
         tls: this.config.imapSecure,
-        tlsOptions: { rejectUnauthorized: true },
+        tlsOptions: { rejectUnauthorized: false },
         connTimeout: 10000,
         authTimeout: 10000,
       });
@@ -95,6 +95,7 @@ export class BusinessEmailService {
             user: this.config.username,
             pass: this.config.password,
           },
+          tls: { rejectUnauthorized: false },
           connectionTimeout: 10000,
         });
 
@@ -118,6 +119,7 @@ export class BusinessEmailService {
           user: this.config.username,
           pass: this.config.password,
         },
+        tls: { rejectUnauthorized: false },
       });
 
       const mailOptions: any = {
@@ -198,7 +200,7 @@ export class BusinessEmailService {
         host: this.config.imapHost,
         port: this.config.imapPort,
         tls: this.config.imapSecure,
-        tlsOptions: { rejectUnauthorized: true },
+        tlsOptions: { rejectUnauthorized: false },
       });
 
       let synced = 0;
