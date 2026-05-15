@@ -800,14 +800,12 @@ const CRM: React.FC = () => {
   };
 
   const canAnalyzeClient = (client: any) => {
-    // Lead analyzer is a Pro feature - only for paid plans (not trial, not free)
-    if (!isSubscribed) return false;
     // If lead is not assigned, only the owner can analyze
     if (!client.assignedUserId) {
-      return client.createdByUserId === user?.id;
+      return client.createdByUserId === user?.id || user?.role === 'Admin';
     }
-    // If lead is assigned, only the assignee can analyze
-    return client.assignedUserId === user?.id;
+    // If lead is assigned, only the assignee or admin can analyze
+    return client.assignedUserId === user?.id || user?.role === 'Admin';
   };
   
   const canDeleteClient = (client: any) => {
@@ -1685,17 +1683,6 @@ const CRM: React.FC = () => {
                   
                   <div className="col-span-2">
                     <div className="flex items-center space-x-1">
-                      <button
-                        onClick={() => {
-                          setSendToLeadsClient(client);
-                          setSendToLeadsDealType('secondary');
-                          setShowSendToLeadsModal(true);
-                        }}
-                        className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-emerald-500 transition-colors"
-                        title="Send to Leads"
-                      >
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
                       {canAnalyzeClient(client) && (
                         <button
                           onClick={() => navigate(`/workboard/${client.id}`)}
