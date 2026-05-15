@@ -885,27 +885,28 @@ router.post('/send-bulk-message', async (req: any, res) => {
       return res.status(400).json({ message: 'Subject and body are required' });
     }
 
-    // Security: Validate that all emails belong to leads ASSIGNED TO THIS USER
-    // Users can only send emails to their own leads (assignedUserId) or leads they created (createdByUserId)
-    const userLeads = await db.select()
-      .from(clients)
-      .where(and(
-        eq(clients.organizationId, user.organizationId),
-        or(
-          eq(clients.assignedUserId, user.id),
-          eq(clients.createdByUserId, user.id)
-        )
-      ));
-    
-    const userLeadEmails = userLeads.map((c: any) => c.email?.toLowerCase()).filter(Boolean);
-    
-    // Check which emails are not in the user's assigned leads
-    const notAssignedEmails = emails.filter((email: string) => !userLeadEmails.includes(email.toLowerCase()));
-    
-    if (notAssignedEmails.length > 0) {
-      return res.status(403).json({ 
-        message: `You can only send emails to leads assigned to you. The following are not your leads: ${notAssignedEmails.slice(0, 3).join(', ')}${notAssignedEmails.length > 3 ? '...' : ''}`
-      });
+    // Admins and Branch Managers can send to any lead in the org
+    const isManager = ['Admin', 'Branch Manager'].includes(user.role);
+    if (!isManager) {
+      // Other users can only send emails to their own leads (assignedUserId) or leads they created (createdByUserId)
+      const userLeads = await db.select()
+        .from(clients)
+        .where(and(
+          eq(clients.organizationId, user.organizationId),
+          or(
+            eq(clients.assignedUserId, user.id),
+            eq(clients.createdByUserId, user.id)
+          )
+        ));
+      
+      const userLeadEmails = userLeads.map((c: any) => c.email?.toLowerCase()).filter(Boolean);
+      const notAssignedEmails = emails.filter((email: string) => !userLeadEmails.includes(email.toLowerCase()));
+      
+      if (notAssignedEmails.length > 0) {
+        return res.status(403).json({ 
+          message: `You can only send emails to leads assigned to you. The following are not your leads: ${notAssignedEmails.slice(0, 3).join(', ')}${notAssignedEmails.length > 3 ? '...' : ''}`
+        });
+      }
     }
 
     // Use the sender's (current user's) email configuration
