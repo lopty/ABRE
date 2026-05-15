@@ -4684,6 +4684,8 @@ export const emailTracking = pgTable("email_tracking", {
   bounced: boolean("bounced").notNull().default(false),
   bouncedAt: timestamp("bounced_at"),
   bounceReason: text("bounce_reason"),
+  campaignType: text("campaign_type").notNull().default("general"),
+  campaignName: text("campaign_name"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 export type EmailTracking = typeof emailTracking.$inferSelect;

@@ -86,6 +86,8 @@ const CRM: React.FC = () => {
   const [bccEmails, setBccEmails] = useState<string[]>([]);
   const [ccInput, setCcInput] = useState('');
   const [bccInput, setBccInput] = useState('');
+  const [isOutreach, setIsOutreach] = useState(false);
+  const [outreachCampaignName, setOutreachCampaignName] = useState('');
   const [activeCampaigns, setActiveCampaigns] = useState<any[]>([]);
   const [showCampaigns, setShowCampaigns] = useState(false);
   
@@ -3242,6 +3244,7 @@ const CRM: React.FC = () => {
                     setEmailAttachments([]);
                     setSendRate(0);
                     setCcEmails([]); setBccEmails([]); setCcInput(''); setBccInput('');
+                    setIsOutreach(false); setOutreachCampaignName('');
                   }}
                   className="text-gray-500 hover:text-white transition-colors"
                 >
@@ -3422,6 +3425,32 @@ const CRM: React.FC = () => {
                   )}
                 </div>
               </div>
+
+              {/* Outreach Campaign Toggle */}
+              <div className="flex items-center gap-3 px-1">
+                <button
+                  type="button"
+                  onClick={() => setIsOutreach(v => !v)}
+                  className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${isOutreach ? 'bg-purple-500' : 'bg-white/10'}`}
+                  role="switch"
+                  aria-checked={isOutreach}
+                >
+                  <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isOutreach ? 'translate-x-4' : 'translate-x-0'}`} />
+                </button>
+                <span className="text-sm text-gray-300 select-none">Mark as Outreach Campaign</span>
+              </div>
+              {isOutreach && (
+                <div>
+                  <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Campaign Name</label>
+                  <input
+                    type="text"
+                    value={outreachCampaignName}
+                    onChange={e => setOutreachCampaignName(e.target.value)}
+                    placeholder="e.g. Q2 Follow-up, New Listings May…"
+                    className="w-full px-4 py-2.5 bg-white/5 border border-purple-500/30 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/60 text-sm"
+                  />
+                </div>
+              )}
 
               {/* CC / BCC */}
               <div className="space-y-2">
@@ -3693,6 +3722,7 @@ const CRM: React.FC = () => {
                   setEmailAttachments([]);
                   setSendRate(0);
                   setCcEmails([]); setBccEmails([]); setCcInput(''); setBccInput('');
+                  setIsOutreach(false); setOutreachCampaignName('');
                 }}
                 className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-lg transition-colors"
               >
@@ -3727,6 +3757,8 @@ const CRM: React.FC = () => {
                         sendRate,
                         cc: ccEmails.length > 0 ? ccEmails : undefined,
                         bcc: bccEmails.length > 0 ? bccEmails : undefined,
+                        campaignType: isOutreach ? 'outreach' : 'general',
+                        campaignName: isOutreach && outreachCampaignName.trim() ? outreachCampaignName.trim() : undefined,
                       })
                     });
                     

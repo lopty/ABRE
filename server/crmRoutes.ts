@@ -874,7 +874,7 @@ router.delete('/campaigns/:id', async (req: any, res) => {
 
 router.post('/send-bulk-message', async (req: any, res) => {
   try {
-    const { emails, subject, body, personalizeForEach, attachments, sendRate, cc, bcc } = req.body;
+    const { emails, subject, body, personalizeForEach, attachments, sendRate, cc, bcc, campaignType, campaignName } = req.body;
     const user = req.user;
     
     if (!emails || !Array.isArray(emails) || emails.length === 0) {
@@ -1029,6 +1029,8 @@ router.post('/send-bulk-message', async (req: any, res) => {
           attachments: emailAttachments,
           cc: Array.isArray(cc) && cc.length > 0 ? cc : undefined,
           bcc: Array.isArray(bcc) && bcc.length > 0 ? bcc : undefined,
+          campaignType: campaignType || 'general',
+          campaignName: campaignName || undefined,
         });
         if (result.success) {
           sentCount++;

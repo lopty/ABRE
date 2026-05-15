@@ -456,8 +456,8 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
     </div>
   );
 
-  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[#8ab4f8]/50";
-  const label = "block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5";
+  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.07] text-[var(--theme-text-primary)] focus:outline-none focus:border-[#8ab4f8]/40 transition-colors";
+  const label = "block text-[11px] font-semibold text-[var(--theme-text-dim)] tracking-wide mb-1.5 uppercase";
 
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-end" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
@@ -483,17 +483,18 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
           </div>
         </div>
 
-        <div className="p-5 space-y-5">
-          {/* Stage & value */}
+        <div className="p-5 space-y-4">
+          {/* Stage & value summary */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)]">
-              <p className="text-xs text-[var(--theme-text-muted)] mb-1">Current Stage</p>
-              <p className="text-sm font-medium text-[var(--theme-text-primary)]">{stageLabel(deal.stage)}</p>
-              <p className="text-xs text-[var(--theme-text-dim)] mt-1">{daysSince(deal.stageChangedAt)}d in stage</p>
+            <div className="rounded-xl p-3.5 border border-white/[0.07] bg-[var(--theme-bg-secondary)]">
+              <p className="text-[10px] font-semibold tracking-wide text-[var(--theme-text-dim)] uppercase mb-1.5">Current Stage</p>
+              <p className="text-sm font-semibold text-[var(--theme-text-primary)] leading-tight">{stageLabel(deal.stage)}</p>
+              <p className="text-[11px] text-[var(--theme-text-dim)] mt-1">{daysSince(deal.stageChangedAt)}d in stage</p>
             </div>
-            <div className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)]">
-              <p className="text-xs text-[var(--theme-text-muted)] mb-1">Deal Value</p>
-              <p className="text-sm font-medium text-[var(--theme-accent)]">{fmt(deal.dealValue, deal.currency)}</p>
+            <div className="rounded-xl p-3.5 border border-white/[0.07] bg-[var(--theme-bg-secondary)]">
+              <p className="text-[10px] font-semibold tracking-wide text-[var(--theme-text-dim)] uppercase mb-1.5">Deal Value</p>
+              <p className="text-sm font-bold text-[var(--theme-accent)] leading-tight">{fmt(deal.dealValue, deal.currency)}</p>
+              {client?.name && <p className="text-[11px] text-[var(--theme-text-dim)] mt-1 truncate">{client.name}</p>}
             </div>
           </div>
 

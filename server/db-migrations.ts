@@ -531,6 +531,10 @@ export async function runMigrations() {
     // Inventory image upload storage
     await db.execute(sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'`);
 
+    // Email outreach campaign tracking
+    await db.execute(sql`ALTER TABLE email_tracking ADD COLUMN IF NOT EXISTS campaign_type TEXT NOT NULL DEFAULT 'general'`);
+    await db.execute(sql`ALTER TABLE email_tracking ADD COLUMN IF NOT EXISTS campaign_name TEXT`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

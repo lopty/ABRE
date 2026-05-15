@@ -7826,6 +7826,81 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     }
   });
 
+  // ── Outreach campaign stats ──────────────────────────────────────────────────
+  app.get('/api/outreach/stats', authenticateToken, async (req: any, res) => {
+    try {
+      const periodParam = (req.query.period as string) || '30d';
+      const days = periodParam === '7d' ? 7 : periodParam === '90d' ? 90 : periodParam === 'all' ? 3650 : 30;
+      const orgId = req.user.organizationId;
+
+      const [overviewResult, dailyVolumeResult, campaignsResult] = await Promise.all([
+        db.execute(sql`
+          SELECT
+            COUNT(*)::int                                    AS total_sent,
+            COALESCE(SUM(open_count), 0)::int               AS total_opens,
+            COUNT(*) FILTER (WHERE open_count > 0)::int     AS emails_opened,
+            COUNT(*) FILTER (WHERE bounced = TRUE)::int     AS bounced_count
+          FROM email_tracking
+          WHERE organization_id = ${orgId}
+            AND campaign_type = 'outreach'
+            AND created_at >= NOW() - INTERVAL '${sql.raw(String(days))} days'
+        `),
+        db.execute(sql`
+          SELECT
+            TO_CHAR(DATE(created_at), 'Mon DD') AS date,
+            DATE(created_at)                    AS sort_date,
+            COUNT(*)::int                       AS count
+          FROM email_tracking
+          WHERE organization_id = ${orgId}
+            AND campaign_type = 'outreach'
+            AND created_at >= NOW() - INTERVAL '30 days'
+          GROUP BY DATE(created_at), TO_CHAR(DATE(created_at), 'Mon DD')
+          ORDER BY sort_date ASC
+        `),
+        db.execute(sql`
+          SELECT
+            COALESCE(campaign_name, 'Unnamed Campaign')      AS campaign_name,
+            COUNT(*)::int                                    AS sent,
+            COUNT(*) FILTER (WHERE open_count > 0)::int     AS opened,
+            COUNT(*) FILTER (WHERE bounced = TRUE)::int     AS bounced,
+            MAX(created_at)                                  AS last_sent
+          FROM email_tracking
+          WHERE organization_id = ${orgId}
+            AND campaign_type = 'outreach'
+          GROUP BY campaign_name
+          ORDER BY last_sent DESC
+          LIMIT 50
+        `),
+      ]);
+
+      const ov = (overviewResult as any).rows?.[0] || {};
+      const totalSent    = Number(ov.total_sent    || 0);
+      const emailsOpened = Number(ov.emails_opened || 0);
+      const bouncedCount = Number(ov.bounced_count || 0);
+
+      res.json({
+        totalSent,
+        totalOpens:    Number(ov.total_opens || 0),
+        emailsOpened,
+        bouncedCount,
+        openRate:   totalSent > 0 ? Math.round((emailsOpened / totalSent) * 100) : 0,
+        bounceRate: totalSent > 0 ? Math.round((bouncedCount / totalSent) * 100) : 0,
+        dailyVolume: ((dailyVolumeResult as any).rows || []).map((d: any) => ({ date: d.date, count: Number(d.count) })),
+        campaigns:   ((campaignsResult as any).rows || []).map((c: any) => ({
+          campaignName: c.campaign_name,
+          sent:     Number(c.sent),
+          opened:   Number(c.opened),
+          bounced:  Number(c.bounced),
+          openRate: c.sent > 0 ? Math.round((c.opened / c.sent) * 100) : 0,
+          lastSent: c.last_sent,
+        })),
+      });
+    } catch (error: any) {
+      console.error('Outreach stats error:', error);
+      res.status(500).json({ message: 'Failed to fetch outreach stats' });
+    }
+  });
+
   // ── Email tracking stats per client ─────────────────────────────────────────
   app.get('/api/crm/email-tracking/:clientEmail', authenticateToken, async (req: any, res) => {
     try {

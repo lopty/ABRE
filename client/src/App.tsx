@@ -43,6 +43,7 @@ import Finance from './pages/Finance';
 import Leave from './pages/Leave';
 import Fleet from './pages/Fleet';
 import Documents from './pages/Documents';
+import Outreach from './pages/Outreach';
 
 import MobileFloatingMenu from './components/MobileFloatingMenu';
 import { useAuth } from './contexts/AuthContext';
@@ -232,6 +233,9 @@ function App() {
                             </ProtectedRoute>
                           } />
 
+                          <Route path="/outreach" element={
+                            <ProtectedRoute><NewAppLayout><Outreach /></NewAppLayout></ProtectedRoute>
+                          } />
                           <Route path="/fleet" element={
                             <ProtectedRoute><NewAppLayout><Fleet /></NewAppLayout></ProtectedRoute>
                           } />

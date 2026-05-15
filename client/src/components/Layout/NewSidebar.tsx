@@ -20,6 +20,7 @@ import {
   TreeStructure,
   Car,
   FileDashed,
+  Megaphone,
 } from '@phosphor-icons/react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,8 +41,9 @@ const ADMIN_NAV: NavItem[] = [
   {
     label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
-      { label: 'Clients', path: '/crm'   },
-      { label: 'Deals',   path: '/deals' },
+      { label: 'Clients',   path: '/crm'      },
+      { label: 'Deals',     path: '/deals'    },
+      { label: 'Outreach',  path: '/outreach' },
     ],
   },
   {
@@ -84,8 +86,9 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
   {
     label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
-      { label: 'Clients', path: '/crm'   },
-      { label: 'Deals',   path: '/deals' },
+      { label: 'Clients',   path: '/crm'      },
+      { label: 'Deals',     path: '/deals'    },
+      { label: 'Outreach',  path: '/outreach' },
     ],
   },
   {
@@ -128,8 +131,9 @@ const COORDINATOR_NAV: NavItem[] = [
   {
     label: 'Customers', icon: <UsersThree size={16} />, group: true,
     subItems: [
-      { label: 'Clients', path: '/crm'   },
-      { label: 'Deals',   path: '/deals' },
+      { label: 'Clients',   path: '/crm'      },
+      { label: 'Deals',     path: '/deals'    },
+      { label: 'Outreach',  path: '/outreach' },
     ],
   },
   {
@@ -220,16 +224,18 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     items.push({
       label: 'Customers', icon: <UsersThree size={16} />, group: true,
       subItems: [
-        { label: 'Clients', path: '/crm'   },
-        { label: 'Deals',   path: '/deals' },
+        { label: 'Clients',   path: '/crm'      },
+        { label: 'Deals',     path: '/deals'    },
+        { label: 'Outreach',  path: '/outreach' },
       ],
     });
   } else if (hasFinance) {
     items.push({
       label: 'Customers', icon: <UsersThree size={16} />, group: true,
       subItems: [
-        { label: 'Clients', path: '/crm'   },
-        { label: 'Deals',   path: '/deals' },
+        { label: 'Clients',   path: '/crm'      },
+        { label: 'Deals',     path: '/deals'    },
+        { label: 'Outreach',  path: '/outreach' },
       ],
     });
   } else {

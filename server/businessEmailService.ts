@@ -32,6 +32,8 @@ interface SendEmailParams {
   attachments?: { filename: string; data: Buffer; contentType: string }[];
   cc?: string[];
   bcc?: string[];
+  campaignType?: string;
+  campaignName?: string;
 }
 
 export class BusinessEmailService {
@@ -295,6 +297,8 @@ export class BusinessEmailService {
             emailMessageId: info.messageId || undefined,
             recipientEmail: params.to,
             trackingPixelId,
+            campaignType: params.campaignType || 'general',
+            campaignName: params.campaignName || undefined,
           });
         } catch (trackErr) {
           console.warn('[BusinessEmail] Tracking record insert failed (non-blocking):', trackErr);
