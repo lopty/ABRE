@@ -1999,30 +1999,61 @@ const CRM: React.FC = () => {
         </div>
 
         {/* Pagination */}
-        {totalPages > 1 && (
-        <div className="px-6 py-3 border border-gray-700 rounded-lg">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-400">
-              Showing {startIndex + 1}-{Math.min(startIndex + clientsPerPage, filteredClients.length)} of {filteredClients.length} clients
+        {totalPages > 1 && (() => {
+          const maxButtons = 10;
+          const half = Math.floor(maxButtons / 2);
+          let windowStart = Math.max(1, currentPage - half);
+          let windowEnd = Math.min(totalPages, windowStart + maxButtons - 1);
+          if (windowEnd - windowStart < maxButtons - 1) {
+            windowStart = Math.max(1, windowEnd - maxButtons + 1);
+          }
+          const pageButtons: number[] = [];
+          for (let p = windowStart; p <= windowEnd; p++) pageButtons.push(p);
+          const btnBase = "px-3 py-1 rounded text-sm font-medium transition-colors";
+          const btnActive = "bg-blue-600 text-white";
+          const btnInactive = "text-gray-300 hover:bg-gray-700";
+          const btnDisabled = "text-gray-600 cursor-not-allowed";
+          return (
+            <div className="px-6 py-3 border border-gray-700 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-gray-400">
+                  Showing {startIndex + 1}–{Math.min(startIndex + clientsPerPage, sortedClients.length)} of {sortedClients.length} clients
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setCurrentPage((p: number) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className={`${btnBase} ${currentPage === 1 ? btnDisabled : btnInactive}`}
+                  >&#8249;</button>
+                  {windowStart > 1 && (
+                    <>
+                      <button onClick={() => setCurrentPage(1)} className={`${btnBase} ${btnInactive}`}>1</button>
+                      {windowStart > 2 && <span className="px-1 text-gray-600 text-sm">…</span>}
+                    </>
+                  )}
+                  {pageButtons.map((page: number) => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`${btnBase} ${currentPage === page ? btnActive : btnInactive}`}
+                    >{page}</button>
+                  ))}
+                  {windowEnd < totalPages && (
+                    <>
+                      {windowEnd < totalPages - 1 && <span className="px-1 text-gray-600 text-sm">…</span>}
+                      <button onClick={() => setCurrentPage(totalPages)} className={`${btnBase} ${btnInactive}`}>{totalPages}</button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => setCurrentPage((p: number) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className={`${btnBase} ${currentPage === totalPages ? btnDisabled : btnInactive}`}
+                  >&#8250;</button>
+                </div>
+              </div>
             </div>
-            <div className="flex space-x-2">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                <button
-                  key={page}
-                  onClick={() => setCurrentPage(page)}
-                  className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
-                    currentPage === page
-                      ? 'bg-blue-600 text-white'
-                      : 'text-gray-300 hover:bg-gray-700'
-                  }`}
-                >
-                  {page}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        )}
+          );
+        })()}
         </div>
       </div>
 
