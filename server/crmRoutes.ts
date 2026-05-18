@@ -74,7 +74,7 @@ router.get('/stats', async (req: any, res) => {
     if (['Admin', 'Organization Owner'].includes(user.role)) {
       clients = await storage.getAllClients(user.organizationId);
     } else if (user.role === 'Branch Manager') {
-      clients = await storage.getClientsByBranch(user.branchId);
+      clients = await storage.getClientsByBranch(user.branchId, user.id);
     } else if (user.role === 'Coordinator') {
       clients = await storage.getClientsByDepartment(user.departmentId);
     } else if (user.role === 'Finance Manager') {
@@ -292,8 +292,8 @@ router.get('/clients', async (req: any, res) => {
       // Full org access
       clients = await storage.getAllClients(user.organizationId);
     } else if (user.role === 'Branch Manager') {
-      // Branch-scoped
-      clients = await storage.getClientsByBranch(user.branchId);
+      // Branch-scoped: clients assigned to branch users OR created/imported by this branch manager
+      clients = await storage.getClientsByBranch(user.branchId, user.id);
     } else if (user.role === 'Coordinator') {
       // Department-scoped
       clients = await storage.getClientsByDepartment(user.departmentId);
@@ -482,7 +482,10 @@ router.post('/clients/import', requireCRMAccess, upload.single('csv'), async (re
               status: row.Status || row.status || 'lead',
               source: 'user_created',
               organizationId: user.organizationId,
-              createdByUserId: user.id
+              createdByUserId: user.id,
+              // BUG FIX: assign imported clients to the importer (branch manager sees their own imports)
+              assignedUserId: user.id,
+              assignedByUserId: user.id,
             };
             
             const client = await storage.createClient(clientData);
