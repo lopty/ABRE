@@ -702,7 +702,7 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
               <div className="rounded-lg p-3 border border-[#8ab4f8]/20 bg-[var(--theme-bg-secondary)] space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Date (Cash date on cheque)</p>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Due Date</p>
                     <input className={input} type="date" value={newCheque.date} onChange={e => setNewCheque(c => ({ ...c, date: e.target.value }))} />
                   </div>
                   <div>
