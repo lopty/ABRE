@@ -1702,6 +1702,8 @@ export const deals = pgTable("deals", {
   dldTransferDate: text("dld_transfer_date"),
   ejariNumber: text("ejari_number"),
   ejariDate: text("ejari_date"),
+  cheques: jsonb("cheques").default("[]"),
+  contractFileUrl: text("contract_file_url"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [

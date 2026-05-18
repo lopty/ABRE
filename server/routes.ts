@@ -7842,6 +7842,46 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     }
   });
 
+  // ── Deal contract upload ─────────────────────────────────────────────────────
+  app.post('/api/deals/upload-contract', authenticateToken, async (req: any, res) => {
+    try {
+      const { fileData, fileName, contentType } = req.body;
+      if (!fileData || !fileName || !contentType) {
+        return res.status(400).json({ message: 'fileData, fileName, and contentType are required' });
+      }
+      const allowed = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+      if (!allowed.includes(contentType)) {
+        return res.status(400).json({ message: 'Only PDF, image, or Word document files are allowed' });
+      }
+      const base64Data = fileData.replace(/^data:[^;]+;base64,/, '');
+      const buffer = Buffer.from(base64Data, 'base64');
+      if (buffer.length > 25 * 1024 * 1024) {
+        return res.status(400).json({ message: 'File exceeds 25MB limit' });
+      }
+      const ext = fileName.split('.').pop()?.toLowerCase() || 'pdf';
+      const fileId = crypto.randomUUID();
+      const savedName = `${fileId}.${ext}`;
+      const saveDir = path.join(process.cwd(), 'client', 'public', 'deal-contracts');
+      if (!fs.existsSync(saveDir)) fs.mkdirSync(saveDir, { recursive: true });
+      fs.writeFileSync(path.join(saveDir, savedName), buffer);
+      let publicUrl: string;
+      if (process.env.APP_URL) {
+        const base = process.env.APP_URL.replace(/\/$/, '');
+        const baseWithProto = base.startsWith('http') ? base : `https://${base}`;
+        publicUrl = `${baseWithProto}/deal-contracts/${savedName}`;
+      } else {
+        const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || 'https';
+        const host = process.env.REPLIT_DEV_DOMAIN || req.headers.host;
+        publicUrl = `${proto}://${host}/deal-contracts/${savedName}`;
+      }
+      res.json({ url: publicUrl });
+    } catch (error: any) {
+      console.error('Deal contract upload error:', error);
+      res.status(500).json({ message: 'Failed to upload contract' });
+    }
+  });
+
   // ── Outreach campaign stats ──────────────────────────────────────────────────
   app.get('/api/outreach/stats', authenticateToken, async (req: any, res) => {
     try {

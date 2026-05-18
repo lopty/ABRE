@@ -535,6 +535,10 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE email_tracking ADD COLUMN IF NOT EXISTS campaign_type TEXT NOT NULL DEFAULT 'general'`);
     await db.execute(sql`ALTER TABLE email_tracking ADD COLUMN IF NOT EXISTS campaign_name TEXT`);
 
+    // Deal cheques (PDC) and signed contract
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS cheques JSONB DEFAULT '[]'`);
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS contract_file_url TEXT`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

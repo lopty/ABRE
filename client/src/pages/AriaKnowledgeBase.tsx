@@ -1460,6 +1460,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [rentalCheques, setRentalCheques] = useState<RentalCheque[]>(editItem?.rentalCheques || []);
   const [propInventory, setPropInventory] = useState<PropertyInventoryItem[]>(editItem?.propertyInventoryList || []);
+  const [clientTagFilter, setClientTagFilter] = useState<'all' | 'landlord' | 'developer'>('all');
 
   const { data: clientsList = [] } = useQuery({
     queryKey: ['/api/crm/clients'],
@@ -1467,6 +1468,13 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
       const r = await apiRequest('/api/crm/clients');
       return r as any[];
     },
+  });
+
+  const filteredClientsList = (clientsList as any[]).filter((c: any) => {
+    if (clientTagFilter === 'all') return true;
+    const tags: string[] = (c.tags || []).map((t: string) => t.toLowerCase());
+    const contactType: string = (c.contactType || '').toLowerCase();
+    return tags.includes(clientTagFilter) || contactType === clientTagFilter;
   });
 
   const { data: teamMembers = [] } = useQuery({
@@ -1675,16 +1683,35 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
           {/* Client + Agent */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Linked Client</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Landlord / Owner</label>
+                <div className="flex gap-1">
+                  {(['all', 'landlord', 'developer'] as const).map(f => (
+                    <button key={f} type="button" onClick={() => setClientTagFilter(f)}
+                      className="text-[10px] px-2 py-0.5 rounded-full transition-colors"
+                      style={{
+                        background: clientTagFilter === f ? 'rgba(138,180,248,0.2)' : 'rgba(255,255,255,0.05)',
+                        color: clientTagFilter === f ? '#8ab4f8' : 'var(--theme-text-dim)',
+                      }}>
+                      {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="relative">
                 <select value={form.clientId} onChange={e => updateField('clientId', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
                   <option value="">— None —</option>
-                  {clientsList.map((c: any) => (
-                    <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>
+                  {filteredClientsList.map((c: any) => (
+                    <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}{c.contactType && c.contactType !== 'client' ? ` [${c.contactType}]` : ''}</option>
                   ))}
                 </select>
                 <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
               </div>
+              {filteredClientsList.length === 0 && clientTagFilter !== 'all' && (
+                <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">
+                  No {clientTagFilter}s found. Tag contacts in CRM or set Contact Type to "{clientTagFilter}".
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Assigned Agent</label>

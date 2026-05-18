@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import {
@@ -29,6 +29,8 @@ interface Deal {
   nocStatus?: string; nocDate?: string;
   dldTransferNumber?: string; dldTransferDate?: string;
   ejariNumber?: string; ejariDate?: string;
+  cheques?: Array<{ date: string; amount: string; chequeNumber: string; bank: string; status: string }>;
+  contractFileUrl?: string;
 }
 interface TeamUser { id: string; name: string; email: string; role: string; }
 interface Client { id: string; name: string; company?: string; email?: string; phone?: string; }
@@ -395,6 +397,10 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
   const [lostNotes, setLostNotes] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showCommissionForm, setShowCommissionForm] = useState(false);
+  const [showAddCheque, setShowAddCheque] = useState(false);
+  const [newCheque, setNewCheque] = useState({ date: '', amount: '', chequeNumber: '', bank: '', status: 'pending' });
+  const [isUploadingContract, setIsUploadingContract] = useState(false);
+  const contractInputRef = useRef<HTMLInputElement>(null);
 
   const cfg = INDUSTRY_CONFIG[industry] ?? INDUSTRY_CONFIG.real_estate;
 
@@ -436,6 +442,31 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/deals'] }); toast.success('Deal updated'); },
     onError: (err: any) => toast.error(err?.message || err?.response?.message || 'Failed to update deal'),
   });
+
+  const handleContractUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingContract(true);
+    try {
+      const fileData: string = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = ev => resolve(ev.target?.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const result = await apiRequest('/api/deals/upload-contract', {
+        method: 'POST',
+        body: JSON.stringify({ fileData, fileName: file.name, contentType: file.type }),
+      });
+      await updateDeal.mutateAsync({ contractFileUrl: result.url });
+      toast.success('Contract uploaded');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to upload contract');
+    } finally {
+      setIsUploadingContract(false);
+      if (contractInputRef.current) contractInputRef.current.value = '';
+    }
+  };
 
   const deleteDeal = useMutation({
     mutationFn: () => apiRequest(`/api/deals/${dealId}`, { method: 'DELETE' }),
@@ -615,6 +646,130 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
           )}
 
           <PaymentTracker dealId={dealId} dealValue={deal.dealValue} currency={deal.currency} />
+
+          {/* Cheques (PDC) */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className={label}>Cheques (PDC)</label>
+              <button onClick={() => setShowAddCheque(true)} className="text-xs text-[var(--theme-accent)] hover:underline">+ Add Cheque</button>
+            </div>
+            {(deal.cheques ?? []).length === 0 && !showAddCheque && (
+              <p className="text-xs text-[var(--theme-text-dim)]">No cheques recorded.</p>
+            )}
+            {(deal.cheques ?? []).map((ch, i) => (
+              <div key={i} className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] mb-2 flex items-start justify-between gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-[var(--theme-text-primary)]">
+                      {ch.amount ? `AED ${Number(ch.amount).toLocaleString()}` : '—'}
+                    </span>
+                    <select
+                      value={ch.status}
+                      onChange={e => {
+                        const updated = (deal.cheques ?? []).map((c, j) => j === i ? { ...c, status: e.target.value } : c);
+                        updateDeal.mutate({ cheques: updated });
+                      }}
+                      className="text-[10px] px-2 py-0.5 rounded-full border-none outline-none cursor-pointer"
+                      style={{
+                        background: ch.status === 'cleared' ? 'rgba(52,211,153,0.12)' : ch.status === 'bounced' ? 'rgba(248,113,113,0.12)' : ch.status === 'presented' ? 'rgba(138,180,248,0.12)' : 'rgba(255,255,255,0.06)',
+                        color: ch.status === 'cleared' ? '#34d399' : ch.status === 'bounced' ? '#f87171' : ch.status === 'presented' ? '#8ab4f8' : 'var(--theme-text-muted)',
+                      }}
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="presented">Presented</option>
+                      <option value="cleared">Cleared</option>
+                      <option value="bounced">Bounced</option>
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-[var(--theme-text-dim)] mt-1">
+                    {ch.date && <span>📅 {ch.date}</span>}
+                    {ch.chequeNumber && <span> · #{ch.chequeNumber}</span>}
+                    {ch.bank && <span> · {ch.bank}</span>}
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    const updated = (deal.cheques ?? []).filter((_, j) => j !== i);
+                    updateDeal.mutate({ cheques: updated });
+                  }}
+                  className="p-1 rounded hover:bg-red-500/10 text-[var(--theme-text-dim)] hover:text-red-400 flex-shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+            {showAddCheque && (
+              <div className="rounded-lg p-3 border border-[#8ab4f8]/20 bg-[var(--theme-bg-secondary)] space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Date (Cash date on cheque)</p>
+                    <input className={input} type="date" value={newCheque.date} onChange={e => setNewCheque(c => ({ ...c, date: e.target.value }))} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Amount (AED)</p>
+                    <input className={input} type="number" placeholder="0" value={newCheque.amount} onChange={e => setNewCheque(c => ({ ...c, amount: e.target.value }))} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Cheque No.</p>
+                    <input className={input} placeholder="CHQ-XXXX" value={newCheque.chequeNumber} onChange={e => setNewCheque(c => ({ ...c, chequeNumber: e.target.value }))} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Bank</p>
+                    <input className={input} placeholder="e.g. ADCB" value={newCheque.bank} onChange={e => setNewCheque(c => ({ ...c, bank: e.target.value }))} />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Status</p>
+                  <select className={input} value={newCheque.status} onChange={e => setNewCheque(c => ({ ...c, status: e.target.value }))}>
+                    <option value="pending">Pending</option>
+                    <option value="presented">Presented</option>
+                    <option value="cleared">Cleared</option>
+                    <option value="bounced">Bounced</option>
+                  </select>
+                </div>
+                <div className="flex gap-2 justify-end pt-1">
+                  <button onClick={() => { setShowAddCheque(false); setNewCheque({ date: '', amount: '', chequeNumber: '', bank: '', status: 'pending' }); }}
+                    className="px-3 py-1.5 text-xs rounded-lg border border-white/[0.08] text-[var(--theme-text-muted)]">Cancel</button>
+                  <button
+                    onClick={() => {
+                      const updated = [...(deal.cheques ?? []), newCheque];
+                      updateDeal.mutate({ cheques: updated });
+                      setShowAddCheque(false);
+                      setNewCheque({ date: '', amount: '', chequeNumber: '', bank: '', status: 'pending' });
+                    }}
+                    className="px-3 py-1.5 text-xs rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)]"
+                  >Add Cheque</button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Signed Contract */}
+          <div>
+            <label className={label}>Signed Contract</label>
+            {deal.contractFileUrl ? (
+              <div className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] flex items-center justify-between gap-2">
+                <a href={deal.contractFileUrl} target="_blank" rel="noopener noreferrer"
+                  className="text-sm text-[var(--theme-accent)] hover:underline truncate flex items-center gap-2 min-w-0">
+                  <FileText className="w-4 h-4 flex-shrink-0" />
+                  <span className="truncate">View Contract</span>
+                </a>
+                <label className="px-2 py-1 text-xs rounded cursor-pointer bg-white/[0.05] text-[var(--theme-text-muted)] hover:bg-white/[0.08] whitespace-nowrap flex-shrink-0 transition-colors">
+                  Replace
+                  <input ref={contractInputRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleContractUpload} disabled={isUploadingContract} />
+                </label>
+              </div>
+            ) : (
+              <label className="flex items-center justify-center gap-2 py-4 rounded-lg border border-dashed border-white/[0.1] bg-white/[0.02] cursor-pointer hover:border-[#8ab4f8]/30 hover:bg-[#8ab4f8]/[0.03] transition-colors">
+                {isUploadingContract ? (
+                  <><Loader2 className="w-4 h-4 animate-spin text-[var(--theme-accent)]" /><span className="text-xs text-[var(--theme-text-dim)]">Uploading…</span></>
+                ) : (
+                  <><FileText className="w-4 h-4 text-[var(--theme-text-dim)]" /><span className="text-xs text-[var(--theme-text-dim)]">Upload signed contract (PDF, image, Word)</span></>
+                )}
+                <input ref={contractInputRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleContractUpload} disabled={isUploadingContract} />
+              </label>
+            )}
+          </div>
 
           {/* RERA Legal Forms — secondary market & off-plan only */}
           {dealIndustry === 'real_estate' && (activeDealType === 'secondary' || activeDealType === 'offplan') && (

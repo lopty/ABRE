@@ -2222,6 +2222,8 @@ const CRM: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
                   <option value="client">Client</option>
+                  <option value="landlord">Landlord</option>
+                  <option value="developer">Developer</option>
                   <option value="maintenance_partner">Maintenance Partner</option>
                   <option value="vendor">Vendor</option>
                   <option value="supplier">Supplier</option>
@@ -2272,7 +2274,7 @@ const CRM: React.FC = () => {
                   <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">Click preset or press Enter</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5 mb-2">
-                  {['Tenant', 'Car Renter', 'Buyer', 'Off-Plan Investor', 'VIP'].map(preset => (
+                  {['Tenant', 'Car Renter', 'Buyer', 'Off-Plan Investor', 'VIP', 'Landlord', 'Developer'].map(preset => (
                     <button key={preset} type="button"
                       onClick={() => { if (!formData.tags.includes(preset)) setFormData({ ...formData, tags: [...formData.tags, preset] }); }}
                       className={`px-2 py-0.5 text-xs rounded-full border transition-colors ${formData.tags.includes(preset) ? 'bg-purple-600 border-purple-600 text-white' : 'border-purple-500/50 text-purple-400 hover:bg-purple-900/30'}`}>
@@ -2492,6 +2494,8 @@ const CRM: React.FC = () => {
                   className="w-full px-3 py-2 border rounded-lg bg-[var(--theme-bg-secondary)] border-[var(--theme-bg-tertiary)] text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 >
                   <option value="client">Client</option>
+                  <option value="landlord">Landlord</option>
+                  <option value="developer">Developer</option>
                   <option value="maintenance_partner">Maintenance Partner</option>
                   <option value="vendor">Vendor</option>
                   <option value="supplier">Supplier</option>
@@ -2555,7 +2559,7 @@ const CRM: React.FC = () => {
                   <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">Click preset or press Enter</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5 mb-2">
-                  {['Tenant', 'Car Renter', 'Buyer', 'Off-Plan Investor', 'VIP'].map(preset => (
+                  {['Tenant', 'Car Renter', 'Buyer', 'Off-Plan Investor', 'VIP', 'Landlord', 'Developer'].map(preset => (
                     <button key={preset} type="button"
                       onClick={() => { if (!formData.tags.includes(preset)) setFormData({ ...formData, tags: [...formData.tags, preset] }); }}
                       className={`px-2 py-0.5 text-xs rounded-full border transition-colors ${formData.tags.includes(preset) ? 'bg-purple-600 border-purple-600 text-white' : 'border-purple-500/50 text-purple-400 hover:bg-purple-900/30'}`}>
