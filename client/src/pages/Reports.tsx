@@ -477,7 +477,7 @@ const Reports: React.FC = () => {
   const contractExpiryAlerts = useMemo(() => {
     const threshold = expiryDays * 24 * 60 * 60 * 1000;
     const now = Date.now();
-    return (inventory as any[]).filter((item: any) => {
+    return (inventory as any[] || []).filter((item: any) => {
       if (!item.contractExpiryDate) return false;
       const ms = new Date(item.contractExpiryDate).getTime() - now;
       return ms > 0 && ms <= threshold;
