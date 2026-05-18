@@ -64,7 +64,9 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
     editorRef.current?.focus();
   };
 
-  // Handle image upload — uploads to server and returns a stable public HTTPS URL (Mailchimp-style)
+  // Handle image upload — embeds image as base64 data URI directly in the email HTML.
+  // This avoids any server/disk dependency (Render's filesystem is ephemeral and wipes on deploy).
+  // The image is self-contained in the email body and works forever in any email client.
   const uploadImage = async (file: File): Promise<string> => {
     if (file.size > 10 * 1048576) {
       throw new Error('File size exceeds 10MB limit');
@@ -74,29 +76,15 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
     }
     setIsUploading(true);
     try {
-      // Read file as base64 data URL
+      // Read file as base64 data URI — embed directly, no server upload needed
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result as string);
         reader.onerror = () => reject(new Error('Failed to read image file'));
         reader.readAsDataURL(file);
       });
-      // Upload to server — get back a hosted public URL
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/crm/email-images/upload', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ fileData: dataUrl, fileName: file.name, contentType: file.type }),
-      });
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err.message || 'Upload failed');
-      }
-      const { url } = await response.json();
-      return url;
+      // Return the data URI directly — image is self-contained in the HTML
+      return dataUrl;
     } finally {
       setIsUploading(false);
     }
@@ -144,25 +132,16 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
     }
   };
 
-  // Insert image at cursor position
+  // Insert image at cursor position — src is always a base64 data URI, self-contained
   const insertImage = async (url: string) => {
     const imageId = `img_${Date.now()}`;
-    
-    // If this is an object path, convert it to a public URL for email compatibility
-    let finalUrl = url;
-    if (url.startsWith('/objects/')) {
-      finalUrl = await getPublicImageUrl(url);
-    }
-    
     const imgHtml = `<img 
       id="${imageId}" 
-      src="${finalUrl}" 
+      src="${url}" 
       style="max-width: 100%; height: auto; cursor: pointer; border: 2px solid transparent; display: block; margin: 10px 0;" 
       data-resizable="true"
-      data-object-path="${url}"
       onclick="this.style.border = this.style.border === '2px solid #007bff' ? '2px solid transparent' : '2px solid #007bff'"
     />`;
-    
     document.execCommand('insertHTML', false, imgHtml);
     handleContentChange();
     addImageResizeHandlers(imageId);
@@ -410,7 +389,7 @@ export default function GmailLikeEditor({ value, onChange, placeholder = "Compos
 
         {/* Helper text */}
         <div className="px-4 py-2 text-xs text-gray-500 dark:text-gray-400 border-t border-gray-600 bg-gray-800">
-          💡 Tip: You can paste images directly from your clipboard, or click the image icon to upload. Max size: 1MB
+          💡 Tip: You can paste images directly from your clipboard, or click the image icon to upload. Max size: 10MB
         </div>
       </CardContent>
     </Card>
