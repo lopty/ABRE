@@ -142,6 +142,11 @@ export default function Deals() {
     queryFn: () => apiRequest('/api/rental-payments'),
     enabled: view === 'report',
   });
+  const { data: vehiclesRaw = [] } = useQuery<any[]>({
+    queryKey: ['/api/vehicles'],
+    queryFn: () => apiRequest('/api/vehicles'),
+    enabled: view === 'report',
+  });
 
   const clientMap = new Map<string, Client>();
   (clients as Client[]).forEach(c => clientMap.set(c.id, c));
@@ -203,6 +208,12 @@ export default function Deals() {
         bouncedCheques = cheques.filter((ch: any) => ch.status === 'bounced').length;
       }
 
+      const vehicle = deal.vehicleId ? (vehiclesRaw as any[]).find((v: any) => v.id === deal.vehicleId) : null;
+      const moveIn = vehicle?.rentalStartDate || null;
+      const moveOut = vehicle?.rentalEndDate || null;
+      const vehicleLabel = vehicle ? `${vehicle.make || ''} ${vehicle.model || ''} ${vehicle.plateNumber ? `(${vehicle.plateNumber})` : ''}`.trim() : '';
+      const rentalType = vehicle?.rentalType || '';
+
       const daysInStage = deal.stageChangedAt
         ? Math.floor((Date.now() - new Date(deal.stageChangedAt).getTime()) / 86400000) : 0;
       return {
@@ -218,9 +229,15 @@ export default function Deals() {
         totalCommission,
         daysInStage,
         dealValueNum: deal.dealValue ? parseFloat(deal.dealValue) : 0,
+        offerPriceNum: deal.offerPrice ? parseFloat(deal.offerPrice) : 0,
+        finalPriceNum: deal.finalPrice ? parseFloat(deal.finalPrice) : 0,
+        vehicleLabel,
+        rentalType,
+        moveIn,
+        moveOut,
       };
     });
-  }, [allDealsRaw, clients, usersRaw, commissionsRaw, rentalPaymentsRaw]);
+  }, [allDealsRaw, clients, usersRaw, commissionsRaw, rentalPaymentsRaw, vehiclesRaw]);
 
   const filteredDeals = useMemo(() => {
     return enrichedDeals.filter((d: any) => {
@@ -271,17 +288,31 @@ export default function Deals() {
     document.body.removeChild(link); URL.revokeObjectURL(url);
   };
 
+  const dealCsvRow = (d: any) => [
+    `"${d.title || ''}"`, `"${d.clientName}"`, `"${d.clientPhone}"`, `"${d.dealType || ''}"`,
+    `"${d.stage || ''}"`, `"${DEAL_STAGE_LABELS[d.stage as keyof typeof DEAL_STAGE_LABELS] || d.stage || ''}"`,
+    d.dealValueNum.toFixed(2), d.offerPriceNum ? d.offerPriceNum.toFixed(2) : '',
+    d.finalPriceNum ? d.finalPriceNum.toFixed(2) : '',
+    `"${d.currency || 'AED'}"`, `"${d.agentName}"`,
+    `"${d.vehicleLabel || ''}"`, `"${(d.rentalType || '').replace(/_/g, ' ')}"`,
+    `"${d.moveIn ? new Date(d.moveIn).toLocaleDateString('en-GB') : ''}"`,
+    `"${d.moveOut ? new Date(d.moveOut).toLocaleDateString('en-GB') : ''}"`,
+    `"${d.ejariNumber || ''}"`, `"${d.ejariDate ? new Date(d.ejariDate).toLocaleDateString('en-GB') : ''}"`,
+    d.chequeCount, d.chequeTotal.toFixed(2), d.pendingCheques, d.clearedCheques, d.bouncedCheques,
+    d.totalCommission.toFixed(2), d.daysInStage,
+    `"${d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : ''}"`,
+    `"${d.notes || ''}"`,
+  ].join(',');
+
+  const CSV_HEADERS = ['Deal Title','Client','Phone','Type','Stage','Stage Label','Value (AED)','Offer Price','Final Price','Currency','Agent','Vehicle','Rental Type','Move In','Move Out','Ejari #','Ejari Date','Payments','Payment Total','Pending','Paid/Cleared','Overdue/Bounced','Commission (AED)','Days in Stage','Created','Notes'].join(',');
+
   const exportDealsCSV = () => {
-    const headers = ['Deal Title','Client','Phone','Type','Stage','Stage Label','Value (AED)','Currency','Agent','Payments','Payment Total','Pending','Paid/Cleared','Overdue/Bounced','Commission (AED)','Days in Stage','Created'].join(',');
-    const rows = filteredDeals.map((d: any) => [
-      `"${d.title || ''}"`, `"${d.clientName}"`, `"${d.clientPhone}"`, `"${d.dealType || ''}"`,
-      `"${d.stage || ''}"`, `"${DEAL_STAGE_LABELS[d.stage as keyof typeof DEAL_STAGE_LABELS] || d.stage || ''}"`,
-      d.dealValueNum.toFixed(2), `"${d.currency || 'AED'}"`, `"${d.agentName}"`,
-      d.chequeCount, d.chequeTotal.toFixed(2), d.pendingCheques, d.clearedCheques, d.bouncedCheques,
-      d.totalCommission.toFixed(2), d.daysInStage,
-      `"${d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : ''}"`,
-    ].join(','));
-    return [headers, ...rows].join('\n');
+    const rows = filteredDeals.map((d: any) => dealCsvRow(d));
+    return [CSV_HEADERS, ...rows].join('\n');
+  };
+
+  const exportSingleDealCSV = (d: any) => {
+    return [CSV_HEADERS, dealCsvRow(d)].join('\n');
   };
 
   const exportExpiryCSV = () => {
@@ -518,18 +549,18 @@ export default function Deals() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.04]">
-                    {['Deal','Client','Type','Stage','Value (AED)','Commission','Payments','Agent','Days in Stage','Created'].map(h => (
+                    {['Deal','Client','Type','Stage','Value (AED)','Offer Price','Final Price','Vehicle','Move In','Move Out','Ejari #','Commission','Payments','Pmt Total','Agent','Days','Created',''].map(h => (
                       <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-[var(--theme-text-muted)] whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {filteredDeals.length === 0 ? (
-                    <tr><td colSpan={10} className="px-4 py-8 text-center text-sm text-[var(--theme-text-dim)]">No deals match the current filters.</td></tr>
+                    <tr><td colSpan={18} className="px-4 py-8 text-center text-sm text-[var(--theme-text-dim)]">No deals match the current filters.</td></tr>
                   ) : filteredDeals.map((d: any) => (
-                    <tr key={d.id} className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors cursor-pointer" onClick={() => { setView('pipeline'); setSelectedDealId(d.id); }}>
-                      <td className="px-4 py-2.5 font-medium text-[var(--theme-text-primary)] max-w-[160px] truncate">{d.title}</td>
-                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.clientName}</td>
+                    <tr key={d.id} className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors">
+                      <td className="px-4 py-2.5 font-medium text-[var(--theme-text-primary)] max-w-[160px] truncate cursor-pointer" onClick={() => { setView('pipeline'); setSelectedDealId(d.id); }}>{d.title}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap cursor-pointer" onClick={() => { setView('pipeline'); setSelectedDealId(d.id); }}>{d.clientName}</td>
                       <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap capitalize">{d.dealType || '—'}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap">
                         <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-white/[0.06] text-[var(--theme-text-muted)]">
@@ -537,6 +568,12 @@ export default function Deals() {
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-[var(--theme-accent)] font-medium whitespace-nowrap">{d.dealValueNum ? d.dealValueNum.toLocaleString('en-AE', { maximumFractionDigits: 0 }) : '—'}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.offerPriceNum ? d.offerPriceNum.toLocaleString('en-AE', { maximumFractionDigits: 0 }) : '—'}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.finalPriceNum ? d.finalPriceNum.toLocaleString('en-AE', { maximumFractionDigits: 0 }) : '—'}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap max-w-[130px] truncate" title={d.vehicleLabel}>{d.vehicleLabel || '—'}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.moveIn ? new Date(d.moveIn).toLocaleDateString('en-GB') : '—'}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.moveOut ? new Date(d.moveOut).toLocaleDateString('en-GB') : '—'}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.ejariNumber || '—'}</td>
                       <td className="px-4 py-2.5 text-emerald-400 whitespace-nowrap">{d.totalCommission ? d.totalCommission.toLocaleString('en-AE', { maximumFractionDigits: 0 }) : '—'}</td>
                       <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">
                         {d.chequeCount > 0 ? (
@@ -548,9 +585,19 @@ export default function Deals() {
                           </span>
                         ) : '—'}
                       </td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.chequeTotal ? d.chequeTotal.toLocaleString('en-AE', { maximumFractionDigits: 0 }) : '—'}</td>
                       <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.agentName}</td>
                       <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.daysInStage}d</td>
                       <td className="px-4 py-2.5 text-[var(--theme-text-dim)] whitespace-nowrap">{d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : '—'}</td>
+                      <td className="px-3 py-2.5">
+                        <button
+                          onClick={e => { e.stopPropagation(); downloadCSV(exportSingleDealCSV(d), `deal-${(d.title || d.id).replace(/\s+/g,'_').slice(0,40)}.csv`); }}
+                          className="p-1.5 rounded hover:bg-white/[0.06] text-[var(--theme-text-dim)] hover:text-emerald-400 transition-colors"
+                          title="Export this deal as CSV"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
