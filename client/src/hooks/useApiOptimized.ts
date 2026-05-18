@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import toast from 'react-hot-toast';
 
 interface UseApiOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -11,6 +12,18 @@ interface UseApiOptions {
 
 // In-memory cache for API responses
 const apiCache = new Map<string, { data: any; timestamp: number; cacheTime: number }>();
+
+// ---------------------------------------------------------------------------
+// Global mutation event bus
+// When apiCallOptimized fires a non-GET request it notifies every live
+// useApiOptimized instance so they all refetch without a browser refresh.
+// ---------------------------------------------------------------------------
+let mutationListeners = new Set<() => void>();
+
+export function notifyMutation() {
+  apiCache.clear(); // wipe all cached data so every refetch is fresh
+  mutationListeners.forEach(fn => fn());
+}
 
 // Get the API base URL based on environment
 const getApiBaseUrl = () => {
@@ -26,6 +39,8 @@ export const useApiOptimized = <T = any>(url: string, options: UseApiOptions = {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Each state change increments this to re-run the fetch effect
+  const [mutationSignal, setMutationSignal] = useState(0);
   const { token } = useAuth();
   const lastFetchTime = useRef<number>(0);
 
@@ -37,13 +52,20 @@ export const useApiOptimized = <T = any>(url: string, options: UseApiOptions = {
     throttleTime = 2000 // Default 2 seconds throttle
   } = options;
 
+  // Register this hook instance on the global mutation bus
+  useEffect(() => {
+    const listener = () => setMutationSignal(s => s + 1);
+    mutationListeners.add(listener);
+    return () => { mutationListeners.delete(listener); };
+  }, []);
+
   useEffect(() => {
     const fetchData = async () => {
       try {
         // Create cache key
         const cacheKey = `${url}_${method}_${JSON.stringify(body)}`;
         
-        // Check cache first
+        // Check cache first (skip when triggered by mutation signal)
         const cached = apiCache.get(cacheKey);
         if (cached && Date.now() - cached.timestamp < cached.cacheTime) {
           setData(cached.data);
@@ -130,7 +152,8 @@ export const useApiOptimized = <T = any>(url: string, options: UseApiOptions = {
     } else {
       setLoading(false);
     }
-  }, [url, token, method, JSON.stringify(body), ...dependencies]);
+  // mutationSignal added so every global mutation triggers a re-fetch
+  }, [url, token, method, JSON.stringify(body), mutationSignal, ...dependencies]);
 
   const refetch = async () => {
     const cacheKey = `${url}_${method}_${JSON.stringify(body)}`;
@@ -222,6 +245,10 @@ export const apiCallOptimized = async (url: string, options: UseApiOptions & { t
     config.body = JSON.stringify(body);
   }
 
+  // Show a "Saving…" toast while any mutation is in-flight
+  const isMutation = method !== 'GET';
+  const toastId = isMutation ? toast.loading('Saving…') : undefined;
+
   try {
     const apiBaseUrl = getApiBaseUrl();
     const response = await fetch(`${apiBaseUrl}${url}`, config);
@@ -237,8 +264,25 @@ export const apiCallOptimized = async (url: string, options: UseApiOptions & { t
       }
     }
 
-    return response.json();
+    const result = await response.json();
+
+    if (isMutation) {
+      // Dismiss the "Saving…" toast — the page's own success toast will appear
+      toast.dismiss(toastId);
+      // Notify every live useApiOptimized hook to re-fetch (clears cache too)
+      notifyMutation();
+      // Also invalidate TanStack Query's cache for Deals / AriaKnowledgeBase etc.
+      try {
+        const { queryClient } = await import('../lib/queryClient');
+        queryClient.invalidateQueries({ refetchType: 'active' });
+      } catch (_) {}
+    }
+
+    return result;
   } catch (error: any) {
+    if (toastId !== undefined) {
+      toast.dismiss(toastId);
+    }
     console.error('API Call Error:', error);
     throw new Error(error.message || 'An unknown error occurred');
   }
