@@ -13930,7 +13930,9 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           //        for secondary/offplan = offer_made (start of sales pipeline)
           const activeStage = dealType === 'rental' ? 'tenancy_contract_signed' : 'offer_made';
 
-          // Check for existing active deal for this property to avoid duplicates
+          // BUG FIX: Check for ANY existing deal for this property — including closed ones.
+          // Previously only checked for active (non-closed) deals, which caused a new duplicate
+          // deal to be created every time the property was saved after a deal had been closed.
           const existingPropertyDeals = await db.select({ id: deals.id, stage: deals.stage })
             .from(deals)
             .where(and(
@@ -13939,11 +13941,10 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
               sql`deals.industry = 'real_estate'`
             ));
 
-          const hasDuplicate = existingPropertyDeals.some((d: any) =>
-            !['closed_won', 'closed_lost', 'closed'].includes(d.stage)
-          );
+          // Only auto-create if NO deal has EVER been created for this property
+          const alreadyHasDeal = existingPropertyDeals.length > 0;
 
-          if (!hasDuplicate) {
+          if (!alreadyHasDeal) {
             await db.insert(deals).values({
               organizationId: user.organizationId,
               clientId: resolvedClientId,
@@ -13958,7 +13959,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             });
             console.log(`[RealEstate] Auto-created deal: ${item.title} (${dealType})`);
           } else {
-            console.log(`[RealEstate] Skipped deal creation (duplicate): ${item.title}`);
+            console.log(`[RealEstate] Skipped deal creation (deal already exists for property): ${item.title}`);
           }
         } catch (dealErr) {
           console.error('[RealEstate] Auto-deal creation failed:', dealErr);
