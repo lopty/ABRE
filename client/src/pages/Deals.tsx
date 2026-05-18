@@ -137,6 +137,11 @@ export default function Deals() {
     queryFn: () => apiRequest('/api/users'),
     enabled: view === 'report',
   });
+  const { data: rentalPaymentsRaw = [] } = useQuery<any[]>({
+    queryKey: ['/api/rental-payments'],
+    queryFn: () => apiRequest('/api/rental-payments'),
+    enabled: view === 'report',
+  });
 
   const clientMap = new Map<string, Client>();
   (clients as Client[]).forEach(c => clientMap.set(c.id, c));
@@ -178,11 +183,26 @@ export default function Deals() {
       const agent = (usersRaw as any[]).find((u: any) => u.id === deal.assignedUserId);
       const dealCommissions = (commissionsRaw as any[]).filter((c: any) => c.dealId === deal.id);
       const totalCommission = dealCommissions.reduce((s: number, c: any) => s + parseFloat(c.totalCommission || '0'), 0);
-      const cheques: any[] = deal.cheques || [];
-      const chequeTotal = cheques.reduce((s: number, ch: any) => s + parseFloat(ch.amount || '0'), 0);
-      const pendingCheques = cheques.filter((ch: any) => ch.status === 'pending').length;
-      const clearedCheques = cheques.filter((ch: any) => ch.status === 'cleared').length;
-      const bouncedCheques = cheques.filter((ch: any) => ch.status === 'bounced').length;
+
+      const isCarRental = deal.industry === 'car_rental' || deal.dealType === 'rental';
+      let chequeCount = 0, chequeTotal = 0, pendingCheques = 0, clearedCheques = 0, bouncedCheques = 0;
+
+      if (isCarRental) {
+        const dealPayments = (rentalPaymentsRaw as any[]).filter((p: any) => p.dealId === deal.id);
+        chequeCount = dealPayments.length;
+        chequeTotal = dealPayments.reduce((s: number, p: any) => s + parseFloat(p.amount || '0'), 0);
+        pendingCheques = dealPayments.filter((p: any) => p.status === 'pending').length;
+        clearedCheques = dealPayments.filter((p: any) => p.status === 'paid').length;
+        bouncedCheques = dealPayments.filter((p: any) => p.status === 'overdue').length;
+      } else {
+        const cheques: any[] = deal.cheques || [];
+        chequeCount = cheques.length;
+        chequeTotal = cheques.reduce((s: number, ch: any) => s + parseFloat(ch.amount || '0'), 0);
+        pendingCheques = cheques.filter((ch: any) => ch.status === 'pending').length;
+        clearedCheques = cheques.filter((ch: any) => ch.status === 'cleared').length;
+        bouncedCheques = cheques.filter((ch: any) => ch.status === 'bounced').length;
+      }
+
       const daysInStage = deal.stageChangedAt
         ? Math.floor((Date.now() - new Date(deal.stageChangedAt).getTime()) / 86400000) : 0;
       return {
@@ -190,7 +210,7 @@ export default function Deals() {
         clientName: client?.name || '—',
         clientPhone: client?.phone || '',
         agentName: agent?.name || '—',
-        chequeCount: cheques.length,
+        chequeCount,
         chequeTotal,
         pendingCheques,
         clearedCheques,
@@ -200,7 +220,7 @@ export default function Deals() {
         dealValueNum: deal.dealValue ? parseFloat(deal.dealValue) : 0,
       };
     });
-  }, [allDealsRaw, clients, usersRaw, commissionsRaw]);
+  }, [allDealsRaw, clients, usersRaw, commissionsRaw, rentalPaymentsRaw]);
 
   const filteredDeals = useMemo(() => {
     return enrichedDeals.filter((d: any) => {
@@ -252,7 +272,7 @@ export default function Deals() {
   };
 
   const exportDealsCSV = () => {
-    const headers = ['Deal Title','Client','Phone','Type','Stage','Stage Label','Value (AED)','Currency','Agent','Cheques','Cheque Total','Pending','Cleared','Bounced','Commission (AED)','Days in Stage','Created'].join(',');
+    const headers = ['Deal Title','Client','Phone','Type','Stage','Stage Label','Value (AED)','Currency','Agent','Payments','Payment Total','Pending','Paid/Cleared','Overdue/Bounced','Commission (AED)','Days in Stage','Created'].join(',');
     const rows = filteredDeals.map((d: any) => [
       `"${d.title || ''}"`, `"${d.clientName}"`, `"${d.clientPhone}"`, `"${d.dealType || ''}"`,
       `"${d.stage || ''}"`, `"${DEAL_STAGE_LABELS[d.stage as keyof typeof DEAL_STAGE_LABELS] || d.stage || ''}"`,
@@ -498,7 +518,7 @@ export default function Deals() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.04]">
-                    {['Deal','Client','Type','Stage','Value (AED)','Commission','Cheques','Agent','Days in Stage','Created'].map(h => (
+                    {['Deal','Client','Type','Stage','Value (AED)','Commission','Payments','Agent','Days in Stage','Created'].map(h => (
                       <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-[var(--theme-text-muted)] whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
