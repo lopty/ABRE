@@ -39,21 +39,12 @@ const Reports: React.FC = () => {
   const [endDate, setEndDate] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   
-  const [dealTypeFilter, setDealTypeFilter] = useState('all');
-  const [dealStageFilter, setDealStageFilter] = useState('all');
-  const [dealAgentFilter, setDealAgentFilter] = useState('all');
-  const [dealSearch, setDealSearch] = useState('');
-  const [expiryDays, setExpiryDays] = useState(90);
-
   const { data: tasks } = useApi('/api/tasks');
   const { data: users } = useApi('/api/users');
   const { data: branches } = useApi('/api/branches');
   const { data: departments } = useApi('/api/departments');
   const { data: organization } = useApi('/api/organization');
   const { data: crmClients } = useApi('/api/crm/clients');
-  const { data: allDeals = [] } = useApi('/api/deals');
-  const { data: commissions = [] } = useApi('/api/commissions');
-  const { data: inventory = [] } = useApi('/api/inventory');
 
   const getFilteredUsers = () => {
     if (!users) return [];
@@ -424,135 +415,7 @@ const Reports: React.FC = () => {
   const reportTabs = [
     { id: 'performance', label: 'Performance' },
     { id: 'crm', label: 'CRM Pipeline' },
-    { id: 'deals', label: 'Deals' },
   ];
-
-  const enrichedDeals = useMemo(() => {
-    return (allDeals as any[] || []).map((deal: any) => {
-      const client = (crmClients as any[] || []).find((c: any) => c.id === deal.clientId);
-      const agent = (users as any[] || []).find((u: any) => u.id === deal.assignedUserId);
-      const dealCommissions = (commissions as any[] || []).filter((c: any) => c.dealId === deal.id);
-      const totalCommission = dealCommissions.reduce((s: number, c: any) => s + parseFloat(c.totalCommission || '0'), 0);
-      const cheques: any[] = deal.cheques || [];
-      const chequeTotal = cheques.reduce((s: number, ch: any) => s + parseFloat(ch.amount || '0'), 0);
-      const pendingCheques = cheques.filter((ch: any) => ch.status === 'pending').length;
-      const clearedCheques = cheques.filter((ch: any) => ch.status === 'cleared').length;
-      const bouncedCheques = cheques.filter((ch: any) => ch.status === 'bounced').length;
-      const daysInStage = deal.stageChangedAt
-        ? Math.floor((Date.now() - new Date(deal.stageChangedAt).getTime()) / 86400000) : 0;
-      return {
-        ...deal,
-        clientName: client?.name || '—',
-        clientPhone: client?.phone || '',
-        agentName: agent?.name || '—',
-        chequeCount: cheques.length,
-        chequeTotal,
-        pendingCheques,
-        clearedCheques,
-        bouncedCheques,
-        totalCommission,
-        daysInStage,
-        dealValueNum: parseFloat(deal.dealValue || '0'),
-      };
-    });
-  }, [allDeals, crmClients, users, commissions]);
-
-  const filteredDeals = useMemo(() => {
-    return enrichedDeals.filter((d: any) => {
-      if (dealTypeFilter !== 'all' && d.dealType !== dealTypeFilter) return false;
-      if (dealStageFilter !== 'all' && d.stage !== dealStageFilter) return false;
-      if (dealAgentFilter !== 'all' && d.assignedUserId !== dealAgentFilter) return false;
-      if (dealSearch.trim()) {
-        const q = dealSearch.toLowerCase();
-        if (
-          !d.title?.toLowerCase().includes(q) &&
-          !d.clientName?.toLowerCase().includes(q) &&
-          !d.agentName?.toLowerCase().includes(q)
-        ) return false;
-      }
-      return true;
-    });
-  }, [enrichedDeals, dealTypeFilter, dealStageFilter, dealAgentFilter, dealSearch]);
-
-  const contractExpiryAlerts = useMemo(() => {
-    const threshold = expiryDays * 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    return (inventory as any[] || []).filter((item: any) => {
-      if (!item.contractExpiryDate) return false;
-      const ms = new Date(item.contractExpiryDate).getTime() - now;
-      return ms > 0 && ms <= threshold;
-    }).map((item: any) => {
-      const client = (crmClients as any[] || []).find((c: any) => c.id === item.clientId);
-      const agent = (users as any[] || []).find((u: any) => u.id === item.assignedUserId);
-      const daysLeft = Math.ceil((new Date(item.contractExpiryDate).getTime() - now) / 86400000);
-      return { ...item, clientName: client?.name || '—', agentName: agent?.name || '—', daysLeft };
-    }).sort((a: any, b: any) => a.daysLeft - b.daysLeft);
-  }, [inventory, crmClients, users, expiryDays]);
-
-  const exportDealsCSV = () => {
-    const headers = [
-      'Deal Title','Client Name','Client Phone','Deal Type','Stage','Stage Label',
-      'Deal Value (AED)','Currency','Assigned Agent',
-      'No. of Cheques','Cheque Total (AED)','Pending Cheques','Cleared Cheques','Bounced Cheques',
-      'Commission (AED)','Days in Stage','Created Date','Notes'
-    ].join(',');
-    const rows = filteredDeals.map((d: any) => [
-      `"${d.title || ''}"`,
-      `"${d.clientName}"`,
-      `"${d.clientPhone}"`,
-      `"${d.dealType || ''}"`,
-      `"${d.stage || ''}"`,
-      `"${DEAL_STAGE_LABELS[d.stage as keyof typeof DEAL_STAGE_LABELS] || d.stage || ''}"`,
-      d.dealValueNum.toFixed(2),
-      `"${d.currency || 'AED'}"`,
-      `"${d.agentName}"`,
-      d.chequeCount,
-      d.chequeTotal.toFixed(2),
-      d.pendingCheques,
-      d.clearedCheques,
-      d.bouncedCheques,
-      d.totalCommission.toFixed(2),
-      d.daysInStage,
-      `"${d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : ''}"`,
-      `"${(d.notes || '').replace(/"/g, "'")}"`,
-    ].join(','));
-    return [headers, ...rows].join('\n');
-  };
-
-  const exportExpiryCSV = () => {
-    const headers = ['Property Title','Client','Assigned Agent','Contract Expiry','Days Left','Listing Category','Deal Value (AED)'].join(',');
-    const rows = contractExpiryAlerts.map((item: any) => [
-      `"${item.title || ''}"`,
-      `"${item.clientName}"`,
-      `"${item.agentName}"`,
-      `"${new Date(item.contractExpiryDate).toLocaleDateString('en-GB')}"`,
-      item.daysLeft,
-      `"${item.listingCategory || ''}"`,
-      `"${item.price || ''}"`,
-    ].join(','));
-    return [headers, ...rows].join('\n');
-  };
-
-  const downloadCSV = (content: string, filename: string) => {
-    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url; link.download = filename; link.style.visibility = 'hidden';
-    document.body.appendChild(link); link.click();
-    document.body.removeChild(link); URL.revokeObjectURL(url);
-  };
-
-  const dealStages = useMemo(() => {
-    const seen = new Set<string>();
-    (allDeals as any[] || []).forEach((d: any) => { if (d.stage) seen.add(d.stage); });
-    return Array.from(seen);
-  }, [allDeals]);
-
-  const dealTypes = useMemo(() => {
-    const seen = new Set<string>();
-    (allDeals as any[] || []).forEach((d: any) => { if (d.dealType) seen.add(d.dealType); });
-    return Array.from(seen);
-  }, [allDeals]);
 
   const getRoleBadgeStyle = (role: string) => {
     switch (role) {
@@ -745,8 +608,6 @@ const Reports: React.FC = () => {
           )}
 
           {/* Stats Row — flat strip */}
-          {/* Stats Row — flat strip (performance / crm only) */}
-          {reportType !== 'deals' && (
           <div style={{ display: 'flex', borderTop: '1px solid var(--theme-border-subtle)', borderBottom: '1px solid var(--theme-border-subtle)' }}>
             <div style={{ flex: 1, padding: '16px 24px', borderRight: '1px solid var(--theme-border-subtle)' }}>
               <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--theme-text-dim)' }}>TEAM</div>
@@ -775,217 +636,9 @@ const Reports: React.FC = () => {
               <div style={{ fontSize: '11px', color: 'var(--theme-text-muted)', marginTop: '2px' }}>For export</div>
             </div>
           </div>
-          )}
-
-          {/* ═══════════ DEALS TAB ═══════════ */}
-          {reportType === 'deals' && (
-            <div className="space-y-5">
-
-              {/* Deals Filters */}
-              <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] p-4">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-                  <div>
-                    <label className="block text-[10px] font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1">Deal Type</label>
-                    <select value={dealTypeFilter} onChange={e => setDealTypeFilter(e.target.value)} className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none">
-                      <option value="all">All Types</option>
-                      {dealTypes.map(t => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1">Stage</label>
-                    <select value={dealStageFilter} onChange={e => setDealStageFilter(e.target.value)} className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none">
-                      <option value="all">All Stages</option>
-                      {dealStages.map(s => <option key={s} value={s}>{DEAL_STAGE_LABELS[s as keyof typeof DEAL_STAGE_LABELS] || s}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1">Agent</label>
-                    <select value={dealAgentFilter} onChange={e => setDealAgentFilter(e.target.value)} className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none">
-                      <option value="all">All Agents</option>
-                      {(users as any[] || []).map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1">Search</label>
-                    <div className="relative">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--theme-text-muted)]" />
-                      <input type="text" value={dealSearch} onChange={e => setDealSearch(e.target.value)} placeholder="Deal, client, agent…" className="w-full pl-8 pr-3 py-2 text-sm rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] placeholder-[var(--theme-text-dim)] focus:outline-none" />
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-[var(--theme-text-dim)]">{filteredDeals.length} of {enrichedDeals.length} deals</p>
-                  <button onClick={() => downloadCSV(exportDealsCSV(), `deals-report-${new Date().toISOString().split('T')[0]}.csv`)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] hover:bg-[var(--theme-bg-hover)] transition-colors">
-                    <Download className="w-3.5 h-3.5" />Export Deals CSV
-                  </button>
-                </div>
-              </div>
-
-              {/* Deals Summary Stats */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  { label: 'Total Deals', value: filteredDeals.length, sub: `${enrichedDeals.filter((d: any) => d.stage !== 'closed_lost').length} active` },
-                  { label: 'Pipeline Value', value: `AED ${filteredDeals.reduce((s: number, d: any) => s + d.dealValueNum, 0).toLocaleString()}`, sub: 'Total deal value' },
-                  { label: 'Total Cheques', value: filteredDeals.reduce((s: number, d: any) => s + d.chequeCount, 0), sub: `AED ${filteredDeals.reduce((s: number, d: any) => s + d.chequeTotal, 0).toLocaleString()} total` },
-                  { label: 'Commission', value: `AED ${filteredDeals.reduce((s: number, d: any) => s + d.totalCommission, 0).toLocaleString()}`, sub: 'Recorded commissions' },
-                ].map(stat => (
-                  <div key={stat.label} className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] p-4">
-                    <p className="text-[9px] font-bold uppercase tracking-widest text-[var(--theme-text-dim)]">{stat.label}</p>
-                    <p className="text-xl font-bold text-[var(--theme-text-primary)] mt-1">{stat.value}</p>
-                    <p className="text-[11px] text-[var(--theme-text-muted)] mt-0.5">{stat.sub}</p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Deals Table */}
-              <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] overflow-hidden">
-                <div className="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Handshake className="w-4 h-4 text-[var(--theme-accent)]" />
-                    <h3 className="text-sm font-semibold text-[var(--theme-text-primary)]">Deals Report</h3>
-                  </div>
-                  <span className="text-xs text-[var(--theme-text-muted)]">{filteredDeals.length} deals</span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px]">
-                    <thead>
-                      <tr className="border-b border-white/[0.04]">
-                        {['Deal / Client','Type','Stage','Value (AED)','Agent','Cheques','Cheque Total','Commission','Days in Stage'].map(h => (
-                          <th key={h} className="px-4 py-2.5 text-left text-[10px] font-semibold text-[var(--theme-text-muted)] uppercase tracking-wider whitespace-nowrap">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredDeals.length === 0 ? (
-                        <tr><td colSpan={9} className="px-5 py-12 text-center text-sm text-[var(--theme-text-muted)]">No deals match the current filters</td></tr>
-                      ) : filteredDeals.map((d: any) => (
-                        <tr key={d.id} className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors">
-                          <td className="px-4 py-3">
-                            <p className="text-sm font-medium text-[var(--theme-text-primary)] truncate max-w-[180px]">{d.title || '—'}</p>
-                            <p className="text-[11px] text-[var(--theme-text-muted)] truncate">{d.clientName}</p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: 'rgba(138,180,248,0.1)', color: '#8ab4f8' }}>
-                              {d.dealType || '—'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="text-xs text-[var(--theme-text-primary)]">{DEAL_STAGE_LABELS[d.stage as keyof typeof DEAL_STAGE_LABELS] || d.stage || '—'}</p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="text-sm font-semibold text-[var(--theme-text-primary)]">{d.dealValueNum > 0 ? d.dealValueNum.toLocaleString() : '—'}</p>
-                          </td>
-                          <td className="px-4 py-3 text-xs text-[var(--theme-text-muted)]">{d.agentName}</td>
-                          <td className="px-4 py-3">
-                            {d.chequeCount === 0 ? <span className="text-xs text-[var(--theme-text-dim)]">—</span> : (
-                              <div>
-                                <p className="text-sm font-medium text-[var(--theme-text-primary)]">{d.chequeCount}</p>
-                                <p className="text-[10px] text-[var(--theme-text-muted)]">
-                                  {d.clearedCheques > 0 && <span className="text-emerald-400">{d.clearedCheques}✓ </span>}
-                                  {d.pendingCheques > 0 && <span className="text-amber-400">{d.pendingCheques}⏳ </span>}
-                                  {d.bouncedCheques > 0 && <span className="text-red-400">{d.bouncedCheques}✗</span>}
-                                </p>
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-[var(--theme-text-primary)]">
-                            {d.chequeTotal > 0 ? `AED ${d.chequeTotal.toLocaleString()}` : '—'}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-[var(--theme-text-primary)]">
-                            {d.totalCommission > 0 ? `AED ${d.totalCommission.toLocaleString()}` : '—'}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className={`text-xs font-medium ${d.daysInStage > 30 ? 'text-amber-400' : 'text-[var(--theme-text-muted)]'}`}>
-                              {d.daysInStage}d
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Contract Expiry Alerts */}
-              <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] overflow-hidden">
-                <div className="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-400" />
-                    <h3 className="text-sm font-semibold text-[var(--theme-text-primary)]">Contract Expiry Alerts</h3>
-                    {contractExpiryAlerts.length > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/10 text-amber-400">{contractExpiryAlerts.length}</span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <label className="text-[10px] text-[var(--theme-text-dim)]">Show expiring within</label>
-                    <select value={expiryDays} onChange={e => setExpiryDays(Number(e.target.value))} className="px-2 py-1 text-xs rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none">
-                      <option value={30}>30 days</option>
-                      <option value={60}>60 days</option>
-                      <option value={90}>90 days</option>
-                      <option value={180}>180 days</option>
-                    </select>
-                    {contractExpiryAlerts.length > 0 && (
-                      <button onClick={() => downloadCSV(exportExpiryCSV(), `contract-expiry-${new Date().toISOString().split('T')[0]}.csv`)} className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] transition-colors">
-                        <Download className="w-3 h-3" />CSV
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {contractExpiryAlerts.length === 0 ? (
-                  <div className="px-5 py-10 text-center">
-                    <Building2 className="w-7 h-7 text-[var(--theme-text-dim)] mx-auto mb-2" />
-                    <p className="text-sm text-[var(--theme-text-muted)]">No contracts expiring within {expiryDays} days</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[700px]">
-                      <thead>
-                        <tr className="border-b border-white/[0.04]">
-                          {['Property','Client','Agent','Expiry Date','Days Left','Category','Value'].map(h => (
-                            <th key={h} className="px-4 py-2.5 text-left text-[10px] font-semibold text-[var(--theme-text-muted)] uppercase tracking-wider whitespace-nowrap">{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {contractExpiryAlerts.map((item: any) => (
-                          <tr key={item.id} className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors">
-                            <td className="px-4 py-3">
-                              <p className="text-sm font-medium text-[var(--theme-text-primary)] truncate max-w-[200px]">{item.title || '—'}</p>
-                              <p className="text-[11px] text-[var(--theme-text-muted)]">{item.listingCategory || ''}</p>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-[var(--theme-text-muted)]">{item.clientName}</td>
-                            <td className="px-4 py-3 text-sm text-[var(--theme-text-muted)]">{item.agentName}</td>
-                            <td className="px-4 py-3 text-sm text-[var(--theme-text-primary)]">
-                              {new Date(item.contractExpiryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                                item.daysLeft <= 30 ? 'bg-red-400/10 text-red-400' :
-                                item.daysLeft <= 60 ? 'bg-amber-400/10 text-amber-400' :
-                                'bg-emerald-400/10 text-emerald-400'
-                              }`}>{item.daysLeft}d left</span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: 'rgba(138,180,248,0.1)', color: '#8ab4f8' }}>
-                                {item.listingCategory || '—'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-[var(--theme-text-primary)]">
-                              {item.price ? `AED ${parseFloat(item.price).toLocaleString()}` : '—'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-            </div>
-          )}
 
           {/* Data Table (performance / crm) */}
-          {reportType !== 'deals' && <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] overflow-hidden">
+          <div className="bg-[var(--theme-bg-tertiary)] rounded-xl border border-white/[0.06] overflow-hidden">
             {/* Table Header */}
             <div className="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[var(--theme-text-primary)]">
@@ -1193,7 +846,7 @@ const Reports: React.FC = () => {
                 )
               )}
             </div>
-          </div>}
+          </div>
 
         </div>
       </div>

@@ -10,7 +10,8 @@ import {
   Plus, X, Loader2, Trash2, ChevronDown,
   DollarSign, Clock, Building2, FileText,
   History, AlertTriangle, ReceiptText, User as UserIcon, Calendar, TrendingUp, Trophy, Scale,
-  CreditCard, CheckCircle2, CircleDashed, Banknote
+  CreditCard, CheckCircle2, CircleDashed, Banknote,
+  Download, Search, Handshake, BarChart3,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -96,6 +97,14 @@ export default function Deals() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
+  const [view, setView] = useState<'pipeline' | 'report'>('pipeline');
+
+  // Report-tab state
+  const [rptTypeFilter, setRptTypeFilter] = useState('all');
+  const [rptStageFilter, setRptStageFilter] = useState('all');
+  const [rptAgentFilter, setRptAgentFilter] = useState('all');
+  const [rptSearch, setRptSearch] = useState('');
+  const [expiryDays, setExpiryDays] = useState(90);
 
   const { data: deals = [], isLoading } = useQuery<Deal[]>({
     queryKey: ['/api/deals', effectiveIndustry, effectiveDealType],
@@ -105,6 +114,28 @@ export default function Deals() {
   const { data: clients = [] } = useQuery<Client[]>({
     queryKey: ['/api/crm/clients'],
     queryFn: () => apiRequest('/api/crm/clients'),
+  });
+
+  // Extra data for the Report view
+  const { data: allDealsRaw = [] } = useQuery<Deal[]>({
+    queryKey: ['/api/deals'],
+    queryFn: () => apiRequest('/api/deals'),
+    enabled: view === 'report',
+  });
+  const { data: commissionsRaw = [] } = useQuery<any[]>({
+    queryKey: ['/api/commissions'],
+    queryFn: () => apiRequest('/api/commissions'),
+    enabled: view === 'report',
+  });
+  const { data: inventoryRaw = [] } = useQuery<any[]>({
+    queryKey: ['/api/inventory'],
+    queryFn: () => apiRequest('/api/inventory'),
+    enabled: view === 'report',
+  });
+  const { data: usersRaw = [] } = useQuery<any[]>({
+    queryKey: ['/api/users'],
+    queryFn: () => apiRequest('/api/users'),
+    enabled: view === 'report',
   });
 
   const clientMap = new Map<string, Client>();
@@ -140,6 +171,109 @@ export default function Deals() {
 
   const stageLabel = (s: string) => industryCfg.stageLabels[s] ?? DEAL_STAGE_LABELS[s] ?? s;
 
+  // ── Report memos ────────────────────────────────────────────────────────────
+  const enrichedDeals = useMemo(() => {
+    return (allDealsRaw as any[]).map((deal: any) => {
+      const client = (clients as any[]).find((c: any) => c.id === deal.clientId);
+      const agent = (usersRaw as any[]).find((u: any) => u.id === deal.assignedUserId);
+      const dealCommissions = (commissionsRaw as any[]).filter((c: any) => c.dealId === deal.id);
+      const totalCommission = dealCommissions.reduce((s: number, c: any) => s + parseFloat(c.totalCommission || '0'), 0);
+      const cheques: any[] = deal.cheques || [];
+      const chequeTotal = cheques.reduce((s: number, ch: any) => s + parseFloat(ch.amount || '0'), 0);
+      const pendingCheques = cheques.filter((ch: any) => ch.status === 'pending').length;
+      const clearedCheques = cheques.filter((ch: any) => ch.status === 'cleared').length;
+      const bouncedCheques = cheques.filter((ch: any) => ch.status === 'bounced').length;
+      const daysInStage = deal.stageChangedAt
+        ? Math.floor((Date.now() - new Date(deal.stageChangedAt).getTime()) / 86400000) : 0;
+      return {
+        ...deal,
+        clientName: client?.name || '—',
+        clientPhone: client?.phone || '',
+        agentName: agent?.name || '—',
+        chequeCount: cheques.length,
+        chequeTotal,
+        pendingCheques,
+        clearedCheques,
+        bouncedCheques,
+        totalCommission,
+        daysInStage,
+        dealValueNum: deal.dealValue ? parseFloat(deal.dealValue) : 0,
+      };
+    });
+  }, [allDealsRaw, clients, usersRaw, commissionsRaw]);
+
+  const filteredDeals = useMemo(() => {
+    return enrichedDeals.filter((d: any) => {
+      if (rptTypeFilter !== 'all' && d.dealType !== rptTypeFilter) return false;
+      if (rptStageFilter !== 'all' && d.stage !== rptStageFilter) return false;
+      if (rptAgentFilter !== 'all' && d.assignedUserId !== rptAgentFilter) return false;
+      if (rptSearch.trim()) {
+        const q = rptSearch.toLowerCase();
+        if (!d.title?.toLowerCase().includes(q) && !d.clientName?.toLowerCase().includes(q) && !d.agentName?.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+  }, [enrichedDeals, rptTypeFilter, rptStageFilter, rptAgentFilter, rptSearch]);
+
+  const contractExpiryAlerts = useMemo(() => {
+    const threshold = expiryDays * 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    return (inventoryRaw as any[]).filter((item: any) => {
+      if (!item.contractExpiryDate) return false;
+      const ms = new Date(item.contractExpiryDate).getTime() - now;
+      return ms > 0 && ms <= threshold;
+    }).map((item: any) => {
+      const client = (clients as any[]).find((c: any) => c.id === item.clientId);
+      const agent = (usersRaw as any[]).find((u: any) => u.id === item.assignedUserId);
+      const daysLeft = Math.ceil((new Date(item.contractExpiryDate).getTime() - now) / 86400000);
+      return { ...item, clientName: client?.name || '—', agentName: agent?.name || '—', daysLeft };
+    }).sort((a: any, b: any) => a.daysLeft - b.daysLeft);
+  }, [inventoryRaw, clients, usersRaw, expiryDays]);
+
+  const rptStages = useMemo(() => {
+    const seen = new Set<string>();
+    enrichedDeals.forEach((d: any) => { if (d.stage) seen.add(d.stage); });
+    return Array.from(seen);
+  }, [enrichedDeals]);
+
+  const rptTypes = useMemo(() => {
+    const seen = new Set<string>();
+    enrichedDeals.forEach((d: any) => { if (d.dealType) seen.add(d.dealType); });
+    return Array.from(seen);
+  }, [enrichedDeals]);
+
+  const downloadCSV = (content: string, filename: string) => {
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = filename; link.style.visibility = 'hidden';
+    document.body.appendChild(link); link.click();
+    document.body.removeChild(link); URL.revokeObjectURL(url);
+  };
+
+  const exportDealsCSV = () => {
+    const headers = ['Deal Title','Client','Phone','Type','Stage','Stage Label','Value (AED)','Currency','Agent','Cheques','Cheque Total','Pending','Cleared','Bounced','Commission (AED)','Days in Stage','Created'].join(',');
+    const rows = filteredDeals.map((d: any) => [
+      `"${d.title || ''}"`, `"${d.clientName}"`, `"${d.clientPhone}"`, `"${d.dealType || ''}"`,
+      `"${d.stage || ''}"`, `"${DEAL_STAGE_LABELS[d.stage as keyof typeof DEAL_STAGE_LABELS] || d.stage || ''}"`,
+      d.dealValueNum.toFixed(2), `"${d.currency || 'AED'}"`, `"${d.agentName}"`,
+      d.chequeCount, d.chequeTotal.toFixed(2), d.pendingCheques, d.clearedCheques, d.bouncedCheques,
+      d.totalCommission.toFixed(2), d.daysInStage,
+      `"${d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : ''}"`,
+    ].join(','));
+    return [headers, ...rows].join('\n');
+  };
+
+  const exportExpiryCSV = () => {
+    const headers = ['Property','Client','Agent','Expiry Date','Days Left','Category','Value'].join(',');
+    const rows = contractExpiryAlerts.map((item: any) => [
+      `"${item.title || ''}"`, `"${item.clientName}"`, `"${item.agentName}"`,
+      `"${new Date(item.contractExpiryDate).toLocaleDateString('en-GB')}"`,
+      item.daysLeft, `"${item.listingCategory || ''}"`, `"${item.price || ''}"`,
+    ].join(','));
+    return [headers, ...rows].join('\n');
+  };
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--theme-bg-secondary)' }}>
 
@@ -150,63 +284,83 @@ export default function Deals() {
             <Building2 className="w-5 h-5 text-[var(--theme-accent)]" />
             <h1 className="text-xl font-semibold text-[var(--theme-text-primary)]">Deals Pipeline</h1>
           </div>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors"
-          >
-            <Plus className="w-4 h-4" /> New Deal
-          </button>
-        </div>
-
-        {/* Industry tabs — only shown if >1 industry available */}
-        {allowedIndustries.length > 1 && (
-          <div className="flex gap-1.5 mb-3 flex-wrap">
-            {allowedIndustries.map(ind => {
-              const cfg = INDUSTRY_CONFIG[ind];
-              const active = effectiveIndustry === ind;
-              return (
-                <button key={ind}
-                  onClick={() => {
-                    setActiveIndustry(ind);
-                    const firstType = Object.keys(INDUSTRY_CONFIG[ind].dealTypes)[0];
-                    setActiveDealType(firstType);
-                    setSelectedDealId(null);
-                  }}
-                  className="px-3.5 py-1.5 text-sm font-medium rounded-full transition-all"
-                  style={{
-                    backgroundColor: active ? cfg.color : 'transparent',
-                    color: active ? '#000' : 'var(--theme-text-muted)',
-                    border: active ? 'none' : '1px solid var(--theme-border-strong)',
-                  }}
-                >
-                  {cfg.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Deal type tabs */}
-        <div className="flex gap-1.5 flex-wrap">
-          {dealTypeKeys.map(typeKey => {
-            const active = effectiveDealType === typeKey;
-            return (
-              <button key={typeKey}
-                onClick={() => { setActiveDealType(typeKey); setSelectedDealId(null); }}
-                className="px-3.5 py-1.5 text-sm font-medium rounded-full transition-all"
-                style={{
-                  backgroundColor: active ? 'var(--theme-bg-active)' : 'transparent',
-                  color: active ? 'var(--theme-text-primary)' : 'var(--theme-text-muted)',
-                  border: active ? '1px solid var(--theme-border-strong)' : '1px solid var(--theme-border)',
-                }}
+          <div className="flex items-center gap-2">
+            {/* Pipeline / Report switcher */}
+            <div className="flex rounded-lg border border-white/[0.08] overflow-hidden">
+              <button
+                onClick={() => setView('pipeline')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium transition-colors ${view === 'pipeline' ? 'bg-[var(--theme-bg-active)] text-[var(--theme-text-primary)]' : 'text-[var(--theme-text-muted)] hover:bg-white/[0.04]'}`}
               >
-                {industryCfg.dealTypes[typeKey]}
+                <Building2 className="w-3.5 h-3.5" />Pipeline
               </button>
-            );
-          })}
+              <button
+                onClick={() => setView('report')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium transition-colors border-l border-white/[0.08] ${view === 'report' ? 'bg-[var(--theme-bg-active)] text-[var(--theme-text-primary)]' : 'text-[var(--theme-text-muted)] hover:bg-white/[0.04]'}`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />Report
+              </button>
+            </div>
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors"
+            >
+              <Plus className="w-4 h-4" /> New Deal
+            </button>
+          </div>
         </div>
+
+        {/* Industry / deal-type tabs — pipeline view only */}
+        {view === 'pipeline' && (
+          <>
+            {allowedIndustries.length > 1 && (
+              <div className="flex gap-1.5 mb-3 flex-wrap">
+                {allowedIndustries.map(ind => {
+                  const cfg = INDUSTRY_CONFIG[ind];
+                  const active = effectiveIndustry === ind;
+                  return (
+                    <button key={ind}
+                      onClick={() => {
+                        setActiveIndustry(ind);
+                        const firstType = Object.keys(INDUSTRY_CONFIG[ind].dealTypes)[0];
+                        setActiveDealType(firstType);
+                        setSelectedDealId(null);
+                      }}
+                      className="px-3.5 py-1.5 text-sm font-medium rounded-full transition-all"
+                      style={{
+                        backgroundColor: active ? cfg.color : 'transparent',
+                        color: active ? '#000' : 'var(--theme-text-muted)',
+                        border: active ? 'none' : '1px solid var(--theme-border-strong)',
+                      }}
+                    >
+                      {cfg.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex gap-1.5 flex-wrap">
+              {dealTypeKeys.map(typeKey => {
+                const active = effectiveDealType === typeKey;
+                return (
+                  <button key={typeKey}
+                    onClick={() => { setActiveDealType(typeKey); setSelectedDealId(null); }}
+                    className="px-3.5 py-1.5 text-sm font-medium rounded-full transition-all"
+                    style={{
+                      backgroundColor: active ? 'var(--theme-bg-active)' : 'transparent',
+                      color: active ? 'var(--theme-text-primary)' : 'var(--theme-text-muted)',
+                      border: active ? '1px solid var(--theme-border-strong)' : '1px solid var(--theme-border)',
+                    }}
+                  >
+                    {industryCfg.dealTypes[typeKey]}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
 
+      {view === 'pipeline' && <>
       {/* ── Summary cards ── */}
       <div className="px-6 pt-4 pb-0">
         <div className="flex gap-4 mb-0">
@@ -279,6 +433,165 @@ export default function Deals() {
           </div>
         )}
       </div>
+      </>}
+
+      {/* ── Report View ── */}
+      {view === 'report' && (
+        <div className="px-6 py-5 space-y-6">
+          {/* Filters bar */}
+          <div className="flex flex-wrap gap-3 items-center">
+            <div className="relative flex-1 min-w-[180px] max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--theme-text-dim)]" />
+              <input
+                value={rptSearch}
+                onChange={e => setRptSearch(e.target.value)}
+                placeholder="Search deals…"
+                className="w-full pl-8 pr-3 py-1.5 text-sm rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] placeholder-[var(--theme-text-dim)] focus:outline-none"
+              />
+            </div>
+            <select value={rptTypeFilter} onChange={e => setRptTypeFilter(e.target.value)}
+              className="px-3 py-1.5 text-sm rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] focus:outline-none">
+              <option value="all">All Types</option>
+              {rptTypes.map((t: string) => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <select value={rptStageFilter} onChange={e => setRptStageFilter(e.target.value)}
+              className="px-3 py-1.5 text-sm rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] focus:outline-none">
+              <option value="all">All Stages</option>
+              {rptStages.map((s: string) => <option key={s} value={s}>{DEAL_STAGE_LABELS[s as keyof typeof DEAL_STAGE_LABELS] || s}</option>)}
+            </select>
+            <select value={rptAgentFilter} onChange={e => setRptAgentFilter(e.target.value)}
+              className="px-3 py-1.5 text-sm rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] focus:outline-none">
+              <option value="all">All Agents</option>
+              {(usersRaw as any[]).map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+            <button
+              onClick={() => downloadCSV(exportDealsCSV(), `deals-report-${new Date().toISOString().slice(0,10)}.csv`)}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors ml-auto"
+            >
+              <Download className="w-3.5 h-3.5" /> Export CSV
+            </button>
+          </div>
+
+          {/* Summary row */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {[
+              { label: 'Total Deals', value: filteredDeals.length, color: 'var(--theme-text-primary)' },
+              { label: 'Total Value', value: `AED ${filteredDeals.reduce((s: number, d: any) => s + d.dealValueNum, 0).toLocaleString('en-AE', { maximumFractionDigits: 0 })}`, color: 'var(--theme-accent)' },
+              { label: 'Total Commission', value: `AED ${filteredDeals.reduce((s: number, d: any) => s + d.totalCommission, 0).toLocaleString('en-AE', { maximumFractionDigits: 0 })}`, color: 'rgb(16 185 129)' },
+              { label: 'Avg Days in Stage', value: filteredDeals.length ? Math.round(filteredDeals.reduce((s: number, d: any) => s + d.daysInStage, 0) / filteredDeals.length) + 'd' : '—', color: 'rgb(251 191 36)' },
+            ].map(card => (
+              <div key={card.label} className="rounded-xl border border-white/[0.06] bg-[var(--theme-bg-tertiary)] p-4">
+                <div className="text-xs text-[var(--theme-text-muted)] mb-1">{card.label}</div>
+                <div className="text-xl font-bold" style={{ color: card.color }}>{card.value}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Deals table */}
+          <div className="rounded-xl border border-white/[0.06] bg-[var(--theme-bg-tertiary)] overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.04] flex items-center gap-2">
+              <Handshake className="w-4 h-4 text-[var(--theme-accent)]" />
+              <span className="text-sm font-semibold text-[var(--theme-text-primary)]">Deals Report</span>
+              <span className="ml-auto text-xs text-[var(--theme-text-dim)]">{filteredDeals.length} deals</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-white/[0.04]">
+                    {['Deal','Client','Type','Stage','Value (AED)','Commission','Cheques','Agent','Days in Stage','Created'].map(h => (
+                      <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-[var(--theme-text-muted)] whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredDeals.length === 0 ? (
+                    <tr><td colSpan={10} className="px-4 py-8 text-center text-sm text-[var(--theme-text-dim)]">No deals match the current filters.</td></tr>
+                  ) : filteredDeals.map((d: any) => (
+                    <tr key={d.id} className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors cursor-pointer" onClick={() => { setView('pipeline'); setSelectedDealId(d.id); }}>
+                      <td className="px-4 py-2.5 font-medium text-[var(--theme-text-primary)] max-w-[160px] truncate">{d.title}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.clientName}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap capitalize">{d.dealType || '—'}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-white/[0.06] text-[var(--theme-text-muted)]">
+                          {DEAL_STAGE_LABELS[d.stage as keyof typeof DEAL_STAGE_LABELS] || d.stage || '—'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-[var(--theme-accent)] font-medium whitespace-nowrap">{d.dealValueNum ? d.dealValueNum.toLocaleString('en-AE', { maximumFractionDigits: 0 }) : '—'}</td>
+                      <td className="px-4 py-2.5 text-emerald-400 whitespace-nowrap">{d.totalCommission ? d.totalCommission.toLocaleString('en-AE', { maximumFractionDigits: 0 }) : '—'}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">
+                        {d.chequeCount > 0 ? (
+                          <span className="flex items-center gap-1.5">
+                            <span>{d.chequeCount}</span>
+                            {d.pendingCheques > 0 && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400">{d.pendingCheques}P</span>}
+                            {d.bouncedCheques > 0 && <span className="px-1.5 py-0.5 rounded text-[10px] bg-red-500/10 text-red-400">{d.bouncedCheques}B</span>}
+                            {d.clearedCheques > 0 && <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400">{d.clearedCheques}C</span>}
+                          </span>
+                        ) : '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.agentName}</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{d.daysInStage}d</td>
+                      <td className="px-4 py-2.5 text-[var(--theme-text-dim)] whitespace-nowrap">{d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Contract Expiry Alerts */}
+          {contractExpiryAlerts.length > 0 && (
+            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 overflow-hidden">
+              <div className="px-4 py-3 border-b border-amber-500/10 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-amber-400">Contract Expiry Alerts</span>
+                  <span className="text-xs text-amber-500/70">{contractExpiryAlerts.length} properties</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs text-[var(--theme-text-muted)]">Within</label>
+                  <select value={expiryDays} onChange={e => setExpiryDays(Number(e.target.value))}
+                    className="px-2 py-1 text-xs rounded bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] focus:outline-none">
+                    {[30,60,90,180].map(d => <option key={d} value={d}>{d} days</option>)}
+                  </select>
+                  <button
+                    onClick={() => downloadCSV(exportExpiryCSV(), `expiry-alerts-${new Date().toISOString().slice(0,10)}.csv`)}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
+                  >
+                    <Download className="w-3 h-3" /> CSV
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-amber-500/10">
+                      {['Property','Client','Agent','Expiry Date','Days Left','Category','Value'].map(h => (
+                        <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-[var(--theme-text-muted)] whitespace-nowrap">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {contractExpiryAlerts.map((item: any) => (
+                      <tr key={item.id} className="border-b border-amber-500/10 hover:bg-amber-500/5 transition-colors">
+                        <td className="px-4 py-2.5 font-medium text-[var(--theme-text-primary)] max-w-[160px] truncate">{item.title}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{item.clientName}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{item.agentName}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{new Date(item.contractExpiryDate).toLocaleDateString('en-GB')}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span className={`font-semibold ${item.daysLeft <= 30 ? 'text-red-400' : item.daysLeft <= 60 ? 'text-amber-400' : 'text-yellow-300'}`}>
+                            {item.daysLeft}d
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)] capitalize">{item.listingCategory || '—'}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-accent)]">{item.price ? `AED ${Number(item.price).toLocaleString('en-AE')}` : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {showCreateModal && (
         <CreateDealModal
