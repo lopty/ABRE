@@ -1,99 +1,1259 @@
-import { QueryClient } from '@tanstack/react-query';
+import { useState, useMemo, useEffect } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { apiRequest, queryClient } from '@/lib/queryClient';
+import {
+  INDUSTRY_CONFIG, INDUSTRY_ORDER,
+  DEAL_STAGE_LABELS, DEAL_STAGE_TRANSITIONS, LOST_REASON_LABELS,
+  type IndustryKey,
+} from '@shared/schema';
+import {
+  Plus, X, Loader2, Trash2, ChevronDown,
+  DollarSign, Clock, Building2, FileText,
+  History, AlertTriangle, ReceiptText, User as UserIcon, Calendar, TrendingUp, Trophy, Scale,
+  CreditCard, CheckCircle2, CircleDashed, Banknote
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useAuth } from '@/contexts/AuthContext';
 
-// Create a query client instance
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-      staleTime: 5 * 60 * 1000, // 5 minutes
-    },
-  },
-});
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface Deal {
+  id: string; title: string; dealType: string; stage: string;
+  clientId: string; industry?: string; vehicleId?: string;
+  dealValue?: string; currency?: string; notes?: string;
+  lostReason?: string; lostNotes?: string;
+  assignedUserId?: string; stageChangedAt?: string;
+  stageUpdatedByUserId?: string; createdAt: string; updatedAt: string;
+  formANumber?: string; formADate?: string;
+  formBNumber?: string; formBDate?: string;
+  formFNumber?: string; formFDate?: string;
+  nocStatus?: string; nocDate?: string;
+  dldTransferNumber?: string; dldTransferDate?: string;
+  ejariNumber?: string; ejariDate?: string;
+}
+interface TeamUser { id: string; name: string; email: string; role: string; }
+interface Client { id: string; name: string; company?: string; email?: string; phone?: string; }
+interface Branch { id: string; name: string; industry?: string; }
+interface StageHistoryEntry {
+  id: string; fromStage?: string; toStage: string;
+  changedByUserId?: string; notes?: string; createdAt: string;
+}
+interface Commission {
+  id: string; dealId: string; totalCommission: string;
+  companyShare?: string; agentShare?: string; referralShare?: string;
+  vatApplicable?: boolean; expectedDate?: string; status: string; notes?: string;
+}
 
-// API request function with proper authentication - supports both signatures
-export const apiRequest = async (methodOrUrl: string, urlOrOptions?: string | RequestInit, data?: any): Promise<any> => {
-  let url: string;
-  let options: RequestInit;
+function daysSince(d?: string) {
+  if (!d) return 0;
+  return Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86400000));
+}
+function fmt(val?: string, cur?: string) {
+  if (!val) return '—';
+  const n = parseFloat(val); if (isNaN(n)) return val;
+  const c = cur || 'AED';
+  if (n >= 1_000_000) return `${c} ${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000)     return `${c} ${(n / 1_000).toFixed(0)}K`;
+  return `${c} ${n.toLocaleString()}`;
+}
 
-  // Support both signatures: (url, options) and (method, url, data)
-  if (typeof urlOrOptions === 'string') {
-    // Called as apiRequest(method, url, data)
-    const method = methodOrUrl;
-    url = urlOrOptions;
-    options = {
-      method: method.toUpperCase(),
-      ...(data && { body: JSON.stringify(data) }),
-    };
-  } else {
-    // Called as apiRequest(url, options)
-    url = methodOrUrl;
-    options = urlOrOptions || {};
-  }
+const ALL_INDUSTRIES = INDUSTRY_ORDER;
 
-  const token = localStorage.getItem('token');
-  
-  const headers: any = {
-    'Content-Type': 'application/json',
-    ...(options.headers || {}),
-  };
+// ─── Main Component ───────────────────────────────────────────────────────────
+export default function Deals() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'Admin' || user?.role === 'Organization Owner';
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
+  // ── fetch branches so we can resolve user's branch industry
+  const { data: branches = [] } = useQuery<Branch[]>({
+    queryKey: ['/api/branches'],
+    queryFn: () => apiRequest('/api/branches'),
+  });
 
-  const config: RequestInit = {
-    method: 'GET',
-    ...options,
-    headers,
-  };
-
-  console.log('Making API request:', { url, method: config.method, headers, hasToken: !!token });
-
-  const response = await fetch(url, config);
-
-  console.log('API response:', { status: response.status, statusText: response.statusText });
-
-  if (!response.ok) {
-    let errorMessage = 'Request failed';
-    
-    try {
-      const errorData = await response.json();
-      errorMessage = errorData.message || errorData.error || 'Request failed';
-    } catch {
-      // If response is not JSON, use status-based messages
-      switch (response.status) {
-        case 400:
-          errorMessage = 'Invalid request. Please check your input.';
-          break;
-        case 401:
-          errorMessage = 'Session expired. Please log in again.';
-          break;
-        case 403:
-          errorMessage = 'You do not have permission to perform this action.';
-          break;
-        case 404:
-          errorMessage = 'The requested resource was not found.';
-          break;
-        case 429:
-          errorMessage = 'Too many requests. Please try again later.';
-          break;
-        case 500:
-        case 502:
-        case 503:
-        case 504:
-          errorMessage = 'Server error. Please try again later.';
-          break;
-        default:
-          errorMessage = 'An unexpected error occurred.';
-      }
+  // Determine which industries this user can see
+  const allowedIndustries = useMemo<IndustryKey[]>(() => {
+    if (isAdmin) return ALL_INDUSTRIES;
+    if (user?.branchId) {
+      const branch = (branches as Branch[]).find(b => b.id === user.branchId);
+      const ind = (branch?.industry || 'real_estate') as IndustryKey;
+      return [ind];
     }
-    
-    console.error('API error:', { status: response.status, message: errorMessage });
-    throw new Error(`${response.status}: ${errorMessage}`);
-  }
+    return ALL_INDUSTRIES;
+  }, [isAdmin, user, branches]);
 
-  const responseData = await response.json();
-  console.log('API response data:', responseData);
-  return responseData;
-};
+  // ── Read initial state from URL so refresh restores the same view ──
+  const getParam = (key: string) => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get(key);
+  };
+
+  const [activeIndustry, setActiveIndustryState] = useState<IndustryKey>(
+    (getParam('industry') as IndustryKey) || 'real_estate'
+  );
+  const effectiveIndustry = allowedIndustries.includes(activeIndustry)
+    ? activeIndustry
+    : allowedIndustries[0] ?? 'real_estate';
+  const industryCfg = INDUSTRY_CONFIG[effectiveIndustry];
+
+  const dealTypeKeys = Object.keys(industryCfg.dealTypes);
+  const [activeDealType, setActiveDealTypeState] = useState<string>(
+    getParam('dealType') || dealTypeKeys[0]
+  );
+  const effectiveDealType = dealTypeKeys.includes(activeDealType) ? activeDealType : dealTypeKeys[0];
+
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedDealId, setSelectedDealIdState] = useState<string | null>(
+    getParam('dealId') || null
+  );
+
+  // ── Sync state changes back to URL ──
+  const setActiveIndustry = (ind: IndustryKey) => {
+    setActiveIndustryState(ind);
+    const params = new URLSearchParams(window.location.search);
+    params.set('industry', ind);
+    params.delete('dealType');
+    params.delete('dealId');
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+  };
+
+  const setActiveDealType = (dt: string) => {
+    setActiveDealTypeState(dt);
+    const params = new URLSearchParams(window.location.search);
+    params.set('dealType', dt);
+    params.delete('dealId');
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+  };
+
+  const setSelectedDealId = (id: string | null) => {
+    setSelectedDealIdState(id);
+    const params = new URLSearchParams(window.location.search);
+    if (id) {
+      params.set('dealId', id);
+    } else {
+      params.delete('dealId');
+    }
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+  };
+
+  const { data: deals = [], isLoading } = useQuery<Deal[]>({
+    queryKey: ['/api/deals', effectiveIndustry, effectiveDealType],
+    queryFn: () => apiRequest(`/api/deals?industry=${effectiveIndustry}&dealType=${effectiveDealType}`),
+  });
+
+  const { data: clients = [] } = useQuery<Client[]>({
+    queryKey: ['/api/crm/clients'],
+    queryFn: () => apiRequest('/api/crm/clients'),
+  });
+
+  const clientMap = new Map<string, Client>();
+  (clients as Client[]).forEach(c => clientMap.set(c.id, c));
+
+  const WON_STAGES  = new Set(['closed_won', 'closed']);
+  const LOST_STAGES = new Set(['closed_lost']);
+
+  const pipelineSummary = useMemo(() => {
+    let pipelineValue = 0, closedWonValue = 0, weightedPipelineValue = 0;
+    let activeMissingPrice = 0, wonMissingPrice = 0, activeCount = 0, wonCount = 0;
+    (deals as Deal[]).forEach(d => {
+      const val = d.dealValue ? parseFloat(d.dealValue) : 0;
+      const hasPrice = d.dealValue && parseFloat(d.dealValue) > 0;
+      const ind = (d.industry || 'real_estate') as IndustryKey;
+      const prob = INDUSTRY_CONFIG[ind]?.probabilities?.[d.dealType]?.[d.stage] ?? 0;
+      if (WON_STAGES.has(d.stage)) {
+        closedWonValue += val; wonCount++;
+        if (!hasPrice) wonMissingPrice++;
+      } else if (!LOST_STAGES.has(d.stage)) {
+        pipelineValue += val; activeCount++;
+        if (!hasPrice) activeMissingPrice++;
+        weightedPipelineValue += val * prob;
+      }
+    });
+    return { pipelineValue, closedWonValue, weightedPipelineValue, activeMissingPrice, wonMissingPrice, activeCount, wonCount };
+  }, [deals]);
+
+  const stages = industryCfg.stages[effectiveDealType] ?? [];
+  const dealsByStage = new Map<string, Deal[]>();
+  stages.forEach(s => dealsByStage.set(s, []));
+  (deals as Deal[]).forEach(d => { const arr = dealsByStage.get(d.stage); if (arr) arr.push(d); });
+
+  const stageLabel = (s: string) => industryCfg.stageLabels[s] ?? DEAL_STAGE_LABELS[s] ?? s;
+
+  return (
+    <div style={{ minHeight: '100vh', backgroundColor: 'var(--theme-bg-secondary)' }}>
+
+      {/* ── Header ── */}
+      <div className="px-6 py-4" style={{ borderBottom: '1px solid var(--theme-border)' }}>
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Building2 className="w-5 h-5 text-[var(--theme-accent)]" />
+            <h1 className="text-xl font-semibold text-[var(--theme-text-primary)]">Deals Pipeline</h1>
+          </div>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] transition-colors"
+          >
+            <Plus className="w-4 h-4" /> New Deal
+          </button>
+        </div>
+
+        {/* Industry tabs — only shown if >1 industry available */}
+        {allowedIndustries.length > 1 && (
+          <div className="flex gap-1.5 mb-3 flex-wrap">
+            {allowedIndustries.map(ind => {
+              const cfg = INDUSTRY_CONFIG[ind];
+              const active = effectiveIndustry === ind;
+              return (
+                <button key={ind}
+                  onClick={() => {
+                    setActiveIndustry(ind);
+                    const firstType = Object.keys(INDUSTRY_CONFIG[ind].dealTypes)[0];
+                    setActiveDealType(firstType);
+                    setSelectedDealId(null);
+                  }}
+                  className="px-3.5 py-1.5 text-sm font-medium rounded-full transition-all"
+                  style={{
+                    backgroundColor: active ? cfg.color : 'transparent',
+                    color: active ? '#000' : 'var(--theme-text-muted)',
+                    border: active ? 'none' : '1px solid var(--theme-border-strong)',
+                  }}
+                >
+                  {cfg.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Deal type tabs */}
+        <div className="flex gap-1.5 flex-wrap">
+          {dealTypeKeys.map(typeKey => {
+            const active = effectiveDealType === typeKey;
+            return (
+              <button key={typeKey}
+                onClick={() => { setActiveDealType(typeKey); setSelectedDealId(null); }}
+                className="px-3.5 py-1.5 text-sm font-medium rounded-full transition-all"
+                style={{
+                  backgroundColor: active ? 'var(--theme-bg-active)' : 'transparent',
+                  color: active ? 'var(--theme-text-primary)' : 'var(--theme-text-muted)',
+                  border: active ? '1px solid var(--theme-border-strong)' : '1px solid var(--theme-border)',
+                }}
+              >
+                {industryCfg.dealTypes[typeKey]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Summary cards ── */}
+      <div className="px-6 pt-4 pb-0">
+        <div className="flex gap-4 mb-0">
+          {[
+            { icon: <TrendingUp className="w-4 h-4 text-[var(--theme-accent)]" />, label: 'Pipeline Value (Active)', value: fmt(String(pipelineSummary.pipelineValue)), sub: `${pipelineSummary.activeCount} active deal${pipelineSummary.activeCount !== 1 ? 's' : ''}`, warn: pipelineSummary.activeMissingPrice > 0 ? `${pipelineSummary.activeMissingPrice} missing price` : null, color: 'var(--theme-text-primary)' },
+            { icon: <Trophy className="w-4 h-4 text-emerald-500" />, label: 'Closed Won', value: fmt(String(pipelineSummary.closedWonValue)), sub: `${pipelineSummary.wonCount} won deal${pipelineSummary.wonCount !== 1 ? 's' : ''}`, warn: pipelineSummary.wonMissingPrice > 0 ? `${pipelineSummary.wonMissingPrice} missing price` : null, color: 'rgb(16 185 129)' },
+            { icon: <Scale className="w-4 h-4 text-violet-400" />, label: 'Weighted Forecast', value: fmt(String(pipelineSummary.weightedPipelineValue)), sub: 'probability-weighted active pipeline', warn: null, color: 'rgb(167 139 250)' },
+          ].map(card => (
+            <div key={card.label} className="flex-1 rounded-xl p-4" style={{ backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)' }}>
+              <div className="flex items-center gap-2 mb-2">{card.icon}<span className="text-xs font-medium uppercase tracking-wider text-[var(--theme-text-muted)]">{card.label}</span></div>
+              <div className="text-2xl font-bold" style={{ color: card.color }}>{card.value}</div>
+              <div className="flex items-center gap-3 mt-1.5">
+                <span className="text-xs text-[var(--theme-text-muted)]">{card.sub}</span>
+                {card.warn && <span className="text-xs text-amber-500">{card.warn}</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Kanban ── */}
+      <div className="px-6 py-5">
+        {isLoading ? (
+          <div className="flex items-center justify-center h-48">
+            <Loader2 className="w-8 h-8 animate-spin text-[var(--theme-accent)]" />
+          </div>
+        ) : (
+          <div className="overflow-x-auto pb-4">
+            <div className="flex gap-4" style={{ minWidth: `${stages.length * 280}px` }}>
+              {stages.map(stage => {
+                const stageDeals = dealsByStage.get(stage) || [];
+                const isWon  = stage === 'closed_won' || stage === 'closed';
+                const isLost = stage === 'closed_lost';
+                return (
+                  <div key={stage} className="flex-shrink-0 rounded-xl border border-white/[0.06] bg-[var(--theme-bg-tertiary)]" style={{ width: 270 }}>
+                    <div className="px-4 py-3 border-b border-white/[0.04] flex items-center justify-between">
+                      <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: isWon ? 'rgb(16 185 129)' : isLost ? 'rgb(239 68 68)' : 'var(--theme-text-muted)' }}>
+                        {stageLabel(stage)}
+                      </span>
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-white/[0.05] text-[var(--theme-text-dim)]">
+                        {stageDeals.length}
+                      </span>
+                    </div>
+                    <div className="p-2 space-y-2 max-h-[calc(100vh-320px)] overflow-y-auto">
+                      {stageDeals.length === 0 ? (
+                        <div className="text-center py-6 text-xs text-[var(--theme-text-dim)]">No deals</div>
+                      ) : stageDeals.map(deal => {
+                        const client = clientMap.get(deal.clientId);
+                        return (
+                          <div key={deal.id}
+                            onClick={() => setSelectedDealId(deal.id)}
+                            className="rounded-lg border border-white/[0.06] bg-[var(--theme-bg-secondary)] p-3 cursor-pointer hover:border-[#8ab4f8]/30 transition-all"
+                          >
+                            <p className="text-sm font-medium text-[var(--theme-text-primary)] truncate">{deal.title}</p>
+                            <p className="text-xs text-[var(--theme-text-muted)] truncate mt-1">{client?.name || 'Unknown client'}</p>
+                            <div className="flex items-center justify-between mt-2">
+                              <span className="text-xs font-medium text-[var(--theme-accent)]">{fmt(deal.dealValue, deal.currency)}</span>
+                              <span className="text-xs text-[var(--theme-text-dim)] flex items-center gap-1">
+                                <Clock className="w-3 h-3" />{daysSince(deal.stageChangedAt)}d
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {showCreateModal && (
+        <CreateDealModal
+          industry={effectiveIndustry}
+          dealType={effectiveDealType}
+          clients={clients as Client[]}
+          onClose={() => setShowCreateModal(false)}
+        />
+      )}
+
+      {selectedDealId && (
+        <DealDetailPanel
+          dealId={selectedDealId}
+          industry={effectiveIndustry}
+          dealType={effectiveDealType}
+          clients={clients as Client[]}
+          onClose={() => setSelectedDealId(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── Create Deal Modal ────────────────────────────────────────────────────────
+function CreateDealModal({ industry, dealType, clients, onClose }: {
+  industry: IndustryKey; dealType: string; clients: Client[]; onClose: () => void;
+}) {
+  const cfg = INDUSTRY_CONFIG[industry];
+  const [selectedType, setSelectedType] = useState(dealType);
+  const stages = cfg.stages[selectedType] ?? [];
+
+  const [form, setForm] = useState({
+    title: '', dealType: selectedType, industry,
+    stage: stages[0] ?? '',
+    clientId: '', dealValue: '', currency: 'AED', notes: '',
+  });
+
+  const createDeal = useMutation({
+    mutationFn: (data: typeof form) => apiRequest('/api/deals', { method: 'POST', body: JSON.stringify(data) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/deals'], refetchType: 'all' });
+      toast.success('Deal created');
+      onClose();
+    },
+    onError: (err: Error) => toast.error(err.message || 'Failed to create deal'),
+  });
+
+  const handleTypeChange = (t: string) => {
+    const s = cfg.stages[t]?.[0] ?? '';
+    setSelectedType(t);
+    setForm(f => ({ ...f, dealType: t, stage: s }));
+  };
+
+  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] placeholder-[var(--theme-text-dim)] focus:outline-none focus:border-[#8ab4f8]/50";
+  const label = "block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
+      <div className="w-full max-w-md rounded-xl border border-white/[0.06] bg-[var(--theme-bg-tertiary)] shadow-2xl max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.04]">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--theme-text-primary)]">New Deal</h2>
+            <p className="text-xs mt-0.5" style={{ color: cfg.color }}>{cfg.label}</p>
+          </div>
+          <button onClick={onClose} className="p-1 rounded hover:bg-white/[0.05] text-[var(--theme-text-muted)]"><X className="w-4 h-4" /></button>
+        </div>
+        <form onSubmit={e => { e.preventDefault(); if (!form.title || !form.clientId) { toast.error('Title and client are required'); return; } createDeal.mutate(form); }} className="p-5 space-y-4">
+          <div>
+            <label className={label}>Title</label>
+            <input className={input} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
+          </div>
+          <div>
+            <label className={label}>Deal Type</label>
+            <select className={input} value={selectedType} onChange={e => handleTypeChange(e.target.value)}>
+              {Object.entries(cfg.dealTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={label}>Client</label>
+            <select className={input} value={form.clientId} onChange={e => setForm(f => ({ ...f, clientId: e.target.value }))} required>
+              <option value="">Select a client</option>
+              {clients.map(c => <option key={c.id} value={c.id}>{c.name}{c.company ? ` — ${c.company}` : ''}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={label}>Deal Value</label>
+              <input className={input} type="number" value={form.dealValue} onChange={e => setForm(f => ({ ...f, dealValue: e.target.value }))} />
+            </div>
+            <div>
+              <label className={label}>Currency</label>
+              <select className={input} value={form.currency} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
+                <option>AED</option><option>USD</option><option>EUR</option><option>GBP</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className={label}>Notes</label>
+            <textarea className={input} rows={3} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
+          </div>
+          <div className="flex justify-end gap-3 pt-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium rounded-lg border border-white/[0.08] text-[var(--theme-text-muted)] hover:bg-white/[0.03]">Cancel</button>
+            <button type="submit" disabled={createDeal.isPending} className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)] hover:bg-[var(--theme-accent-hover)] disabled:opacity-50">
+              {createDeal.isPending ? 'Creating…' : 'Create Deal'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Deal Detail Panel ────────────────────────────────────────────────────────
+function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
+  dealId: string; industry: IndustryKey; dealType: string; clients: Client[]; onClose: () => void;
+}) {
+  const { user: currentUser } = useAuth();
+  const [showLostReasonModal, setShowLostReasonModal] = useState(false);
+  const [lostReason, setLostReason] = useState('');
+  const [lostNotes, setLostNotes] = useState('');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showCommissionForm, setShowCommissionForm] = useState(false);
+
+  const cfg = INDUSTRY_CONFIG[industry] ?? INDUSTRY_CONFIG.real_estate;
+
+  const { data: dealsData = [] } = useQuery<Deal[]>({
+    queryKey: ['/api/deals', industry, dealType],
+    queryFn: () => apiRequest(`/api/deals?industry=${industry}&dealType=${dealType}`),
+  });
+
+  const { data: teamUsers = [] } = useQuery<TeamUser[]>({
+    queryKey: ['/api/users'],
+    queryFn: () => apiRequest('/api/users'),
+  });
+
+  const userMap = new Map<string, TeamUser>();
+  (teamUsers as TeamUser[]).forEach(u => userMap.set(u.id, u));
+
+  const deal = (dealsData as Deal[]).find(d => d.id === dealId);
+  const dealIndustry = (deal?.industry || industry) as IndustryKey;
+  const dealCfg = INDUSTRY_CONFIG[dealIndustry] ?? cfg;
+  const activeDealType = deal?.dealType ?? dealType;
+
+  const { data: history = [] } = useQuery<StageHistoryEntry[]>({
+    queryKey: ['/api/deals', dealId, 'history'],
+    queryFn: () => apiRequest(`/api/deals/${dealId}/history`),
+    enabled: !!dealId,
+  });
+
+  const { data: allCommissions = [] } = useQuery<Commission[]>({
+    queryKey: ['/api/commissions'],
+    queryFn: () => apiRequest('/api/commissions'),
+  });
+
+  const dealCommissions = (allCommissions as Commission[]).filter(c => c.dealId === dealId);
+  const stages = dealCfg.stages[activeDealType] ?? [];
+  const client = deal ? clients.find(c => c.id === deal.clientId) : null;
+
+  const updateDeal = useMutation({
+    mutationFn: (data: Record<string, any>) => apiRequest(`/api/deals/${dealId}`, { method: 'PUT', body: JSON.stringify(data) }),
+    onSuccess: () => {
+      // Invalidate ALL deal queries across every industry/dealType tab so board updates instantly
+      queryClient.invalidateQueries({ queryKey: ['/api/deals'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['/api/deals', dealId, 'history'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['/api/commissions'], refetchType: 'all' });
+      toast.success('Deal updated');
+    },
+    onError: (err: any) => toast.error(err?.message || err?.response?.message || 'Failed to update deal'),
+  });
+
+  const deleteDeal = useMutation({
+    mutationFn: () => apiRequest(`/api/deals/${dealId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/deals'], refetchType: 'all' });
+      toast.success('Deal deleted');
+      onClose();
+    },
+    onError: (err: any) => toast.error(err?.message || 'Only administrators can delete deals'),
+  });
+
+  const isAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Organization Owner';
+  const stageLabel = (s: string) => dealCfg.stageLabels[s] ?? DEAL_STAGE_LABELS[s] ?? s;
+
+  const transitions = dealCfg.transitions[activeDealType] ?? {};
+  const currentStage = deal?.stage ?? '';
+  const allowedNext = transitions[currentStage] ?? [];
+
+  if (!deal) return (
+    <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
+      <div className="bg-[var(--theme-bg-tertiary)] rounded-xl p-8 text-center" onClick={e => e.stopPropagation()}>
+        <Loader2 className="w-8 h-8 animate-spin mx-auto text-[var(--theme-accent)]" />
+      </div>
+    </div>
+  );
+
+  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.07] text-[var(--theme-text-primary)] focus:outline-none focus:border-[#8ab4f8]/40 transition-colors";
+  const label = "block text-[11px] font-semibold text-[var(--theme-text-dim)] tracking-wide mb-1.5 uppercase";
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-start justify-end" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
+      <div className="w-full max-w-md h-full overflow-y-auto bg-[var(--theme-bg-tertiary)] border-l border-white/[0.06] shadow-2xl" onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className="sticky top-0 z-10 px-5 py-4 border-b border-white/[0.04] bg-[var(--theme-bg-tertiary)]">
+          <div className="flex items-start justify-between">
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium mb-1" style={{ color: dealCfg.color }}>{dealCfg.label} · {dealCfg.dealTypes[activeDealType] ?? activeDealType}</p>
+              <h2 className="text-base font-semibold text-[var(--theme-text-primary)] truncate">{deal.title}</h2>
+              <p className="text-sm text-[var(--theme-text-muted)] truncate mt-0.5">{client?.name ?? 'Unknown client'}</p>
+            </div>
+            <div className="flex items-center gap-1 ml-3">
+              {isAdmin && (
+                <button onClick={() => setShowDeleteConfirm(true)} className="p-1.5 rounded hover:bg-red-500/10 text-red-400 transition-colors">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+              <button onClick={onClose} className="p-1.5 rounded hover:bg-white/[0.05] text-[var(--theme-text-muted)]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {/* Stage & value summary */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl p-3.5 border border-white/[0.07] bg-[var(--theme-bg-secondary)]">
+              <p className="text-[10px] font-semibold tracking-wide text-[var(--theme-text-dim)] uppercase mb-1.5">Current Stage</p>
+              <p className="text-sm font-semibold text-[var(--theme-text-primary)] leading-tight">{stageLabel(deal.stage)}</p>
+              <p className="text-[11px] text-[var(--theme-text-dim)] mt-1">{daysSince(deal.stageChangedAt)}d in stage</p>
+            </div>
+            <div className="rounded-xl p-3.5 border border-white/[0.07] bg-[var(--theme-bg-secondary)]">
+              <p className="text-[10px] font-semibold tracking-wide text-[var(--theme-text-dim)] uppercase mb-1.5">Deal Value</p>
+              <p className="text-sm font-bold text-[var(--theme-accent)] leading-tight">{fmt(deal.dealValue, deal.currency)}</p>
+              {client?.name && <p className="text-[11px] text-[var(--theme-text-dim)] mt-1 truncate">{client.name}</p>}
+            </div>
+          </div>
+
+          {/* Move stage */}
+          {allowedNext.length > 0 && (
+            <div>
+              <label className={label}>Move to Stage</label>
+              <div className="flex flex-wrap gap-2">
+                {allowedNext.map(next => {
+                  const isLost = next === 'closed_lost';
+                  return (
+                    <button key={next}
+                      onClick={() => {
+                        if (isLost) { setShowLostReasonModal(true); return; }
+                        updateDeal.mutate({ stage: next });
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium rounded-full transition-colors"
+                      style={{
+                        backgroundColor: isLost ? 'rgba(239,68,68,0.1)' : 'rgba(138,180,248,0.1)',
+                        color: isLost ? 'rgb(239 68 68)' : 'var(--theme-accent)',
+                        border: `1px solid ${isLost ? 'rgba(239,68,68,0.3)' : 'rgba(138,180,248,0.3)'}`,
+                      }}
+                    >
+                      → {stageLabel(next)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Edit value */}
+          <div>
+            <label className={label}>Deal Value (AED)</label>
+            <div className="flex gap-2">
+              <input className={input} type="number" defaultValue={deal.dealValue ?? ''} id={`val-${dealId}`} />
+              <button
+                onClick={() => {
+                  const el = document.getElementById(`val-${dealId}`) as HTMLInputElement;
+                  updateDeal.mutate({ dealValue: el.value });
+                }}
+                className="px-3 py-2 text-xs font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)]"
+              >Save</button>
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className={label}>Notes</label>
+            <div className="flex flex-col gap-2">
+              <textarea className={input} rows={3} defaultValue={deal.notes ?? ''} id={`notes-${dealId}`} />
+              <button
+                onClick={() => {
+                  const el = document.getElementById(`notes-${dealId}`) as HTMLTextAreaElement;
+                  updateDeal.mutate({ notes: el.value });
+                }}
+                className="self-end px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)]"
+              >Save Notes</button>
+            </div>
+          </div>
+
+          {/* Assign */}
+          <div>
+            <label className={label}>Assigned To</label>
+            <select className={input} value={deal.assignedUserId ?? ''} onChange={e => updateDeal.mutate({ assignedUserId: e.target.value || null })}>
+              <option value="">Unassigned</option>
+              {(teamUsers as TeamUser[]).map(u => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
+            </select>
+          </div>
+
+          {/* Commission */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className={label}>Commissions</label>
+              <button onClick={() => setShowCommissionForm(v => !v)} className="text-xs text-[var(--theme-accent)] hover:underline">
+                {showCommissionForm ? 'Cancel' : '+ Add'}
+              </button>
+            </div>
+            {dealCommissions.length === 0 && !showCommissionForm && (
+              <p className="text-xs text-[var(--theme-text-dim)]">No commissions recorded.</p>
+            )}
+            {dealCommissions.map(c => {
+              const statusColor =
+                c.status === 'paid'       ? 'bg-emerald-500/10 text-emerald-400' :
+                c.status === 'processing' ? 'bg-blue-500/10 text-blue-400' :
+                                            'bg-white/[0.05] text-[var(--theme-text-muted)]';
+              const statusLabel =
+                c.status === 'paid'       ? '✓ Paid' :
+                c.status === 'processing' ? '⏳ Processing' :
+                                            'Expected';
+              return (
+                <div key={c.id} className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] mb-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-[var(--theme-text-primary)]">AED {parseFloat(c.totalCommission).toLocaleString()}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColor}`}>{statusLabel}</span>
+                  </div>
+                  {(c.agentShare || c.companyShare) && (
+                    <p className="text-xs text-[var(--theme-text-dim)] mt-1">
+                      {c.agentShare ? `Agent: ${c.agentShare}%` : ''}{c.agentShare && c.companyShare ? ' · ' : ''}{c.companyShare ? `Company: ${c.companyShare}%` : ''}
+                    </p>
+                  )}
+                  {c.notes && <p className="text-xs text-[var(--theme-text-dim)] mt-0.5">{c.notes}</p>}
+                  {c.status !== 'paid' && <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">Managed from Finance dashboard</p>}
+                </div>
+              );
+            })}
+            {showCommissionForm && <CommissionForm dealId={dealId} onDone={() => setShowCommissionForm(false)} canMarkPaid={['Admin','Organization Owner','Finance Manager'].includes(currentUser?.role ?? '')} />}
+          </div>
+
+          {/* Payments */}
+          {dealIndustry === 'car_rental' && deal.vehicleId && (
+            <CarRentalBalance vehicleId={deal.vehicleId} dealId={dealId} currency={deal.currency} />
+          )}
+
+          <PaymentTracker dealId={dealId} dealValue={deal.dealValue} currency={deal.currency} />
+
+          {/* RERA Legal Forms — secondary market & off-plan only */}
+          {dealIndustry === 'real_estate' && (activeDealType === 'secondary' || activeDealType === 'offplan') && (
+            <div>
+              <label className={label} style={{ color: '#f59e0b' }}>RERA Legal Forms</label>
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.04] p-4 space-y-3">
+                {/* Form A */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Form A No. <span className="text-[var(--theme-text-dim)]">(Seller listing)</span></p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="FA-XXXXX" defaultValue={deal.formANumber ?? ''} id={`faN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.formADate ?? ''} id={`faD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ formANumber: (document.getElementById(`faN-${dealId}`) as HTMLInputElement)?.value, formADate: (document.getElementById(`faD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save A</button>
+                  </div>
+                </div>
+                {/* Form B */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Form B No. <span className="text-[var(--theme-text-dim)]">(Buyer rep)</span></p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="FB-XXXXX" defaultValue={deal.formBNumber ?? ''} id={`fbN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.formBDate ?? ''} id={`fbD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ formBNumber: (document.getElementById(`fbN-${dealId}`) as HTMLInputElement)?.value, formBDate: (document.getElementById(`fbD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save B</button>
+                  </div>
+                </div>
+                {/* Form F */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Form F No. <span className="text-[var(--theme-text-dim)]">(MOU)</span></p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="FF-XXXXX" defaultValue={deal.formFNumber ?? ''} id={`ffN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.formFDate ?? ''} id={`ffD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ formFNumber: (document.getElementById(`ffN-${dealId}`) as HTMLInputElement)?.value, formFDate: (document.getElementById(`ffD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save F</button>
+                  </div>
+                </div>
+                {/* NOC */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">NOC Status</p>
+                    <select className={input} value={deal.nocStatus ?? ''} onChange={e => updateDeal.mutate({ nocStatus: e.target.value || null })}>
+                      <option value="">— select —</option>
+                      <option value="not_required">Not Required</option>
+                      <option value="pending">Pending</option>
+                      <option value="received">Received</option>
+                    </select>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">NOC Date</p>
+                    <div className="flex gap-1">
+                      <input className={input} type="date" defaultValue={deal.nocDate ?? ''} id={`nocD-${dealId}`} />
+                      <button onClick={() => updateDeal.mutate({ nocDate: (document.getElementById(`nocD-${dealId}`) as HTMLInputElement)?.value })}
+                        className="px-2 py-2 text-xs rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 whitespace-nowrap">Save</button>
+                    </div>
+                  </div>
+                </div>
+                {/* DLD Transfer */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">DLD Transfer No.</p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="DLD-XXXXX" defaultValue={deal.dldTransferNumber ?? ''} id={`dldN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.dldTransferDate ?? ''} id={`dldD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ dldTransferNumber: (document.getElementById(`dldN-${dealId}`) as HTMLInputElement)?.value, dldTransferDate: (document.getElementById(`dldD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save DLD</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Ejari — real estate rental only, shown independently */}
+          {dealIndustry === 'real_estate' && activeDealType === 'rental' && (
+            <div>
+              <label className={label} style={{ color: '#f59e0b' }}>Ejari Registration</label>
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.04] p-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Ejari No.</p>
+                    <div className="flex gap-1">
+                      <input className={input} placeholder="EJ-XXXXX" defaultValue={deal.ejariNumber ?? ''} id={`ejN-${dealId}`} />
+                      <input className={input} type="date" defaultValue={deal.ejariDate ?? ''} id={`ejD-${dealId}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={() => updateDeal.mutate({ ejariNumber: (document.getElementById(`ejN-${dealId}`) as HTMLInputElement)?.value, ejariDate: (document.getElementById(`ejD-${dealId}`) as HTMLInputElement)?.value })}
+                      className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">Save Ejari</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Stage history */}
+          {(history as StageHistoryEntry[]).length > 0 && (
+            <div>
+              <label className={label}>Stage History</label>
+              <div className="space-y-2">
+                {(history as StageHistoryEntry[]).map(h => (
+                  <div key={h.id} className="flex items-start gap-2 text-xs text-[var(--theme-text-muted)]">
+                    <History className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                    <span>{h.fromStage ? `${stageLabel(h.fromStage)} → ` : ''}<span className="text-[var(--theme-text-primary)]">{stageLabel(h.toStage)}</span></span>
+                    <span className="ml-auto text-[var(--theme-text-dim)] whitespace-nowrap">{new Date(h.createdAt).toLocaleDateString()}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Lost reason modal */}
+        {showLostReasonModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+            <div className="w-full max-w-sm rounded-xl bg-[var(--theme-bg-tertiary)] border border-white/[0.06] p-5 space-y-4">
+              <h3 className="text-sm font-semibold text-[var(--theme-text-primary)]">Mark as Lost</h3>
+              <div>
+                <label className={label}>Reason</label>
+                <select className={input} value={lostReason} onChange={e => setLostReason(e.target.value)}>
+                  <option value="">Select reason</option>
+                  {Object.entries(LOST_REASON_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={label}>Notes</label>
+                <textarea className={input} rows={3} value={lostNotes} onChange={e => setLostNotes(e.target.value)} />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <button onClick={() => setShowLostReasonModal(false)} className="px-3 py-1.5 text-xs rounded-lg border border-white/[0.08] text-[var(--theme-text-muted)]">Cancel</button>
+                <button
+                  onClick={() => { updateDeal.mutate({ stage: 'closed_lost', lostReason, lostNotes }); setShowLostReasonModal(false); }}
+                  className="px-3 py-1.5 text-xs rounded-lg bg-red-500 text-white"
+                >Confirm Lost</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete confirm */}
+        {showDeleteConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+            <div className="w-full max-w-sm rounded-xl bg-[var(--theme-bg-tertiary)] border border-white/[0.06] p-5 space-y-4">
+              <h3 className="text-sm font-semibold text-[var(--theme-text-primary)]">Delete Deal?</h3>
+              <p className="text-sm text-[var(--theme-text-muted)]">This will permanently remove the deal and its stage history.</p>
+              <div className="flex gap-2 justify-end">
+                <button onClick={() => setShowDeleteConfirm(false)} className="px-3 py-1.5 text-xs rounded-lg border border-white/[0.08] text-[var(--theme-text-muted)]">Cancel</button>
+                <button onClick={() => deleteDeal.mutate()} disabled={deleteDeal.isPending} className="px-3 py-1.5 text-xs rounded-lg bg-red-500 text-white disabled:opacity-50">
+                  {deleteDeal.isPending ? 'Deleting…' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Car Rental Balance Sheet ─────────────────────────────────────────────────
+interface VehicleBalance {
+  vehicle: {
+    id: string; make: string; model: string; plateNumber: string;
+    securityDeposit?: string; mileageLimit?: number; mileageStart?: number;
+    mileageReturn?: number; overageRatePerKm?: string;
+  };
+  fines: { id: string; fineType: string; amount: string; description?: string; fineDate?: string; status: string; notes?: string; }[];
+  payments: { id: string; amount: string; status: string; paidAt?: string; period?: string; paymentMethod?: string; }[];
+}
+
+function CarRentalBalance({ vehicleId, dealId, currency }: { vehicleId: string; dealId: string; currency?: string }) {
+  const cur = currency || 'AED';
+  const [showAddFine, setShowAddFine] = useState(false);
+  const [fineForm, setFineForm] = useState({ fineType: 'traffic', amount: '', description: '', fineDate: new Date().toISOString().slice(0, 10), notes: '' });
+
+  const { data: bal, isLoading } = useQuery<VehicleBalance>({
+    queryKey: ['/api/deals', dealId, 'car-rental-balance'],
+    queryFn: () => apiRequest(`/api/deals/${dealId}/car-rental-balance`),
+    enabled: !!dealId && !!vehicleId,
+  });
+
+  const addFine = useMutation({
+    mutationFn: (data: any) => apiRequest(`/api/vehicles/${vehicleId}/fines`, { method: 'POST', body: JSON.stringify(data) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/deals', dealId, 'car-rental-balance'] }); toast.success('Fine recorded'); setShowAddFine(false); setFineForm({ fineType: 'traffic', amount: '', description: '', fineDate: new Date().toISOString().slice(0, 10), notes: '' }); },
+    onError: (e: Error) => toast.error(e.message || 'Failed to record fine'),
+  });
+
+  const markFinePaid = useMutation({
+    mutationFn: (fineId: string) => apiRequest(`/api/vehicle-fines/${fineId}`, { method: 'PUT', body: JSON.stringify({ status: 'paid', paidDate: new Date().toISOString().slice(0, 10) }) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/deals', dealId, 'car-rental-balance'] }); toast.success('Fine marked paid'); },
+  });
+
+  const fmtAmt = (v?: string | number) => {
+    if (v === undefined || v === null) return '—';
+    const n = parseFloat(String(v));
+    if (isNaN(n)) return '—';
+    return `${cur} ${n.toLocaleString('en-AE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  };
+
+  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-primary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[var(--theme-accent)]/50";
+
+  if (isLoading) return <div className="flex justify-center py-3"><Loader2 className="w-4 h-4 animate-spin text-[var(--theme-accent)]" /></div>;
+  if (!bal) return null;
+
+  const deposit = parseFloat(bal.vehicle.securityDeposit || '0');
+  const pendingFinesTotal = bal.fines.filter(f => f.status === 'pending').reduce((s, f) => s + parseFloat(f.amount || '0'), 0);
+  const paidFinesTotal = bal.fines.filter(f => f.status === 'paid').reduce((s, f) => s + parseFloat(f.amount || '0'), 0);
+
+  // Mileage overage
+  const mileageUsed = (bal.vehicle.mileageReturn != null && bal.vehicle.mileageStart != null)
+    ? bal.vehicle.mileageReturn - bal.vehicle.mileageStart : null;
+  const mileageOverage = (mileageUsed != null && bal.vehicle.mileageLimit != null)
+    ? Math.max(0, mileageUsed - bal.vehicle.mileageLimit) : 0;
+  const overageRate = parseFloat(bal.vehicle.overageRatePerKm || '1');
+  const overageAmt = mileageOverage * overageRate;
+
+  // Balance calculation
+  const totalCharges = pendingFinesTotal + overageAmt;
+  const depositRemaining = Math.max(0, deposit - totalCharges);
+  const amountOwed = Math.max(0, totalCharges - deposit);
+
+  const fineTypeLabel: Record<string, string> = { salik: 'Salik', traffic: 'Traffic Fine', parking: 'Parking', mileage_overage: 'Mileage Overage', other: 'Other' };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">
+          <span className="flex items-center gap-1.5"><Scale className="w-3.5 h-3.5" />Deposit & Charges</span>
+        </label>
+        <button onClick={() => setShowAddFine(v => !v)} className="text-xs text-[var(--theme-accent)] hover:underline">
+          {showAddFine ? 'Cancel' : '+ Add Fine'}
+        </button>
+      </div>
+
+      {/* Balance summary */}
+      <div className="rounded-lg border border-white/[0.06] bg-[var(--theme-bg-secondary)] p-3 mb-3 space-y-2">
+        <div className="flex justify-between text-xs">
+          <span className="text-[var(--theme-text-muted)]">Security Deposit Held</span>
+          <span className="text-emerald-400 font-medium">{fmtAmt(deposit)}</span>
+        </div>
+        {pendingFinesTotal > 0 && (
+          <div className="flex justify-between text-xs">
+            <span className="text-[var(--theme-text-muted)]">Pending Fines</span>
+            <span className="text-red-400 font-medium">− {fmtAmt(pendingFinesTotal)}</span>
+          </div>
+        )}
+        {overageAmt > 0 && (
+          <div className="flex justify-between text-xs">
+            <span className="text-[var(--theme-text-muted)]">Mileage Overage ({mileageOverage} km × {fmtAmt(overageRate)}/km)</span>
+            <span className="text-orange-400 font-medium">− {fmtAmt(overageAmt)}</span>
+          </div>
+        )}
+        <div className="border-t border-white/[0.06] pt-2 flex justify-between text-xs font-semibold">
+          {amountOwed > 0 ? (
+            <>
+              <span className="text-red-400">Client Owes (over deposit)</span>
+              <span className="text-red-400">{fmtAmt(amountOwed)}</span>
+            </>
+          ) : (
+            <>
+              <span className="text-[var(--theme-text-muted)]">Deposit Refundable</span>
+              <span className="text-emerald-400">{fmtAmt(depositRemaining)}</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Mileage bar */}
+      {bal.vehicle.mileageLimit != null && bal.vehicle.mileageStart != null && (
+        <div className="rounded-lg border border-white/[0.06] bg-[var(--theme-bg-secondary)] p-3 mb-3">
+          <div className="flex justify-between text-xs text-[var(--theme-text-muted)] mb-1.5">
+            <span>Mileage Used</span>
+            <span>{mileageUsed != null ? mileageUsed : '?'} / {bal.vehicle.mileageLimit} km allowed</span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${mileageOverage > 0 ? 'bg-red-500' : 'bg-emerald-500'}`}
+              style={{ width: `${Math.min(100, mileageUsed != null ? (mileageUsed / bal.vehicle.mileageLimit!) * 100 : 0)}%` }}
+            />
+          </div>
+          {mileageOverage > 0 && (
+            <p className="text-[10px] text-red-400 mt-1">{mileageOverage} km over limit · {fmtAmt(overageAmt)} owed</p>
+          )}
+        </div>
+      )}
+
+      {/* Add fine form */}
+      {showAddFine && (
+        <div className="rounded-lg border border-white/[0.08] p-3 bg-[var(--theme-bg-secondary)] space-y-2 mb-3">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[10px] text-[var(--theme-text-dim)] mb-1">Type</label>
+              <select className={input} value={fineForm.fineType} onChange={e => setFineForm(f => ({ ...f, fineType: e.target.value }))}>
+                <option value="salik">Salik</option>
+                <option value="traffic">Traffic Fine</option>
+                <option value="parking">Parking</option>
+                <option value="mileage_overage">Mileage Overage</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] text-[var(--theme-text-dim)] mb-1">Amount (AED)</label>
+              <input className={input} type="number" placeholder="0.00" value={fineForm.amount} onChange={e => setFineForm(f => ({ ...f, amount: e.target.value }))} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[10px] text-[var(--theme-text-dim)] mb-1">Date</label>
+              <input className={input} type="date" value={fineForm.fineDate} onChange={e => setFineForm(f => ({ ...f, fineDate: e.target.value }))} />
+            </div>
+            <div>
+              <label className="block text-[10px] text-[var(--theme-text-dim)] mb-1">Description</label>
+              <input className={input} placeholder="Optional details" value={fineForm.description} onChange={e => setFineForm(f => ({ ...f, description: e.target.value }))} />
+            </div>
+          </div>
+          <button
+            onClick={() => addFine.mutate({ ...fineForm, organizationId: undefined })}
+            disabled={addFine.isPending || !fineForm.amount}
+            className="w-full py-2 text-xs font-medium rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 disabled:opacity-50"
+          >{addFine.isPending ? 'Saving…' : '+ Record Fine'}</button>
+        </div>
+      )}
+
+      {/* Fines list */}
+      {bal.fines.length > 0 && (
+        <div className="space-y-2">
+          {bal.fines.map(f => (
+            <div key={f.id} className="rounded-lg border border-white/[0.06] bg-[var(--theme-bg-secondary)] p-2.5 flex items-center justify-between gap-2">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${f.status === 'paid' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                    {f.status === 'paid' ? '✓ Paid' : 'Pending'}
+                  </span>
+                  <span className="text-xs text-[var(--theme-text-muted)]">{fineTypeLabel[f.fineType] ?? f.fineType}</span>
+                  {f.fineDate && <span className="text-[10px] text-[var(--theme-text-dim)]">{f.fineDate}</span>}
+                </div>
+                {f.description && <p className="text-[10px] text-[var(--theme-text-dim)] truncate">{f.description}</p>}
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <span className={`text-xs font-semibold ${f.status === 'paid' ? 'text-[var(--theme-text-dim)]' : 'text-red-400'}`}>{fmtAmt(f.amount)}</span>
+                {f.status === 'pending' && (
+                  <button onClick={() => markFinePaid.mutate(f.id)} className="text-[10px] text-emerald-400 hover:underline whitespace-nowrap">Mark Paid</button>
+                )}
+              </div>
+            </div>
+          ))}
+          {paidFinesTotal > 0 && (
+            <p className="text-[10px] text-[var(--theme-text-dim)] text-right">Paid fines: {fmtAmt(paidFinesTotal)}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Payment Tracker ──────────────────────────────────────────────────────────
+interface Payment {
+  id: string; dealId?: string; vehicleId?: string; clientId?: string;
+  amount: string; currency?: string; dueDate: string; paidAt?: string;
+  status: string; paymentMethod?: string; period?: string; notes?: string;
+}
+
+function PaymentTracker({ dealId, dealValue, currency }: { dealId: string; dealValue?: string; currency?: string }) {
+  const cur = currency || 'AED';
+  const totalContract = dealValue ? parseFloat(dealValue) : 0;
+
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ amount: '', paidAt: new Date().toISOString().slice(0, 10), paymentMethod: 'bank_transfer', period: '', notes: '' });
+
+  const { data: payments = [] } = useQuery<Payment[]>({
+    queryKey: ['/api/rental-payments', dealId],
+    queryFn: () => apiRequest(`/api/rental-payments?dealId=${dealId}`),
+    enabled: !!dealId,
+  });
+
+  const totalPaid = (payments as Payment[]).reduce((s, p) => s + (p.status === 'paid' ? parseFloat(p.amount || '0') : 0), 0);
+  const outstanding = Math.max(0, totalContract - totalPaid);
+
+  const addPayment = useMutation({
+    mutationFn: (data: any) => apiRequest('/api/rental-payments', { method: 'POST', body: JSON.stringify({ ...data, dealId, status: 'paid' }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/rental-payments', dealId] });
+      toast.success('Payment recorded');
+      setShowForm(false);
+      setForm({ amount: '', paidAt: new Date().toISOString().slice(0, 10), paymentMethod: 'bank_transfer', period: '', notes: '' });
+    },
+    onError: (e: Error) => toast.error(e.message || 'Failed to record payment'),
+  });
+
+  const deletePayment = useMutation({
+    mutationFn: (id: string) => apiRequest(`/api/rental-payments/${id}`, { method: 'DELETE' }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/rental-payments', dealId] }); toast.success('Payment removed'); },
+  });
+
+  const fmtAmt = (v: string | number) => {
+    const n = parseFloat(String(v));
+    if (isNaN(n)) return '—';
+    return `${cur} ${n.toLocaleString('en-AE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  };
+
+  const methodLabel: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank Transfer', card: 'Card', cheque: 'Cheque' };
+  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-primary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[var(--theme-accent)]/50";
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">
+          <span className="flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5" />Payments Received</span>
+        </label>
+        <button onClick={() => setShowForm(v => !v)} className="text-xs text-[var(--theme-accent)] hover:underline">
+          {showForm ? 'Cancel' : '+ Add Payment'}
+        </button>
+      </div>
+
+      {/* Summary bar */}
+      {totalContract > 0 && (
+        <div className="grid grid-cols-3 gap-2 mb-3">
+          <div className="rounded-lg p-2.5 border border-white/[0.06] bg-[var(--theme-bg-secondary)] text-center">
+            <p className="text-[10px] text-[var(--theme-text-dim)] mb-0.5">Contract</p>
+            <p className="text-xs font-semibold text-[var(--theme-text-primary)]">{fmtAmt(totalContract)}</p>
+          </div>
+          <div className="rounded-lg p-2.5 border border-emerald-500/20 bg-emerald-500/[0.05] text-center">
+            <p className="text-[10px] text-emerald-400 mb-0.5">Paid</p>
+            <p className="text-xs font-semibold text-emerald-400">{fmtAmt(totalPaid)}</p>
+          </div>
+          <div className={`rounded-lg p-2.5 border text-center ${outstanding > 0 ? 'border-amber-500/20 bg-amber-500/[0.05]' : 'border-emerald-500/20 bg-emerald-500/[0.05]'}`}>
+            <p className={`text-[10px] mb-0.5 ${outstanding > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>Outstanding</p>
+            <p className={`text-xs font-semibold ${outstanding > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>{outstanding === 0 ? '✓ Settled' : fmtAmt(outstanding)}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Payment list */}
+      {(payments as Payment[]).length === 0 && !showForm && (
+        <p className="text-xs text-[var(--theme-text-dim)]">No payments recorded yet.</p>
+      )}
+      <div className="space-y-2 mb-2">
+        {(payments as Payment[]).map(p => (
+          <div key={p.id} className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-semibold text-emerald-400">{fmtAmt(p.amount)}</p>
+                <p className="text-xs text-[var(--theme-text-muted)]">
+                  {p.paidAt ? new Date(p.paidAt).toLocaleDateString('en-AE', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                  {p.paymentMethod ? ` · ${methodLabel[p.paymentMethod] ?? p.paymentMethod}` : ''}
+                  {p.period ? ` · ${p.period}` : ''}
+                </p>
+                {p.notes && <p className="text-xs text-[var(--theme-text-dim)] mt-0.5">{p.notes}</p>}
+              </div>
+            </div>
+            <button onClick={() => deletePayment.mutate(p.id)} className="p-1 rounded hover:bg-red-500/10 text-red-400/60 hover:text-red-400 transition-colors shrink-0">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Add payment form */}
+      {showForm && (
+        <div className="rounded-lg border border-white/[0.08] p-4 bg-[var(--theme-bg-secondary)] space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Amount ({cur})</label>
+              <input className={input} type="number" placeholder="0.00" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Date Received</label>
+              <input className={input} type="date" value={form.paidAt} onChange={e => setForm(f => ({ ...f, paidAt: e.target.value }))} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Method</label>
+              <select className={input} value={form.paymentMethod} onChange={e => setForm(f => ({ ...f, paymentMethod: e.target.value }))}>
+                <option value="cash">Cash</option>
+                <option value="bank_transfer">Bank Transfer</option>
+                <option value="card">Card</option>
+                <option value="cheque">Cheque</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Period (optional)</label>
+              <input className={input} placeholder="e.g. Jan 2026" value={form.period} onChange={e => setForm(f => ({ ...f, period: e.target.value }))} />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5">Notes (optional)</label>
+            <input className={input} placeholder="Reference, cheque no., etc." value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
+          </div>
+          <button
+            onClick={() => addPayment.mutate({ ...form, dueDate: form.paidAt })}
+            disabled={addPayment.isPending || !form.amount}
+            className="w-full py-2 text-sm font-medium rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 disabled:opacity-50 transition-colors"
+          >
+            {addPayment.isPending ? 'Saving…' : '✓ Record Payment'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Commission Form ──────────────────────────────────────────────────────────
+function CommissionForm({ dealId, onDone, canMarkPaid = false }: { dealId: string; onDone: () => void; canMarkPaid?: boolean }) {
+  const [agentType, setAgentType] = useState<'internal' | 'external'>('internal');
+  const [form, setForm] = useState({ dealId, totalCommission: '', companyShare: '', agentShare: '', referralShare: '', status: 'expected', notes: '', externalAgentId: '' });
+
+  const { data: externalAgentsList = [] } = useQuery<any[]>({
+    queryKey: ['/api/external-agents'],
+    queryFn: () => fetch('/api/external-agents', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()),
+  });
+
+  const create = useMutation({
+    mutationFn: (data: any) => apiRequest('/api/commissions', { method: 'POST', body: JSON.stringify(data) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/commissions'] }); toast.success('Commission added'); onDone(); },
+    onError: (err: Error) => toast.error(err.message || 'Failed to add commission'),
+  });
+
+  const handleSave = () => {
+    const payload: any = { ...form };
+    if (agentType === 'internal') payload.externalAgentId = null;
+    create.mutate(payload);
+  };
+
+  const input = "w-full py-2 px-3 text-sm rounded-lg bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-primary)] focus:outline-none focus:border-[#8ab4f8]/50";
+  const label = "block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider mb-1.5";
+  return (
+    <div className="rounded-lg border border-white/[0.08] p-4 bg-[var(--theme-bg-secondary)] space-y-3">
+
+      {/* Agent type toggle */}
+      <div>
+        <label className={label}>Agent / Rep Type</label>
+        <div className="flex gap-2">
+          {(['internal', 'external'] as const).map(t => (
+            <button key={t} type="button" onClick={() => { setAgentType(t); setForm(f => ({ ...f, externalAgentId: '' })); }}
+              className={`flex-1 py-1.5 text-xs font-semibold rounded-md border transition-all ${agentType === t ? 'border-[var(--theme-accent)] bg-[var(--theme-accent)]/15 text-[var(--theme-accent)]' : 'border-white/[0.08] text-[var(--theme-text-dim)]'}`}>
+              {t === 'internal' ? 'Internal Team Member' : 'External Agent / Broker'}
+            </button>
+          ))}
+        </div>
+        {agentType === 'external' && (
+          <div className="mt-2">
+            <select className={input} value={form.externalAgentId} onChange={e => setForm(f => ({ ...f, externalAgentId: e.target.value }))}>
+              <option value="">— Select external agent —</option>
+              {externalAgentsList.map((a: any) => (
+                <option key={a.id} value={a.id}>{a.name}{a.company ? ` (${a.company})` : ''}</option>
+              ))}
+            </select>
+            {externalAgentsList.length === 0 && (
+              <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">No external agents yet — add them in the Finance tab → External Agents.</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div><label className={label}>Total Commission (AED)</label><input className={input} type="number" value={form.totalCommission} onChange={e => setForm(f => ({ ...f, totalCommission: e.target.value }))} /></div>
+        <div><label className={label}>Status</label>
+          <select className={input} value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+            <option value="expected">Expected</option>
+            <option value="processing">Processing</option>
+            {canMarkPaid && <option value="paid">Paid</option>}
+          </select>
+          {!canMarkPaid && <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">Finance Manager or Admin can mark as Processing / Paid from the Finance tab.</p>}
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <div><label className={label}>Company %</label><input className={input} type="number" value={form.companyShare} onChange={e => setForm(f => ({ ...f, companyShare: e.target.value }))} /></div>
+        <div><label className={label}>Agent %</label><input className={input} type="number" value={form.agentShare} onChange={e => setForm(f => ({ ...f, agentShare: e.target.value }))} /></div>
+        <div><label className={label}>Referral %</label><input className={input} type="number" value={form.referralShare} onChange={e => setForm(f => ({ ...f, referralShare: e.target.value }))} /></div>
+      </div>
+      <div><label className={label}>Notes</label><input className={input} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
+      <button onClick={handleSave} disabled={create.isPending || !form.totalCommission} className="w-full py-2 text-sm font-medium rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)] disabled:opacity-50">
+        {create.isPending ? 'Saving…' : 'Save Commission'}
+      </button>
+    </div>
+  );
+}
