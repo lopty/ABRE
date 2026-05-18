@@ -544,13 +544,13 @@ const Reports: React.FC = () => {
 
   const dealStages = useMemo(() => {
     const seen = new Set<string>();
-    (allDeals as any[]).forEach((d: any) => { if (d.stage) seen.add(d.stage); });
+    (allDeals as any[] || []).forEach((d: any) => { if (d.stage) seen.add(d.stage); });
     return Array.from(seen);
   }, [allDeals]);
 
   const dealTypes = useMemo(() => {
     const seen = new Set<string>();
-    (allDeals as any[]).forEach((d: any) => { if (d.dealType) seen.add(d.dealType); });
+    (allDeals as any[] || []).forEach((d: any) => { if (d.dealType) seen.add(d.dealType); });
     return Array.from(seen);
   }, [allDeals]);
 
