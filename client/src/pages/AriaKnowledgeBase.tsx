@@ -1461,6 +1461,8 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
   const [rentalCheques, setRentalCheques] = useState<RentalCheque[]>(editItem?.rentalCheques || []);
   const [propInventory, setPropInventory] = useState<PropertyInventoryItem[]>(editItem?.propertyInventoryList || []);
   const [clientTagFilter, setClientTagFilter] = useState<'all' | 'landlord' | 'developer'>('all');
+  const [clientSearch, setClientSearch] = useState('');
+  const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
 
   const { data: clientsList = [] } = useQuery({
     queryKey: ['/api/crm/clients'],
@@ -1471,11 +1473,19 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
   });
 
   const filteredClientsList = (clientsList as any[]).filter((c: any) => {
-    if (clientTagFilter === 'all') return true;
-    const tags: string[] = (c.tags || []).map((t: string) => t.toLowerCase());
-    const contactType: string = (c.contactType || '').toLowerCase();
-    return tags.includes(clientTagFilter) || contactType === clientTagFilter;
+    if (clientTagFilter !== 'all') {
+      const tags: string[] = (c.tags || []).map((t: string) => t.toLowerCase());
+      const contactType: string = (c.contactType || '').toLowerCase();
+      if (!tags.includes(clientTagFilter) && contactType !== clientTagFilter) return false;
+    }
+    if (clientSearch.trim()) {
+      const q = clientSearch.toLowerCase();
+      return (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q) || (c.company || '').toLowerCase().includes(q);
+    }
+    return true;
   });
+
+  const selectedClient = (clientsList as any[]).find((c: any) => c.id === form.clientId);
 
   const { data: teamMembers = [] } = useQuery({
     queryKey: ['/api/users/team-members'],
@@ -1687,7 +1697,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                 <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Landlord / Owner</label>
                 <div className="flex gap-1">
                   {(['all', 'landlord', 'developer'] as const).map(f => (
-                    <button key={f} type="button" onClick={() => setClientTagFilter(f)}
+                    <button key={f} type="button" onClick={() => { setClientTagFilter(f); setClientSearch(''); }}
                       className="text-[10px] px-2 py-0.5 rounded-full transition-colors"
                       style={{
                         background: clientTagFilter === f ? 'rgba(138,180,248,0.2)' : 'rgba(255,255,255,0.05)',
@@ -1698,16 +1708,64 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                   ))}
                 </div>
               </div>
+              {/* Searchable combobox */}
               <div className="relative">
-                <select value={form.clientId} onChange={e => updateField('clientId', e.target.value)} className={`${inputClass} appearance-none cursor-pointer`}>
-                  <option value="">— None —</option>
-                  {filteredClientsList.map((c: any) => (
-                    <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}{c.contactType && c.contactType !== 'client' ? ` [${c.contactType}]` : ''}</option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-[var(--theme-text-muted)]" />
+                <input
+                  type="text"
+                  value={clientDropdownOpen ? clientSearch : (selectedClient ? selectedClient.name : '')}
+                  onChange={e => { setClientSearch(e.target.value); setClientDropdownOpen(true); }}
+                  onFocus={() => { setClientDropdownOpen(true); setClientSearch(''); }}
+                  onBlur={() => setTimeout(() => setClientDropdownOpen(false), 150)}
+                  placeholder="Search by name or phone…"
+                  className={inputClass}
+                  autoComplete="off"
+                />
+                {form.clientId && !clientDropdownOpen && (
+                  <button
+                    type="button"
+                    onClick={() => { updateField('clientId', ''); setClientSearch(''); }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--theme-text-dim)] hover:text-red-400 transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {clientDropdownOpen && (
+                  <div className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto rounded-lg border border-white/[0.1] shadow-xl"
+                    style={{ background: 'var(--theme-bg-tertiary)' }}>
+                    <div
+                      className="px-3 py-2 text-xs text-[var(--theme-text-dim)] cursor-pointer hover:bg-white/[0.05]"
+                      onMouseDown={() => { updateField('clientId', ''); setClientSearch(''); setClientDropdownOpen(false); }}
+                    >
+                      — None —
+                    </div>
+                    {filteredClientsList.length === 0 ? (
+                      <div className="px-3 py-3 text-xs text-[var(--theme-text-dim)] text-center">
+                        {clientSearch ? `No results for "${clientSearch}"` : clientTagFilter !== 'all' ? `No ${clientTagFilter}s found — tag contacts in CRM first` : 'No contacts found'}
+                      </div>
+                    ) : (
+                      filteredClientsList.map((c: any) => (
+                        <div
+                          key={c.id}
+                          onMouseDown={() => { updateField('clientId', c.id); setClientSearch(''); setClientDropdownOpen(false); }}
+                          className="px-3 py-2 cursor-pointer hover:bg-white/[0.05] flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm text-[var(--theme-text-primary)] truncate">{c.name}</p>
+                            {c.phone && <p className="text-[11px] text-[var(--theme-text-dim)] truncate">{c.phone}</p>}
+                          </div>
+                          {c.contactType && c.contactType !== 'client' && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full flex-shrink-0"
+                              style={{ background: 'rgba(138,180,248,0.1)', color: '#8ab4f8' }}>
+                              {c.contactType}
+                            </span>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
-              {filteredClientsList.length === 0 && clientTagFilter !== 'all' && (
+              {filteredClientsList.length === 0 && clientTagFilter !== 'all' && !clientDropdownOpen && (
                 <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">
                   No {clientTagFilter}s found. Tag contacts in CRM or set Contact Type to "{clientTagFilter}".
                 </p>
