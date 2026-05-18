@@ -14165,30 +14165,110 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.post('/api/rental-payments', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
+      const body = req.body;
+
+      // Validate required fields
+      if (!body.amount) {
+        return res.status(400).json({ message: 'amount is required' });
+      }
+      if (!body.dueDate && !body.paidAt) {
+        return res.status(400).json({ message: 'dueDate is required' });
+      }
+
+      // Parse amount — must be a valid number
+      const parsedAmount = parseFloat(String(body.amount));
+      if (isNaN(parsedAmount) || parsedAmount <= 0) {
+        return res.status(400).json({ message: 'amount must be a valid positive number' });
+      }
+
+      // Parse dates safely — accept ISO (YYYY-MM-DD), DD/MM/YYYY, or MM/DD/YYYY
+      const parseDate = (val: string | undefined | null): Date | null => {
+        if (!val) return null;
+        const s = String(val).trim();
+        if (!s) return null;
+        // Already ISO
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+          const d = new Date(s);
+          return isNaN(d.getTime()) ? null : d;
+        }
+        // DD/MM/YYYY
+        const ddmm = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (ddmm) {
+          const d = new Date(`${ddmm[3]}-${ddmm[2].padStart(2,'0')}-${ddmm[1].padStart(2,'0')}`);
+          return isNaN(d.getTime()) ? null : d;
+        }
+        // Fallback
+        const d = new Date(s);
+        return isNaN(d.getTime()) ? null : d;
+      };
+
+      const dueDateParsed = parseDate(body.dueDate || body.paidAt);
+      if (!dueDateParsed) {
+        return res.status(400).json({ message: 'Invalid dueDate — use YYYY-MM-DD format' });
+      }
+      const paidAtParsed = parseDate(body.paidAt);
+
       const [payment] = await db.insert(rentalPayments).values({
-        ...req.body,
         organizationId: user.organizationId,
+        dealId: body.dealId || null,
+        vehicleId: body.vehicleId || null,
+        clientId: body.clientId || null,
+        amount: String(parsedAmount),
+        currency: body.currency || 'AED',
+        dueDate: dueDateParsed,
+        paidAt: paidAtParsed,
+        status: body.status || 'paid',
+        paymentMethod: body.paymentMethod || null,
+        period: body.period || null,
+        notes: body.notes || null,
       }).returning();
+
       res.status(201).json(payment);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Create rental payment error:', error);
-      res.status(500).json({ message: 'Failed to create rental payment' });
+      res.status(500).json({ message: 'Failed to create rental payment', detail: error?.message });
     }
   });
 
   app.put('/api/rental-payments/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { id, organizationId, createdAt, ...updateData } = req.body;
+      const { id, organizationId, createdAt, ...body } = req.body;
+
+      const parseDate = (val: string | undefined | null): Date | null => {
+        if (!val) return null;
+        const s = String(val).trim();
+        if (!s) return null;
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+          const d = new Date(s); return isNaN(d.getTime()) ? null : d;
+        }
+        const ddmm = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (ddmm) {
+          const d = new Date(`${ddmm[3]}-${ddmm[2].padStart(2,'0')}-${ddmm[1].padStart(2,'0')}`);
+          return isNaN(d.getTime()) ? null : d;
+        }
+        const d = new Date(s); return isNaN(d.getTime()) ? null : d;
+      };
+
+      const updateData: any = { updatedAt: new Date() };
+      if (body.amount !== undefined) updateData.amount = String(parseFloat(String(body.amount)) || 0);
+      if (body.currency !== undefined) updateData.currency = body.currency;
+      if (body.dueDate !== undefined) updateData.dueDate = parseDate(body.dueDate);
+      if (body.paidAt !== undefined) updateData.paidAt = parseDate(body.paidAt);
+      if (body.status !== undefined) updateData.status = body.status;
+      if (body.paymentMethod !== undefined) updateData.paymentMethod = body.paymentMethod || null;
+      if (body.period !== undefined) updateData.period = body.period || null;
+      if (body.notes !== undefined) updateData.notes = body.notes || null;
+
       const [payment] = await db.update(rentalPayments)
-        .set({ ...updateData, updatedAt: new Date() })
+        .set(updateData)
         .where(and(eq(rentalPayments.id, req.params.id), eq(rentalPayments.organizationId, user.organizationId)))
         .returning();
       if (!payment) return res.status(404).json({ message: 'Payment not found' });
       res.json(payment);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Update rental payment error:', error);
-      res.status(500).json({ message: 'Failed to update rental payment' });
+      res.status(500).json({ message: 'Failed to update rental payment', detail: error?.message });
     }
   });
 
