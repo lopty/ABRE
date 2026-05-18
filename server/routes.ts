@@ -7746,33 +7746,30 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (!contentType.startsWith('image/')) {
         return res.status(400).json({ message: 'Only image files are allowed' });
       }
-
       const base64Data = fileData.replace(/^data:image\/[^;]+;base64,/, '');
       const buffer = Buffer.from(base64Data, 'base64');
       if (buffer.length > 10 * 1024 * 1024) {
         return res.status(400).json({ message: 'Image exceeds 10MB limit' });
       }
-
       const ext = fileName.split('.').pop()?.toLowerCase() || contentType.split('/')[1] || 'png';
       const imageId = crypto.randomUUID();
       const savedName = `${imageId}.${ext}`;
       const saveDir = path.join(process.cwd(), 'client', 'public', 'email-images');
       if (!fs.existsSync(saveDir)) fs.mkdirSync(saveDir, { recursive: true });
       fs.writeFileSync(path.join(saveDir, savedName), buffer);
-
-      // Build absolute public URL.
-      // On Render/production: set APP_URL env var to your public domain, e.g. https://myapp.onrender.com
-      // On Replit: REPLIT_DEV_DOMAIN is auto-set.
-      // x-forwarded-proto may be comma-separated (e.g. "https,http") — always take the first value.
+      // Build absolute public URL — APP_URL env var must include https:// prefix
+      // e.g. APP_URL=https://panel.albaselrealestate.ae
       let publicUrl: string;
       if (process.env.APP_URL) {
-        publicUrl = `${process.env.APP_URL.replace(/\/$/, '')}/email-images/${savedName}`;
+        const base = process.env.APP_URL.replace(/\/$/, '');
+        // Ensure https:// prefix is present
+        const baseWithProto = base.startsWith('http') ? base : `https://${base}`;
+        publicUrl = `${baseWithProto}/email-images/${savedName}`;
       } else {
         const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || 'https';
         const host = process.env.REPLIT_DEV_DOMAIN || req.headers.host;
         publicUrl = `${proto}://${host}/email-images/${savedName}`;
       }
-
       res.json({ url: publicUrl });
     } catch (error: any) {
       console.error('Email image upload error:', error);
@@ -7828,9 +7825,16 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       const saveDir = path.join(process.cwd(), 'client', 'public', 'inventory-images');
       if (!fs.existsSync(saveDir)) fs.mkdirSync(saveDir, { recursive: true });
       fs.writeFileSync(path.join(saveDir, savedName), buffer);
-      const proto = req.headers['x-forwarded-proto'] || 'https';
-      const host = process.env.REPLIT_DEV_DOMAIN || req.headers.host;
-      const publicUrl = `${proto}://${host}/inventory-images/${savedName}`;
+      let publicUrl: string;
+      if (process.env.APP_URL) {
+        const base = process.env.APP_URL.replace(/\/$/, '');
+        const baseWithProto = base.startsWith('http') ? base : `https://${base}`;
+        publicUrl = `${baseWithProto}/inventory-images/${savedName}`;
+      } else {
+        const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || 'https';
+        const host = process.env.REPLIT_DEV_DOMAIN || req.headers.host;
+        publicUrl = `${proto}://${host}/inventory-images/${savedName}`;
+      }
       res.json({ url: publicUrl });
     } catch (error: any) {
       console.error('Inventory image upload error:', error);
@@ -13128,40 +13132,9 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       const [existing] = await db.select().from(deals).where(and(eq(deals.id, req.params.id), eq(deals.organizationId, user.organizationId)));
       if (!existing) return res.status(404).json({ message: 'Deal not found' });
 
-      // Branch Manager access check: can edit deals assigned to their branch users
-      if (user.role === 'Branch Manager') {
-        const scopedIds = await getBranchScopedUserIds(user);
-        const dealAssignedId = existing.assignedUserId;
-        // Allow if deal is assigned to someone in their branch, or unassigned, or they created it
-        const isInBranch = !dealAssignedId || (scopedIds !== null && scopedIds.includes(dealAssignedId));
-        if (!isInBranch) {
-          return res.status(403).json({ message: 'You can only edit deals within your branch' });
-        }
-      }
-
       const { stage, lostReason, lostNotes, ...updateData } = req.body;
-      // Strip read-only / non-column fields to avoid DB errors (500)
-      const updates: any = { updatedAt: new Date() };
-      const allowedFields = [
-        'title', 'dealType', 'dealValue', 'offerPrice', 'finalPrice', 'currency',
-        'notes', 'assignedUserId', 'propertyId', 'vehicleId', 'leadId', 'industry',
-        'formANumber', 'formADate', 'formBNumber', 'formBDate', 'formFNumber', 'formFDate',
-        'nocStatus', 'nocDate', 'dldTransferNumber', 'dldTransferDate', 'ejariNumber', 'ejariDate',
-        'lostReason', 'lostNotes',
-      ];
-      for (const key of allowedFields) {
-        if (updateData[key] !== undefined) updates[key] = updateData[key];
-      }
-      // Sanitize dealValue — must be a valid decimal string or null
-      if (updates.dealValue !== undefined && updates.dealValue !== null && updates.dealValue !== '') {
-        const parsed = parseFloat(String(updates.dealValue));
-        if (isNaN(parsed)) {
-          return res.status(400).json({ message: 'dealValue must be a valid number' });
-        }
-        updates.dealValue = String(parsed);
-      } else if (updates.dealValue === '') {
-        updates.dealValue = null;
-      }
+      const updates: any = { ...updateData, updatedAt: new Date() };
+      delete updates.id; delete updates.organizationId; delete updates.createdAt;
 
       if (stage && stage !== existing.stage) {
         const dealType = updateData.dealType || existing.dealType;
@@ -13170,7 +13143,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           return res.status(400).json({ message: `Invalid stage "${stage}" for deal type "${dealType}"` });
         }
 
-        const isAdmin = user.role === 'Admin' || user.role === 'Administrator' || user.role === 'Branch Manager';
+        const isAdmin = user.role === 'Admin' || user.role === 'Administrator';
         const allowOverride = process.env.ALLOW_STAGE_OVERRIDE === 'true';
 
         if (!isAdmin && !allowOverride) {
@@ -13258,12 +13231,6 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.delete('/api/deals/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-
-      // Only Admin and Organization Owner can delete deals
-      if (!['Admin', 'Organization Owner', 'Administrator'].includes(user.role)) {
-        return res.status(403).json({ message: 'Only administrators can delete deals. Contact your admin.' });
-      }
-
       const [deal] = await db.delete(deals).where(and(eq(deals.id, req.params.id), eq(deals.organizationId, user.organizationId))).returning();
       if (!deal) return res.status(404).json({ message: 'Deal not found' });
       res.json({ message: 'Deal deleted' });
@@ -13891,21 +13858,6 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     try {
       const user = (req as any).user;
       const { id, organizationId, createdAt, ...updateData } = req.body;
-
-      // First fetch the existing item to check branch ownership
-      const [existingItem] = await db.select({ id: inventory.id, branchId: inventory.branchId, organizationId: inventory.organizationId })
-        .from(inventory)
-        .where(and(eq(inventory.id, req.params.id), eq(inventory.organizationId, user.organizationId)));
-      if (!existingItem) return res.status(404).json({ message: 'Property not found' });
-
-      // Branch Manager access check: can edit inventory belonging to their branch
-      if (user.role === 'Branch Manager') {
-        if (existingItem.branchId && existingItem.branchId !== user.branchId) {
-          return res.status(403).json({ message: 'You can only edit inventory within your branch' });
-        }
-        // If branchId is null on the item, branch managers can still edit (org-wide inventory)
-      }
-
       const [item] = await db.update(inventory)
         .set({ ...updateData, updatedAt: new Date() })
         .where(and(
@@ -13930,9 +13882,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           //        for secondary/offplan = offer_made (start of sales pipeline)
           const activeStage = dealType === 'rental' ? 'tenancy_contract_signed' : 'offer_made';
 
-          // BUG FIX: Check for ANY existing deal for this property — including closed ones.
-          // Previously only checked for active (non-closed) deals, which caused a new duplicate
-          // deal to be created every time the property was saved after a deal had been closed.
+          // Check for existing active deal for this property to avoid duplicates
           const existingPropertyDeals = await db.select({ id: deals.id, stage: deals.stage })
             .from(deals)
             .where(and(
@@ -13941,10 +13891,11 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
               sql`deals.industry = 'real_estate'`
             ));
 
-          // Only auto-create if NO deal has EVER been created for this property
-          const alreadyHasDeal = existingPropertyDeals.length > 0;
+          const hasDuplicate = existingPropertyDeals.some((d: any) =>
+            !['closed_won', 'closed_lost', 'closed'].includes(d.stage)
+          );
 
-          if (!alreadyHasDeal) {
+          if (!hasDuplicate) {
             await db.insert(deals).values({
               organizationId: user.organizationId,
               clientId: resolvedClientId,
@@ -13959,7 +13910,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             });
             console.log(`[RealEstate] Auto-created deal: ${item.title} (${dealType})`);
           } else {
-            console.log(`[RealEstate] Skipped deal creation (deal already exists for property): ${item.title}`);
+            console.log(`[RealEstate] Skipped deal creation (duplicate): ${item.title}`);
           }
         } catch (dealErr) {
           console.error('[RealEstate] Auto-deal creation failed:', dealErr);
@@ -14166,110 +14117,30 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.post('/api/rental-payments', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const body = req.body;
-
-      // Validate required fields
-      if (!body.amount) {
-        return res.status(400).json({ message: 'amount is required' });
-      }
-      if (!body.dueDate && !body.paidAt) {
-        return res.status(400).json({ message: 'dueDate is required' });
-      }
-
-      // Parse amount — must be a valid number
-      const parsedAmount = parseFloat(String(body.amount));
-      if (isNaN(parsedAmount) || parsedAmount <= 0) {
-        return res.status(400).json({ message: 'amount must be a valid positive number' });
-      }
-
-      // Parse dates safely — accept ISO (YYYY-MM-DD), DD/MM/YYYY, or MM/DD/YYYY
-      const parseDate = (val: string | undefined | null): Date | null => {
-        if (!val) return null;
-        const s = String(val).trim();
-        if (!s) return null;
-        // Already ISO
-        if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
-          const d = new Date(s);
-          return isNaN(d.getTime()) ? null : d;
-        }
-        // DD/MM/YYYY
-        const ddmm = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-        if (ddmm) {
-          const d = new Date(`${ddmm[3]}-${ddmm[2].padStart(2,'0')}-${ddmm[1].padStart(2,'0')}`);
-          return isNaN(d.getTime()) ? null : d;
-        }
-        // Fallback
-        const d = new Date(s);
-        return isNaN(d.getTime()) ? null : d;
-      };
-
-      const dueDateParsed = parseDate(body.dueDate || body.paidAt);
-      if (!dueDateParsed) {
-        return res.status(400).json({ message: 'Invalid dueDate — use YYYY-MM-DD format' });
-      }
-      const paidAtParsed = parseDate(body.paidAt);
-
       const [payment] = await db.insert(rentalPayments).values({
+        ...req.body,
         organizationId: user.organizationId,
-        dealId: body.dealId || null,
-        vehicleId: body.vehicleId || null,
-        clientId: body.clientId || null,
-        amount: String(parsedAmount),
-        currency: body.currency || 'AED',
-        dueDate: dueDateParsed,
-        paidAt: paidAtParsed,
-        status: body.status || 'paid',
-        paymentMethod: body.paymentMethod || null,
-        period: body.period || null,
-        notes: body.notes || null,
       }).returning();
-
       res.status(201).json(payment);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Create rental payment error:', error);
-      res.status(500).json({ message: 'Failed to create rental payment', detail: error?.message });
+      res.status(500).json({ message: 'Failed to create rental payment' });
     }
   });
 
   app.put('/api/rental-payments/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { id, organizationId, createdAt, ...body } = req.body;
-
-      const parseDate = (val: string | undefined | null): Date | null => {
-        if (!val) return null;
-        const s = String(val).trim();
-        if (!s) return null;
-        if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
-          const d = new Date(s); return isNaN(d.getTime()) ? null : d;
-        }
-        const ddmm = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-        if (ddmm) {
-          const d = new Date(`${ddmm[3]}-${ddmm[2].padStart(2,'0')}-${ddmm[1].padStart(2,'0')}`);
-          return isNaN(d.getTime()) ? null : d;
-        }
-        const d = new Date(s); return isNaN(d.getTime()) ? null : d;
-      };
-
-      const updateData: any = { updatedAt: new Date() };
-      if (body.amount !== undefined) updateData.amount = String(parseFloat(String(body.amount)) || 0);
-      if (body.currency !== undefined) updateData.currency = body.currency;
-      if (body.dueDate !== undefined) updateData.dueDate = parseDate(body.dueDate);
-      if (body.paidAt !== undefined) updateData.paidAt = parseDate(body.paidAt);
-      if (body.status !== undefined) updateData.status = body.status;
-      if (body.paymentMethod !== undefined) updateData.paymentMethod = body.paymentMethod || null;
-      if (body.period !== undefined) updateData.period = body.period || null;
-      if (body.notes !== undefined) updateData.notes = body.notes || null;
-
+      const { id, organizationId, createdAt, ...updateData } = req.body;
       const [payment] = await db.update(rentalPayments)
-        .set(updateData)
+        .set({ ...updateData, updatedAt: new Date() })
         .where(and(eq(rentalPayments.id, req.params.id), eq(rentalPayments.organizationId, user.organizationId)))
         .returning();
       if (!payment) return res.status(404).json({ message: 'Payment not found' });
       res.json(payment);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Update rental payment error:', error);
-      res.status(500).json({ message: 'Failed to update rental payment', detail: error?.message });
+      res.status(500).json({ message: 'Failed to update rental payment' });
     }
   });
 
@@ -14290,21 +14161,6 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.delete('/api/inventory/:id', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-
-      // Fetch first to check ownership/branch
-      const [existing] = await db.select({ id: inventory.id, branchId: inventory.branchId, createdByUserId: inventory.createdByUserId })
-        .from(inventory)
-        .where(and(eq(inventory.id, req.params.id), eq(inventory.organizationId, user.organizationId)));
-      if (!existing) return res.status(404).json({ message: 'Property not found' });
-
-      // Branch Managers cannot delete inventory created by Admin — only Admin/Org Owner can delete any inventory
-      if (user.role === 'Branch Manager') {
-        // Only allow deletion if THEY created it
-        if (existing.createdByUserId !== user.id) {
-          return res.status(403).json({ message: 'You cannot delete inventory created by an administrator. Contact your admin.' });
-        }
-      }
-
       const [item] = await db.delete(inventory)
         .where(and(
           eq(inventory.id, req.params.id),
@@ -14722,15 +14578,6 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       // Fetch current vehicle state before update (to detect status transition)
       const [existing] = await db.select().from(vehicles)
         .where(and(eq(vehicles.id, req.params.id), eq(vehicles.organizationId, user.organizationId)));
-
-      if (!existing) return res.status(404).json({ message: 'Vehicle not found' });
-
-      // Branch Manager access check: can edit vehicles belonging to their branch
-      if (user.role === 'Branch Manager') {
-        if (existing.branchId && existing.branchId !== user.branchId) {
-          return res.status(403).json({ message: 'You can only edit vehicles within your branch' });
-        }
-      }
 
       const updates: any = { updatedAt: new Date() };
       if (make !== undefined) updates.make = make;
