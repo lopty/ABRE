@@ -506,11 +506,19 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
               <h2 className="text-base font-semibold text-[var(--theme-text-primary)] truncate">{deal.title}</h2>
               <p className="text-sm text-[var(--theme-text-muted)] truncate mt-0.5">{client?.name ?? 'Unknown client'}</p>
             </div>
-            <div className="flex items-center gap-1 ml-3">
+            <div className="flex items-center gap-2 ml-3">
               {isAdmin && (
-                <button onClick={() => setShowDeleteConfirm(true)} className="p-1.5 rounded hover:bg-red-500/10 text-red-400 transition-colors">
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <>
+                  <button
+                    onClick={() => setShowDeleteConfirm(true)}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-500/20 hover:border-red-500/40 hover:bg-red-500/10 text-red-400 text-xs font-medium transition-colors"
+                    title="Delete deal"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                  <div className="w-px h-5 bg-white/[0.08]" />
+                </>
               )}
               <button onClick={onClose} className="p-1.5 rounded hover:bg-white/[0.05] text-[var(--theme-text-muted)]">
                 <X className="w-4 h-4" />
