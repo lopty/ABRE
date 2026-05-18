@@ -1463,6 +1463,9 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
   const [clientTagFilter, setClientTagFilter] = useState<'all' | 'landlord' | 'developer'>('all');
   const [clientSearch, setClientSearch] = useState('');
   const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
+  const [showQuickAddClient, setShowQuickAddClient] = useState(false);
+  const [quickAddClient, setQuickAddClient] = useState({ name: '', phone: '', email: '', contactType: 'client' });
+  const [quickAddSaving, setQuickAddSaving] = useState(false);
 
   const { data: clientsList = [] } = useQuery({
     queryKey: ['/api/crm/clients'],
@@ -1497,6 +1500,35 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
 
   const updateField = (field: string, value: string) => {
     setForm(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleQuickAddClient = async () => {
+    if (!quickAddClient.name.trim()) { toast.error('Name is required'); return; }
+    setQuickAddSaving(true);
+    try {
+      const created = await apiRequest('/api/crm/clients', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: quickAddClient.name.trim(),
+          phone: quickAddClient.phone.trim() || null,
+          email: quickAddClient.email.trim() || null,
+          contactType: quickAddClient.contactType,
+          company: '',
+          status: 'active',
+          source: 'manual',
+        }),
+      });
+      await queryClient.invalidateQueries({ queryKey: ['/api/crm/clients'] });
+      updateField('clientId', created.id);
+      setClientSearch(created.name);
+      setShowQuickAddClient(false);
+      setQuickAddClient({ name: '', phone: '', email: '', contactType: 'client' });
+      toast.success(`${created.name} added to CRM and selected`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to create contact');
+    } finally {
+      setQuickAddSaving(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -1695,7 +1727,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Landlord / Owner</label>
-                <div className="flex gap-1">
+                <div className="flex items-center gap-1.5">
                   {(['all', 'landlord', 'developer'] as const).map(f => (
                     <button key={f} type="button" onClick={() => { setClientTagFilter(f); setClientSearch(''); }}
                       className="text-[10px] px-2 py-0.5 rounded-full transition-colors"
@@ -1706,6 +1738,14 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                       {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => { setShowQuickAddClient(v => !v); setClientDropdownOpen(false); setQuickAddClient(q => ({ ...q, name: clientSearch })); }}
+                    className="flex items-center gap-0.5 text-[10px] px-2 py-0.5 rounded-full transition-colors"
+                    style={{ background: showQuickAddClient ? 'rgba(74,222,128,0.2)' : 'rgba(255,255,255,0.05)', color: showQuickAddClient ? '#4ade80' : 'var(--theme-text-dim)' }}
+                  >
+                    <Plus className="w-2.5 h-2.5" />New
+                  </button>
                 </div>
               </div>
               {/* Searchable combobox */}
@@ -1769,10 +1809,74 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                   </div>
                 )}
               </div>
-              {filteredClientsList.length === 0 && clientTagFilter !== 'all' && !clientDropdownOpen && (
+              {filteredClientsList.length === 0 && clientTagFilter !== 'all' && !clientDropdownOpen && !showQuickAddClient && (
                 <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">
                   No {clientTagFilter}s found. Tag contacts in CRM or set Contact Type to "{clientTagFilter}".
                 </p>
+              )}
+
+              {/* Quick-add new contact inline */}
+              {showQuickAddClient && (
+                <div className="mt-2 rounded-lg p-3 space-y-2" style={{ border: '1px solid rgba(74,222,128,0.2)', background: 'rgba(74,222,128,0.04)' }}>
+                  <p className="text-[10px] font-semibold text-green-400 uppercase tracking-wider">New Contact — saves to CRM</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Full name *"
+                      value={quickAddClient.name}
+                      onChange={e => setQuickAddClient(q => ({ ...q, name: e.target.value }))}
+                      className={inputClass}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Phone"
+                      value={quickAddClient.phone}
+                      onChange={e => setQuickAddClient(q => ({ ...q, phone: e.target.value }))}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="email"
+                      placeholder="Email"
+                      value={quickAddClient.email}
+                      onChange={e => setQuickAddClient(q => ({ ...q, email: e.target.value }))}
+                      className={inputClass}
+                    />
+                    <div className="relative">
+                      <select
+                        value={quickAddClient.contactType}
+                        onChange={e => setQuickAddClient(q => ({ ...q, contactType: e.target.value }))}
+                        className={`${inputClass} appearance-none cursor-pointer`}
+                      >
+                        <option value="client">Client</option>
+                        <option value="landlord">Landlord</option>
+                        <option value="developer">Developer</option>
+                        <option value="agent">Agent</option>
+                      </select>
+                      <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none text-[var(--theme-text-muted)]" />
+                    </div>
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleQuickAddClient}
+                      disabled={quickAddSaving || !quickAddClient.name.trim()}
+                      className="flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
+                      style={{ background: 'rgba(74,222,128,0.15)', color: '#4ade80', border: '1px solid rgba(74,222,128,0.3)' }}
+                    >
+                      {quickAddSaving ? 'Saving…' : 'Create & Select'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShowQuickAddClient(false); setQuickAddClient({ name: '', phone: '', email: '', contactType: 'client' }); }}
+                      className="px-3 py-1.5 rounded-lg text-xs text-[var(--theme-text-dim)] hover:text-[var(--theme-text-primary)] transition-colors"
+                      style={{ border: '1px solid rgba(255,255,255,0.08)' }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
             <div>
