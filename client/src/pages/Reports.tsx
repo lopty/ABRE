@@ -428,10 +428,10 @@ const Reports: React.FC = () => {
   ];
 
   const enrichedDeals = useMemo(() => {
-    return (allDeals as any[]).map((deal: any) => {
+    return (allDeals as any[] || []).map((deal: any) => {
       const client = (crmClients as any[] || []).find((c: any) => c.id === deal.clientId);
       const agent = (users as any[] || []).find((u: any) => u.id === deal.assignedUserId);
-      const dealCommissions = (commissions as any[]).filter((c: any) => c.dealId === deal.id);
+      const dealCommissions = (commissions as any[] || []).filter((c: any) => c.dealId === deal.id);
       const totalCommission = dealCommissions.reduce((s: number, c: any) => s + parseFloat(c.totalCommission || '0'), 0);
       const cheques: any[] = deal.cheques || [];
       const chequeTotal = cheques.reduce((s: number, ch: any) => s + parseFloat(ch.amount || '0'), 0);
