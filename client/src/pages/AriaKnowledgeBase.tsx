@@ -1712,18 +1712,22 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
               <div className="relative">
                 <input
                   type="text"
-                  value={clientDropdownOpen ? clientSearch : (selectedClient ? selectedClient.name : '')}
-                  onChange={e => { setClientSearch(e.target.value); setClientDropdownOpen(true); }}
-                  onFocus={() => { setClientDropdownOpen(true); setClientSearch(''); }}
-                  onBlur={() => setTimeout(() => setClientDropdownOpen(false), 150)}
-                  placeholder="Search by name or phone…"
+                  value={clientSearch}
+                  onChange={e => {
+                    setClientSearch(e.target.value);
+                    setClientDropdownOpen(true);
+                    if (form.clientId) updateField('clientId', '');
+                  }}
+                  onFocus={() => setClientDropdownOpen(true)}
+                  onBlur={() => setTimeout(() => setClientDropdownOpen(false), 160)}
+                  placeholder="Type to search by name or phone…"
                   className={inputClass}
                   autoComplete="off"
                 />
-                {form.clientId && !clientDropdownOpen && (
+                {form.clientId && (
                   <button
                     type="button"
-                    onClick={() => { updateField('clientId', ''); setClientSearch(''); }}
+                    onMouseDown={e => { e.preventDefault(); updateField('clientId', ''); setClientSearch(''); setClientDropdownOpen(false); }}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--theme-text-dim)] hover:text-red-400 transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1740,13 +1744,13 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                     </div>
                     {filteredClientsList.length === 0 ? (
                       <div className="px-3 py-3 text-xs text-[var(--theme-text-dim)] text-center">
-                        {clientSearch ? `No results for "${clientSearch}"` : clientTagFilter !== 'all' ? `No ${clientTagFilter}s found — tag contacts in CRM first` : 'No contacts found'}
+                        {clientSearch.trim() ? `No results for "${clientSearch}"` : clientTagFilter !== 'all' ? `No ${clientTagFilter}s found — tag contacts in CRM first` : 'No contacts found'}
                       </div>
                     ) : (
                       filteredClientsList.map((c: any) => (
                         <div
                           key={c.id}
-                          onMouseDown={() => { updateField('clientId', c.id); setClientSearch(''); setClientDropdownOpen(false); }}
+                          onMouseDown={() => { updateField('clientId', c.id); setClientSearch(c.name); setClientDropdownOpen(false); }}
                           className="px-3 py-2 cursor-pointer hover:bg-white/[0.05] flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
