@@ -524,7 +524,7 @@ export interface IStorage {
 
   // CRM methods
   getAllClients(organizationId: string): Promise<Client[]>;
-  getClientsByBranch(branchId: string): Promise<Client[]>;
+  getClientsByBranch(branchId: string, branchManagerId?: string): Promise<Client[]>;
   getClientsByDepartment(departmentId: string): Promise<Client[]>;
   getClientsByUser(userId: string): Promise<Client[]>;
   getClientsByDeal(organizationId: string): Promise<Client[]>;
@@ -4724,17 +4724,42 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getClientsByBranch(branchId: string): Promise<Client[]> {
+  async getClientsByBranch(branchId: string, branchManagerId?: string): Promise<Client[]> {
     try {
+      // Get all user IDs in this branch
+      const branchUsers = await db.select({ id: users.id }).from(users).where(eq(users.branchId, branchId));
+      const branchUserIds = branchUsers.map(u => u.id);
+
+      if (branchUserIds.length === 0 && !branchManagerId) return [];
+
+      // Include clients where:
+      // 1. The assigned user is in this branch, OR
+      // 2. The client was created/imported by the branch manager themselves (catches CSV imports)
+      const conditions: any[] = [];
+      if (branchUserIds.length > 0) {
+        conditions.push(inArray(clients.assignedUserId, branchUserIds));
+      }
+      if (branchManagerId) {
+        conditions.push(eq(clients.createdByUserId, branchManagerId));
+      }
+
       const result = await db.select({
         client: clients,
         assignedUser: users
       }).from(clients)
         .leftJoin(users, eq(clients.assignedUserId, users.id))
-        .where(eq(users.branchId, branchId))
+        .where(or(...conditions))
         .orderBy(desc(clients.createdAt));
       
-      return result.map(row => ({
+      // Deduplicate by client ID (a client could match both conditions)
+      const seen = new Set<string>();
+      const deduped = result.filter(row => {
+        if (seen.has(row.client.id)) return false;
+        seen.add(row.client.id);
+        return true;
+      });
+
+      return deduped.map(row => ({
         ...row.client,
         assignedUserName: row.assignedUser?.name || null,
         assignedUser: row.assignedUser ? {
