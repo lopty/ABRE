@@ -62,6 +62,7 @@ const ALL_INDUSTRIES = INDUSTRY_ORDER;
 export default function Deals() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin' || user?.role === 'Organization Owner';
+  const isBranchManager = user?.role === 'Branch Manager';
 
   // ── fetch branches so we can resolve user's branch industry
   const { data: branches = [] } = useQuery<Branch[]>({
@@ -72,13 +73,14 @@ export default function Deals() {
   // Determine which industries this user can see
   const allowedIndustries = useMemo<IndustryKey[]>(() => {
     if (isAdmin) return ALL_INDUSTRIES;
-    if (user?.branchId) {
+    // Branch managers see their branch's industry only
+    if ((isBranchManager || user?.branchId) && user?.branchId) {
       const branch = (branches as Branch[]).find(b => b.id === user.branchId);
       const ind = (branch?.industry || 'real_estate') as IndustryKey;
       return [ind];
     }
     return ALL_INDUSTRIES;
-  }, [isAdmin, user, branches]);
+  }, [isAdmin, isBranchManager, user, branches]);
 
   const [activeIndustry, setActiveIndustry] = useState<IndustryKey>('real_estate');
   const effectiveIndustry = allowedIndustries.includes(activeIndustry)
@@ -432,16 +434,19 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
   const updateDeal = useMutation({
     mutationFn: (data: Record<string, any>) => apiRequest(`/api/deals/${dealId}`, { method: 'PUT', body: JSON.stringify(data) }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/deals'] }); toast.success('Deal updated'); },
-    onError: (err: Error) => toast.error(err.message || 'Failed to update deal'),
+    onError: (err: any) => toast.error(err?.message || err?.response?.message || 'Failed to update deal'),
   });
 
   const deleteDeal = useMutation({
     mutationFn: () => apiRequest(`/api/deals/${dealId}`, { method: 'DELETE' }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/deals'] }); toast.success('Deal deleted'); onClose(); },
-    onError: (err: Error) => toast.error(err.message || 'Failed to delete deal'),
+    onError: (err: any) => toast.error(err?.message || 'Only administrators can delete deals'),
   });
 
   const isAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Organization Owner';
+  const isBranchManager = currentUser?.role === 'Branch Manager';
+  // Branch managers can edit deals in their branch but cannot delete admin-created ones
+  const canEditDeal = isAdmin || isBranchManager;
   const stageLabel = (s: string) => dealCfg.stageLabels[s] ?? DEAL_STAGE_LABELS[s] ?? s;
 
   const transitions = dealCfg.transitions[activeDealType] ?? {};
