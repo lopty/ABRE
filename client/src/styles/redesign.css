@@ -2023,6 +2023,49 @@ html.light textarea.border-gray-600 {
   border-color: hsl(var(--input))  !important;
 }
 
+/* ─── Light mode: legacy hardcoded Tailwind text classes ─────── */
+html.light .text-gray-300 { color: var(--theme-text-secondary) !important; }
+html.light label.text-gray-300,
+html.light span.text-gray-300,
+html.light div.text-gray-300 { color: var(--theme-text-secondary) !important; }
+
+/* Fix text-white on form inputs/selects/textareas in light mode */
+html.light input.text-white,
+html.light select.text-white,
+html.light textarea.text-white {
+  color: hsl(var(--foreground)) !important;
+}
+
+/* Fix modal heading text-white in light mode (not buttons) */
+html.light h2.text-white,
+html.light h3.text-white,
+html.light h4.text-white {
+  color: var(--theme-text-primary) !important;
+}
+
+/* Fix text-gray-400 used as muted text (not icons inside colored backgrounds) */
+html.light p.text-gray-400,
+html.light div.text-gray-400,
+html.light span.text-gray-400 {
+  color: var(--theme-text-muted) !important;
+}
+
+/* Light mode tag text overrides — Tailwind -400 colors too light on white */
+html.light .text-purple-400 { color: #7c3aed !important; }
+html.light .text-blue-400   { color: #2563eb !important; }
+html.light .text-green-400  { color: #16a34a !important; }
+html.light .text-yellow-400 { color: #ca8a04 !important; }
+html.light .text-pink-400   { color: #db2777 !important; }
+html.light .text-cyan-400   { color: #0891b2 !important; }
+html.light .text-orange-400 { color: #ea580c !important; }
+html.light .text-red-400    { color: #dc2626 !important; }
+html.light .text-gray-400   { color: var(--theme-text-muted) !important; }
+
+/* Fix assign/status modal panel bg */
+html.light .bg-gray-700 .text-white {
+  color: hsl(var(--foreground)) !important;
+}
+
 /* ─── Add Expense / primary action buttons (white bg, black text) ─ */
 /* Already handled globally but Finance has inline style version */
 button[style*="background-color: rgb(255, 255, 255)"][style*="color: rgb(0, 0, 0)"],
