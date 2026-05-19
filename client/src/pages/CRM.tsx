@@ -3420,7 +3420,7 @@ const CRM: React.FC = () => {
                       <option key={tag} value={tag}>{tag}</option>
                     ))}
                   </select>
-                  {['Admin', 'Organization Owner'].includes(user?.role) && branches.length > 0 && (
+                  {['Admin', 'Organization Owner', 'Branch Manager'].includes(user?.role) && branches.length > 0 && (
                     <select
                       value={recipientBranchFilter}
                       onChange={(e) => setRecipientBranchFilter(e.target.value)}
@@ -3433,6 +3433,30 @@ const CRM: React.FC = () => {
                     </select>
                   )}
                 </div>
+                {(() => {
+                  const noEmailCount = clients?.filter((c: any) => {
+                    if (c.email) return false;
+                    const matchesSearch = !recipientSearchQuery ||
+                      c.name?.toLowerCase().includes(recipientSearchQuery.toLowerCase()) ||
+                      c.company?.toLowerCase().includes(recipientSearchQuery.toLowerCase());
+                    const matchesStatus = recipientStatusFilter === 'all' || c.status === recipientStatusFilter;
+                    const matchesCountry = recipientCountryFilter === 'all' || c.country === recipientCountryFilter;
+                    const matchesTag = recipientTagFilter === 'all' || (c.tags && c.tags.includes(recipientTagFilter));
+                    const matchesBranch = recipientBranchFilter === 'all' || c.branchId === recipientBranchFilter;
+                    let matchesSource = true;
+                    if (recipientSourceFilter === 'my_customers') matchesSource = c.createdBy === user?.id;
+                    else if (recipientSourceFilter === 'assigned_customers') matchesSource = c.assignedTo === user?.id;
+                    else if (recipientSourceFilter === 'assigned_by_me') matchesSource = c.assignedBy === user?.id;
+                    return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesBranch && matchesSource;
+                  }).length || 0;
+                  if (noEmailCount === 0) return null;
+                  return (
+                    <div className="flex items-center gap-2 px-3 py-2 mb-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-400 text-xs">
+                      <span className="text-amber-400">⚠</span>
+                      <span><strong>{noEmailCount}</strong> client{noEmailCount !== 1 ? 's' : ''} in this selection {noEmailCount !== 1 ? 'don\'t' : 'doesn\'t'} have an email address and will be excluded from sending.</span>
+                    </div>
+                  );
+                })()}
                 <div className="bg-white/5 rounded-lg border border-white/10 max-h-40 overflow-y-auto p-2">
                   {clients?.filter((c: any) => {
                     if (!c.email) return false;
@@ -3492,6 +3516,7 @@ const CRM: React.FC = () => {
                         const matchesStatus = recipientStatusFilter === 'all' || c.status === recipientStatusFilter;
                         const matchesCountry = recipientCountryFilter === 'all' || c.country === recipientCountryFilter;
                         const matchesTag = recipientTagFilter === 'all' || (c.tags && c.tags.includes(recipientTagFilter));
+                        const matchesBranch = recipientBranchFilter === 'all' || c.branchId === recipientBranchFilter;
                         let matchesSource = true;
                         if (recipientSourceFilter === 'my_customers') {
                           matchesSource = c.createdBy === user?.id;
@@ -3500,13 +3525,13 @@ const CRM: React.FC = () => {
                         } else if (recipientSourceFilter === 'assigned_by_me') {
                           matchesSource = c.assignedBy === user?.id;
                         }
-                        return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesSource;
+                        return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesBranch && matchesSource;
                       }).map((c: any) => c.id) || [];
                       setSelectedClientsForMessage(Array.from(new Set([...selectedClientsForMessage, ...filteredClients])));
                     }}
                     className="text-xs text-purple-400 hover:text-purple-300"
                   >
-                    {(recipientSearchQuery || recipientStatusFilter !== 'all' || recipientSourceFilter !== 'all' || recipientCountryFilter !== 'all' || recipientTagFilter !== 'all') ? 'Select Filtered' : 'Select All'}
+                    {(recipientSearchQuery || recipientStatusFilter !== 'all' || recipientSourceFilter !== 'all' || recipientCountryFilter !== 'all' || recipientTagFilter !== 'all' || recipientBranchFilter !== 'all') ? 'Select Filtered' : 'Select All'}
                   </button>
                   <button
                     onClick={() => setSelectedClientsForMessage([])}
@@ -3514,7 +3539,7 @@ const CRM: React.FC = () => {
                   >
                     Clear Selection
                   </button>
-                  {(recipientSearchQuery || recipientStatusFilter !== 'all' || recipientSourceFilter !== 'all' || recipientCountryFilter !== 'all' || recipientTagFilter !== 'all') && (
+                  {(recipientSearchQuery || recipientStatusFilter !== 'all' || recipientSourceFilter !== 'all' || recipientCountryFilter !== 'all' || recipientTagFilter !== 'all' || recipientBranchFilter !== 'all') && (
                     <span className="text-xs text-gray-600 ml-auto">
                       {clients?.filter((c: any) => {
                         if (!c.email) return false;
@@ -3525,6 +3550,7 @@ const CRM: React.FC = () => {
                         const matchesStatus = recipientStatusFilter === 'all' || c.status === recipientStatusFilter;
                         const matchesCountry = recipientCountryFilter === 'all' || c.country === recipientCountryFilter;
                         const matchesTag = recipientTagFilter === 'all' || (c.tags && c.tags.includes(recipientTagFilter));
+                        const matchesBranch = recipientBranchFilter === 'all' || c.branchId === recipientBranchFilter;
                         let matchesSource = true;
                         if (recipientSourceFilter === 'my_customers') {
                           matchesSource = c.createdBy === user?.id;
@@ -3533,7 +3559,7 @@ const CRM: React.FC = () => {
                         } else if (recipientSourceFilter === 'assigned_by_me') {
                           matchesSource = c.assignedBy === user?.id;
                         }
-                        return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesSource;
+                        return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesBranch && matchesSource;
                       }).length || 0} matches
                     </span>
                   )}
