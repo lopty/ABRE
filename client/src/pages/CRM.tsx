@@ -2091,7 +2091,7 @@ const CRM: React.FC = () => {
       {/* Create Client Modal - Using Portal */}
       {showCreateModal && ReactDOM.createPortal(
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center py-8 px-4 overflow-y-auto z-[100000]">
-          <div className="rounded-lg w-full max-w-md h-fit shadow-xl border border-[var(--theme-border)] flex flex-col">
+          <div className="bg-[var(--theme-bg-primary)] rounded-lg w-full max-w-md h-fit shadow-xl border border-[var(--theme-border)] flex flex-col">
             <div className="flex justify-between items-center p-6 border-b border-[var(--theme-border)]">
               <h2 className="text-lg font-semibold text-[var(--theme-text-primary)]">Add New Client</h2>
               <button
@@ -2690,10 +2690,10 @@ const CRM: React.FC = () => {
       {/* Enhanced Assign Client Modal with Smart Suggestions */}
       {showAssignModal && ReactDOM.createPortal(
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center py-8 px-4 overflow-y-auto z-[100000]">
-          <div className="rounded-lg p-6 w-full max-w-4xl h-fit shadow-2xl">
+          <div className="bg-[var(--theme-bg-primary)] rounded-lg p-6 w-full max-w-4xl h-fit shadow-2xl">
             <div className="flex justify-between items-center mb-6">
               <div>
-                <h2 className="text-xl font-semibold text-white">Smart Assignment</h2>
+                <h2 className="text-xl font-semibold text-[var(--theme-text-primary)]">Smart Assignment</h2>
                 <p className="text-sm text-gray-400 mt-1">
                   AI-powered recommendations based on department, workload, and expertise
                 </p>
@@ -2993,7 +2993,7 @@ const CRM: React.FC = () => {
       {/* Reach Out Modal */}
       {showReachOutModal && ReactDOM.createPortal(
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center py-8 px-4 overflow-y-auto" style={{ zIndex: 100000 }}>
-          <div className="rounded-lg w-full max-w-md h-fit shadow-xl border border-[var(--theme-border)]">
+          <div className="bg-[var(--theme-bg-primary)] rounded-lg w-full max-w-md h-fit shadow-xl border border-[var(--theme-border)]">
             <div className="flex justify-between items-center p-6 border-b border-[var(--theme-border)]">
               <h2 className="text-lg font-semibold text-[var(--theme-text-primary)]">Update Reach Out</h2>
               <button
@@ -3116,7 +3116,7 @@ const CRM: React.FC = () => {
       {/* Schedule Reach Out Modal */}
       {showReachOutTrackingModal && ReactDOM.createPortal(
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center z-50 py-8 px-4 overflow-y-auto">
-          <div className="rounded-xl shadow-2xl w-full max-w-md h-fit">
+          <div className="bg-[var(--theme-bg-primary)] rounded-xl shadow-2xl w-full max-w-md h-fit">
             <div className="flex items-center justify-between p-6 border-b border-[var(--theme-border)]">
               <h2 className="text-xl font-semibold text-[var(--theme-text-primary)]">
                 Schedule Reach Out

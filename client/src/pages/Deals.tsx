@@ -7,7 +7,7 @@ import {
   type IndustryKey,
 } from '@shared/schema';
 import {
-  Plus, X, Loader2, Trash2, ChevronDown,
+  Plus, X, Loader2, Trash2, ChevronDown, MoreVertical,
   DollarSign, Clock, Building2, FileText,
   History, AlertTriangle, ReceiptText, User as UserIcon, Calendar, TrendingUp, Trophy, Scale,
   CreditCard, CheckCircle2, CircleDashed, Banknote,
@@ -875,6 +875,7 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
   const [lostReason, setLostReason] = useState('');
   const [lostNotes, setLostNotes] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showCommissionForm, setShowCommissionForm] = useState(false);
   const [showAddCheque, setShowAddCheque] = useState(false);
   const [newCheque, setNewCheque] = useState({ date: '', amount: '', chequeNumber: '', bank: '', status: 'pending' });
@@ -986,19 +987,31 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
               <h2 className="text-base font-semibold text-[var(--theme-text-primary)] truncate">{deal.title}</h2>
               <p className="text-sm text-[var(--theme-text-muted)] truncate mt-0.5">{client?.name ?? 'Unknown client'}</p>
             </div>
-            <div className="flex items-center gap-2 ml-3">
+            <div className="flex items-center gap-1.5 ml-3">
               {isAdmin && (
-                <>
+                <div className="relative">
                   <button
-                    onClick={() => setShowDeleteConfirm(true)}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-500/20 hover:border-red-500/40 hover:bg-red-500/10 text-red-400 text-xs font-medium transition-colors"
-                    title="Delete deal"
+                    onClick={() => setShowMoreMenu(m => !m)}
+                    className="p-1.5 rounded hover:bg-white/[0.07] text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)] transition-colors"
+                    title="More options"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete</span>
+                    <MoreVertical className="w-4 h-4" />
                   </button>
-                  <div className="w-px h-5 bg-white/[0.08]" />
-                </>
+                  {showMoreMenu && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setShowMoreMenu(false)} />
+                      <div className="absolute right-0 top-8 z-20 min-w-[140px] rounded-lg border border-white/[0.08] bg-[var(--theme-bg-tertiary)] shadow-lg overflow-hidden">
+                        <button
+                          onClick={() => { setShowMoreMenu(false); setShowDeleteConfirm(true); }}
+                          className="flex items-center gap-2 w-full px-3 py-2.5 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete Deal
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
               <button onClick={onClose} className="p-1.5 rounded hover:bg-white/[0.05] text-[var(--theme-text-muted)]">
                 <X className="w-4 h-4" />

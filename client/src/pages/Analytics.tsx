@@ -1451,7 +1451,7 @@ const Analytics: React.FC = () => {
           onClick={() => setSelectedUserRiskFactors(null)}
         >
           <div 
-            className=" rounded-lg border border-[hsl(var(--border))] p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
+            className="bg-[var(--theme-bg-primary)] rounded-lg border border-[hsl(var(--border))] p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
