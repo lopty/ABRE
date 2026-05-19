@@ -105,6 +105,8 @@ export default function Deals() {
   const [rptAgentFilter, setRptAgentFilter] = useState('all');
   const [rptSearch, setRptSearch] = useState('');
   const [expiryDays, setExpiryDays] = useState(90);
+  const [dealExpiryFrom, setDealExpiryFrom] = useState('');
+  const [dealExpiryTo, setDealExpiryTo] = useState('');
 
   const { data: deals = [], isLoading } = useQuery<Deal[]>({
     queryKey: ['/api/deals', effectiveIndustry, effectiveDealType],
@@ -252,6 +254,24 @@ export default function Deals() {
     });
   }, [enrichedDeals, rptTypeFilter, rptStageFilter, rptAgentFilter, rptSearch]);
 
+  // Deal contract expiry filter (based on deals.contractExpiryDate)
+  const dealContractExpiry = useMemo(() => {
+    const now = Date.now();
+    return enrichedDeals
+      .filter((d: any) => {
+        if (!d.contractExpiryDate) return false;
+        const exp = new Date(d.contractExpiryDate).getTime();
+        if (dealExpiryFrom && exp < new Date(dealExpiryFrom).getTime()) return false;
+        if (dealExpiryTo && exp > new Date(dealExpiryTo + 'T23:59:59').getTime()) return false;
+        return true;
+      })
+      .map((d: any) => ({
+        ...d,
+        daysLeft: Math.ceil((new Date(d.contractExpiryDate).getTime() - now) / 86400000),
+      }))
+      .sort((a: any, b: any) => a.daysLeft - b.daysLeft);
+  }, [enrichedDeals, dealExpiryFrom, dealExpiryTo]);
+
   const contractExpiryAlerts = useMemo(() => {
     const threshold = expiryDays * 24 * 60 * 60 * 1000;
     const now = Date.now();
@@ -321,6 +341,17 @@ export default function Deals() {
       `"${item.title || ''}"`, `"${item.clientName}"`, `"${item.agentName}"`,
       `"${new Date(item.contractExpiryDate).toLocaleDateString('en-GB')}"`,
       item.daysLeft, `"${item.listingCategory || ''}"`, `"${item.price || ''}"`,
+    ].join(','));
+    return [headers, ...rows].join('\n');
+  };
+
+  const exportDealExpiryCSV = () => {
+    const headers = ['Deal Title','Client','Phone','Type','Stage','Agent','Contract Expiry','Days Left','Value (AED)'].join(',');
+    const rows = dealContractExpiry.map((d: any) => [
+      `"${d.title || ''}"`, `"${d.clientName}"`, `"${d.clientPhone}"`,
+      `"${d.dealType || ''}"`, `"${d.stage || ''}"`, `"${d.agentName}"`,
+      `"${new Date(d.contractExpiryDate).toLocaleDateString('en-GB')}"`,
+      d.daysLeft, d.dealValueNum.toFixed(2),
     ].join(','));
     return [headers, ...rows].join('\n');
   };
@@ -605,7 +636,75 @@ export default function Deals() {
             </div>
           </div>
 
-          {/* Contract Expiry Alerts */}
+          {/* Deal Contract Expiry Filter */}
+          <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 overflow-hidden">
+            <div className="px-4 py-3 border-b border-blue-500/10 flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-blue-400">Deal Contract Expiry</span>
+                {dealContractExpiry.length > 0 && (
+                  <span className="text-xs text-blue-400/70">{dealContractExpiry.length} deal{dealContractExpiry.length !== 1 ? 's' : ''}</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <label className="text-xs text-[var(--theme-text-muted)]">From</label>
+                <input type="date" value={dealExpiryFrom} onChange={e => setDealExpiryFrom(e.target.value)}
+                  className="px-2 py-1 text-xs rounded bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] focus:outline-none" />
+                <label className="text-xs text-[var(--theme-text-muted)]">To</label>
+                <input type="date" value={dealExpiryTo} onChange={e => setDealExpiryTo(e.target.value)}
+                  className="px-2 py-1 text-xs rounded bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] focus:outline-none" />
+                {(dealExpiryFrom || dealExpiryTo) && (
+                  <button onClick={() => { setDealExpiryFrom(''); setDealExpiryTo(''); }}
+                    className="text-xs text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)]">Clear</button>
+                )}
+                {dealContractExpiry.length > 0 && (
+                  <button
+                    onClick={() => downloadCSV(exportDealExpiryCSV(), `deal-contract-expiry-${new Date().toISOString().slice(0,10)}.csv`)}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
+                  >
+                    <Download className="w-3 h-3" /> CSV
+                  </button>
+                )}
+              </div>
+            </div>
+            {dealContractExpiry.length === 0 ? (
+              <p className="px-4 py-6 text-xs text-center text-[var(--theme-text-dim)]">
+                {dealExpiryFrom || dealExpiryTo ? 'No deals with contract expiry in that date range.' : 'No deals have a contract expiry date set. Open a deal and set a Contract Expiry Date to track it here.'}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-blue-500/10">
+                      {['Deal','Client','Type','Stage','Agent','Expiry Date','Days Left','Value (AED)'].map(h => (
+                        <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-[var(--theme-text-muted)] whitespace-nowrap">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dealContractExpiry.map((d: any) => (
+                      <tr key={d.id} onClick={() => setSelectedDealId(d.id)}
+                        className="border-b border-blue-500/10 hover:bg-blue-500/5 cursor-pointer transition-colors">
+                        <td className="px-4 py-2.5 font-medium text-[var(--theme-text-primary)] max-w-[160px] truncate">{d.title}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{d.clientName}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)] capitalize">{d.dealType}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{d.stage}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{d.agentName}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{new Date(d.contractExpiryDate).toLocaleDateString('en-GB')}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span className={`font-semibold ${d.daysLeft < 0 ? 'text-red-400' : d.daysLeft <= 30 ? 'text-red-400' : d.daysLeft <= 90 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                            {d.daysLeft < 0 ? `${Math.abs(d.daysLeft)}d ago` : `${d.daysLeft}d`}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-[var(--theme-accent)]">{d.dealValueNum ? `AED ${d.dealValueNum.toLocaleString('en-AE', {minimumFractionDigits:0})}` : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Property Contract Expiry Alerts (Inventory) */}
           {contractExpiryAlerts.length > 0 && (
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 overflow-hidden">
               <div className="px-4 py-3 border-b border-amber-500/10 flex items-center justify-between">
@@ -779,6 +878,7 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
   const [showCommissionForm, setShowCommissionForm] = useState(false);
   const [showAddCheque, setShowAddCheque] = useState(false);
   const [newCheque, setNewCheque] = useState({ date: '', amount: '', chequeNumber: '', bank: '', status: 'pending' });
+  const [chequeWarning, setChequeWarning] = useState('');
   const [isUploadingContract, setIsUploadingContract] = useState(false);
   const contractInputRef = useRef<HTMLInputElement>(null);
 
@@ -1099,7 +1199,21 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
                   </div>
                   <div>
                     <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Cheque No.</p>
-                    <input className={input} placeholder="CHQ-XXXX" value={newCheque.chequeNumber} onChange={e => setNewCheque(c => ({ ...c, chequeNumber: e.target.value }))} />
+                    <input className={input} placeholder="CHQ-XXXX" value={newCheque.chequeNumber} onChange={e => {
+                      const num = e.target.value;
+                      setNewCheque(c => ({ ...c, chequeNumber: num }));
+                      if (num.trim()) {
+                        const allCheques = (dealsData as any[]).flatMap((d: any) =>
+                          (d.cheques || []).map((ch: any) => ({ ...ch, dealTitle: d.title, dealId: d.id }))
+                        );
+                        const dupOther = allCheques.find((ch: any) => ch.chequeNumber === num.trim() && ch.dealId !== dealId);
+                        const dupSame  = (deal?.cheques || []).find((ch: any) => ch.chequeNumber === num.trim());
+                        if (dupOther)     setChequeWarning(`⚠️ Already used in deal "${dupOther.dealTitle}"`);
+                        else if (dupSame) setChequeWarning('⚠️ Already added to this deal');
+                        else              setChequeWarning('');
+                      } else { setChequeWarning(''); }
+                    }} />
+                    {chequeWarning && <p className="text-[10px] text-amber-400 mt-0.5">{chequeWarning}</p>}
                   </div>
                   <div>
                     <p className="text-[10px] text-[var(--theme-text-dim)] mb-1">Bank</p>
@@ -1124,12 +1238,37 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
                       updateDeal.mutate({ cheques: updated });
                       setShowAddCheque(false);
                       setNewCheque({ date: '', amount: '', chequeNumber: '', bank: '', status: 'pending' });
+                      setChequeWarning('');
                     }}
                     className="px-3 py-1.5 text-xs rounded-lg bg-[var(--theme-accent)] text-[var(--theme-accent-on)]"
                   >Add Cheque</button>
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Contract Expiry Date */}
+          <div>
+            <label className={label}>Contract Expiry Date</label>
+            <input
+              type="date"
+              key={`exp-${dealId}`}
+              defaultValue={deal.contractExpiryDate ? String(deal.contractExpiryDate).slice(0, 10) : ''}
+              onBlur={e => {
+                const val = e.target.value || null;
+                const cur = deal.contractExpiryDate ? String(deal.contractExpiryDate).slice(0, 10) : null;
+                if (val !== cur) updateDeal.mutate({ contractExpiryDate: val } as any);
+              }}
+              className={input}
+            />
+            {deal.contractExpiryDate && (() => {
+              const days = Math.ceil((new Date(String(deal.contractExpiryDate)).getTime() - Date.now()) / 86400000);
+              return (
+                <p className={`text-[10px] mt-1 ${days < 0 ? 'text-red-400' : days <= 30 ? 'text-red-400' : days <= 90 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                  {days < 0 ? `Expired ${Math.abs(days)} days ago` : `${days} days remaining`}
+                </p>
+              );
+            })()}
           </div>
 
           {/* Signed Contract */}

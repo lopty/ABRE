@@ -1,4 +1,4 @@
-import { pgTable, text, uuid, boolean, integer, decimal, timestamp, varchar, jsonb, uniqueIndex, index, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, uuid, boolean, integer, decimal, timestamp, varchar, jsonb, uniqueIndex, index, serial, date } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -1705,6 +1705,7 @@ export const deals = pgTable("deals", {
   ejariDate: text("ejari_date"),
   cheques: jsonb("cheques").default("[]"),
   contractFileUrl: text("contract_file_url"),
+  contractExpiryDate: date("contract_expiry_date"), // Manually set contract expiry date for deal tracking
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [

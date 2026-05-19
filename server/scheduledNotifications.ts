@@ -1,6 +1,6 @@
 import { db } from "./db";
-import { users, inventory, maintenanceTickets, userNotifications, tasks } from "../shared/schema";
-import { eq, and, lte, gte, ne, sql, inArray } from "drizzle-orm";
+import { users, inventory, maintenanceTickets, userNotifications, tasks, deals } from "../shared/schema";
+import { eq, and, lte, gte, ne, sql, inArray, isNotNull } from "drizzle-orm";
 import { notificationEvents, NOTIFICATION_EVENTS } from "./notificationEvents";
 
 function daysFromNow(dateStr: string | null | undefined): number | null {
@@ -305,6 +305,56 @@ async function checkTaskDeadlines() {
   }
 }
 
+async function checkDealContractExpiries() {
+  try {
+    const WARN_DAYS = [90, 30, 7];
+    const activeDeals = await db.select({
+      id: deals.id,
+      title: deals.title,
+      organizationId: deals.organizationId,
+      assignedUserId: deals.assignedUserId,
+      contractExpiryDate: deals.contractExpiryDate,
+    }).from(deals)
+      .where(isNotNull(deals.contractExpiryDate));
+
+    for (const deal of activeDeals) {
+      if (!deal.organizationId || !deal.contractExpiryDate) continue;
+      const days = daysFromNow(deal.contractExpiryDate.toString());
+      if (days === null || !WARN_DAYS.includes(days)) continue;
+
+      const label = days === 7 ? 'in 7 Days' : `in ${days} Days`;
+
+      // Notify admins, finance managers, branch managers + assigned agent
+      const recipients = await db.select({ id: users.id })
+        .from(users)
+        .where(and(
+          eq(users.organizationId, deal.organizationId),
+          inArray(users.role, ['Finance Manager', 'Admin', 'Organization Owner', 'Branch Manager'])
+        ));
+
+      // Also notify the assigned agent if not already in list
+      const recipientIds = new Set(recipients.map(r => r.id));
+      if (deal.assignedUserId) recipientIds.add(deal.assignedUserId);
+
+      for (const userId of recipientIds) {
+        const scheduleKey = `deal_contract_${deal.id}_${userId}_${days}d`;
+        if (await alreadyNotifiedToday(userId, scheduleKey)) continue;
+        notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
+          userId,
+          organizationId: deal.organizationId,
+          title: `Deal Contract Expiring ${label}`,
+          message: `The contract for deal "${deal.title}" expires on ${new Date(deal.contractExpiryDate!).toLocaleDateString('en-GB')}. Please take action.`,
+          type: 'finance_alert',
+          actionUrl: '/deals',
+          metadata: { scheduleKey, dealId: deal.id, dealTitle: deal.title, daysUntil: days },
+        });
+      }
+    }
+  } catch (e) {
+    console.error('[ScheduledNotifications] Deal contract expiry check error:', e);
+  }
+}
+
 async function runAllChecks() {
   console.log('[ScheduledNotifications] Running daily notification checks...');
   await Promise.allSettled([
@@ -313,6 +363,7 @@ async function runAllChecks() {
     checkRentalCheques(),
     checkOverdueMaintenance(),
     checkTaskDeadlines(),
+    checkDealContractExpiries(),
   ]);
   console.log('[ScheduledNotifications] Daily checks complete.');
 }
