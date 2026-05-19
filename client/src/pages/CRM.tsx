@@ -960,6 +960,16 @@ const CRM: React.FC = () => {
   // Get unique tags for filter
   const allTags = clients ? Array.from(new Set(clients.flatMap((c: any) => c.tags || []).filter(Boolean))) as string[] : [];
   
+  // Overview stats computed from filteredClients so branch/other filters are reflected instantly
+  const overviewStats = useMemo(() => {
+    const list = filteredClients as any[];
+    const total = list.length;
+    const active = list.filter((c: any) => c.status === 'active').length;
+    const totalVal = list.reduce((s: number, c: any) => s + parseFloat(c.value || '0'), 0);
+    const conversion = total > 0 ? Math.round((active / total) * 100) : 0;
+    return { total, active, totalVal, conversion };
+  }, [filteredClients]);
+
   // Pagination
   const totalPages = Math.ceil(sortedClients.length / clientsPerPage);
   const startIndex = (currentPage - 1) * clientsPerPage;
@@ -1202,58 +1212,61 @@ const CRM: React.FC = () => {
         <div style={{ padding: '0 32px' }}>
 
         {/* Stats Overview - Tasks Style */}
-        {stats && (
-          <div className="meta-card" style={{ marginTop: '24px' }}>
-            <div style={{ borderBottom: '1px solid var(--border-color)', padding: '16px 20px' }}>
-              <h2 className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
-                CLIENT OVERVIEW
-              </h2>
-            </div>
-            <div style={{ padding: '20px' }}>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div>
-                  <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Total Clients</div>
-                  <div className="flex items-center mt-2">
-                    <div style={{ width: '4px', height: '16px', backgroundColor: '#6f42c1', marginRight: '8px', borderRadius: '2px' }}></div>
-                    <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
-                      {stats.totalClients || 0}
-                    </span>
-                  </div>
+        <div className="meta-card" style={{ marginTop: '24px' }}>
+          <div style={{ borderBottom: '1px solid var(--border-color)', padding: '16px 20px' }}>
+            <h2 className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)', textTransform: 'uppercase' }}>
+              CLIENT OVERVIEW
+              {branchFilter !== 'all' && (
+                <span className="ml-2 normal-case text-[11px] font-normal opacity-60">
+                  — {branches.find((b: any) => b.id === branchFilter)?.name}
+                </span>
+              )}
+            </h2>
+          </div>
+          <div style={{ padding: '20px' }}>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+              <div>
+                <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Total Clients</div>
+                <div className="flex items-center mt-2">
+                  <div style={{ width: '4px', height: '16px', backgroundColor: '#6f42c1', marginRight: '8px', borderRadius: '2px' }}></div>
+                  <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
+                    {overviewStats.total}
+                  </span>
                 </div>
-                
-                <div>
-                  <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Active Clients</div>
-                  <div className="flex items-center mt-2">
-                    <div style={{ width: '4px', height: '16px', backgroundColor: '#42d787', marginRight: '8px', borderRadius: '2px' }}></div>
-                    <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
-                      {stats.activeClients || 0}
-                    </span>
-                  </div>
+              </div>
+              
+              <div>
+                <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Active Clients</div>
+                <div className="flex items-center mt-2">
+                  <div style={{ width: '4px', height: '16px', backgroundColor: '#42d787', marginRight: '8px', borderRadius: '2px' }}></div>
+                  <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
+                    {overviewStats.active}
+                  </span>
                 </div>
-                
-                <div>
-                  <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Total Value</div>
-                  <div className="flex items-center mt-2">
-                    <div style={{ width: '4px', height: '16px', backgroundColor: '#fd7e14', marginRight: '8px', borderRadius: '2px' }}></div>
-                    <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
-                      {formatCurrency(parseFloat(stats.totalValue || '0'))}
-                    </span>
-                  </div>
+              </div>
+              
+              <div>
+                <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Total Value</div>
+                <div className="flex items-center mt-2">
+                  <div style={{ width: '4px', height: '16px', backgroundColor: '#fd7e14', marginRight: '8px', borderRadius: '2px' }}></div>
+                  <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
+                    {formatCurrency(overviewStats.totalVal)}
+                  </span>
                 </div>
-                
-                <div>
-                  <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Conversion Rate</div>
-                  <div className="flex items-center mt-2">
-                    <div style={{ width: '4px', height: '16px', backgroundColor: '#1877f2', marginRight: '8px', borderRadius: '2px' }}></div>
-                    <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
-                      {stats.conversionRate ?? (stats.totalClients > 0 ? Math.round((stats.activeClients / stats.totalClients) * 100) : 0)}%
-                    </span>
-                  </div>
+              </div>
+              
+              <div>
+                <div className="text-sm font-medium" style={{ color: 'var(--secondary-text-color)' }}>Conversion Rate</div>
+                <div className="flex items-center mt-2">
+                  <div style={{ width: '4px', height: '16px', backgroundColor: '#1877f2', marginRight: '8px', borderRadius: '2px' }}></div>
+                  <span className="text-xl font-semibold" style={{ color: 'var(--primary-text-color)' }}>
+                    {overviewStats.conversion}%
+                  </span>
                 </div>
               </div>
             </div>
           </div>
-        )}
+        </div>
           
           {/* Smart Suggestions and Reminder Notices */}
           {crmSuggestions.length > 0 && showSuggestions && (
