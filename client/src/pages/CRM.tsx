@@ -79,6 +79,7 @@ const CRM: React.FC = () => {
   const [recipientSourceFilter, setRecipientSourceFilter] = useState('all');
   const [recipientCountryFilter, setRecipientCountryFilter] = useState('all');
   const [recipientTagFilter, setRecipientTagFilter] = useState('all');
+  const [recipientBranchFilter, setRecipientBranchFilter] = useState('all');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isCraftingEmail, setIsCraftingEmail] = useState(false);
   const [emailContext, setEmailContext] = useState('');
@@ -151,6 +152,7 @@ const CRM: React.FC = () => {
   const [timeFilter, setTimeFilter] = useState('all'); // all, this_week, this_month, this_year
   const [temperatureFilter, setTemperatureFilter] = useState('all'); // all, hot, cold
   const [tagFilter, setTagFilter] = useState('all'); // all or specific tag
+  const [branchFilter, setBranchFilter] = useState('all'); // all or specific branch id
   const [newTag, setNewTag] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest'); // newest first by default
   const [currentPage, setCurrentPage] = useState(1);
@@ -935,7 +937,9 @@ const CRM: React.FC = () => {
       }
     }
     
-    return matchesSearch && matchesStatus && matchesCountry && matchesTemperature && matchesTag && matchesSource && matchesTime;
+    const matchesBranch = branchFilter === 'all' || client.branchId === branchFilter;
+
+    return matchesSearch && matchesStatus && matchesCountry && matchesTemperature && matchesTag && matchesSource && matchesTime && matchesBranch;
   }) : []);
 
   // Sort clients by creation date (newest first by default)
@@ -1173,6 +1177,24 @@ const CRM: React.FC = () => {
                   <option key={tag} value={tag}>{tag}</option>
                 ))}
               </select>
+              {['Admin', 'Organization Owner'].includes(user?.role) && branches.length > 0 && (
+                <select
+                  value={branchFilter}
+                  onChange={(e) => setBranchFilter(e.target.value)}
+                  style={{
+                    backgroundColor: branchFilter !== 'all' ? 'var(--theme-accent)' : 'var(--theme-bg-primary)',
+                    border: '1px solid var(--theme-border)',
+                    borderRadius: '6px', padding: '4px 8px', fontSize: '8px', fontWeight: 700,
+                    color: branchFilter !== 'all' ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)',
+                    textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer'
+                  }}
+                >
+                  <option value="all">All Branches</option>
+                  {branches.map((b: any) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
         </div>
@@ -3306,6 +3328,7 @@ const CRM: React.FC = () => {
                     setRecipientSourceFilter('all');
                     setRecipientCountryFilter('all');
                     setRecipientTagFilter('all');
+                    setRecipientBranchFilter('all');
                     setEmailAttachments([]);
                     setSendRate(0);
                     setCcEmails([]); setBccEmails([]); setCcInput(''); setBccInput('');
@@ -3384,6 +3407,18 @@ const CRM: React.FC = () => {
                       <option key={tag} value={tag}>{tag}</option>
                     ))}
                   </select>
+                  {['Admin', 'Organization Owner'].includes(user?.role) && branches.length > 0 && (
+                    <select
+                      value={recipientBranchFilter}
+                      onChange={(e) => setRecipientBranchFilter(e.target.value)}
+                      className="flex-1 min-w-[120px] px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-purple-500/50"
+                    >
+                      <option value="all">All Branches</option>
+                      {branches.map((b: any) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div className="bg-white/5 rounded-lg border border-white/10 max-h-40 overflow-y-auto p-2">
                   {clients?.filter((c: any) => {
@@ -3403,7 +3438,8 @@ const CRM: React.FC = () => {
                     } else if (recipientSourceFilter === 'assigned_by_me') {
                       matchesSource = c.assignedBy === user?.id;
                     }
-                    return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesSource;
+                    const matchesBranch = recipientBranchFilter === 'all' || c.branchId === recipientBranchFilter;
+                    return matchesSearch && matchesStatus && matchesCountry && matchesTag && matchesSource && matchesBranch;
                   }).map((client: any) => (
                     <label key={client.id} className="flex items-center gap-3 p-2 hover:bg-white/5 rounded cursor-pointer">
                       <input
