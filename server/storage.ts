@@ -4730,12 +4730,12 @@ export class DatabaseStorage implements IStorage {
       const branchUsers = await db.select({ id: users.id }).from(users).where(eq(users.branchId, branchId));
       const branchUserIds = branchUsers.map(u => u.id);
 
-      if (branchUserIds.length === 0 && !branchManagerId) return [];
-
       // Include clients where:
-      // 1. The assigned user is in this branch, OR
-      // 2. The client was created/imported by the branch manager themselves (catches CSV imports)
+      // 1. The client's branchId column matches this branch (explicit branch assignment), OR
+      // 2. The assigned user is in this branch, OR
+      // 3. The client was created/imported by the branch manager themselves
       const conditions: any[] = [];
+      conditions.push(eq(clients.branchId, branchId));
       if (branchUserIds.length > 0) {
         conditions.push(inArray(clients.assignedUserId, branchUserIds));
       }

@@ -17,6 +17,7 @@ import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import csv from 'csv-parser';
 import fs from 'fs';
+import * as XLSX from 'xlsx';
 import { CRMEmailService } from './crmEmailService';
 import { notificationEvents, NOTIFICATION_EVENTS } from './notificationEvents';
 
@@ -410,16 +411,16 @@ router.post('/clients', requireCRMAccess, async (req: any, res) => {
   }
 });
 
-// Import clients from CSV - Pro plan required
-router.post('/clients/import', requireCRMAccess, upload.single('csv'), async (req: any, res) => {
+// Import clients from CSV or Excel - Pro plan required
+router.post('/clients/import', requireCRMAccess, upload.single('file'), async (req: any, res) => {
   try {
     const user = req.user;
     
-    // Check if user has Pro plan or higher for CSV import
+    // Check if user has Pro plan or higher for import
     const organization = await storage.getOrganization(user.organizationId);
     if (!organization || organization.plan === 'free') {
       return res.status(403).json({
-        message: 'CSV import requires Pro plan. Please upgrade to import clients from CSV files.',
+        message: 'Import requires Pro plan. Please upgrade to import clients from files.',
         code: 'PRO_FEATURE_REQUIRED',
         requiresUpgrade: true,
         feature: 'csv_import'
@@ -427,86 +428,114 @@ router.post('/clients/import', requireCRMAccess, upload.single('csv'), async (re
     }
     
     if (!req.file) {
-      return res.status(400).json({ message: 'No CSV file provided' });
+      return res.status(400).json({ message: 'No file provided' });
     }
-    
-    const results: any[] = [];
-    const errors: string[] = [];
-    
-    fs.createReadStream(req.file.path)
-      .pipe(csv())
-      .on('data', (data) => results.push(data))
-      .on('end', async () => {
-        const clients: any[] = [];
-        
-        // Helper to detect country from phone number country code
-        const detectCountryFromPhone = (phone: string): string => {
-          if (!phone || !phone.startsWith('+')) return '';
-          const countryMap: Record<string, string> = {
-            '+1': 'United States', '+44': 'United Kingdom', '+971': 'United Arab Emirates',
-            '+91': 'India', '+86': 'China', '+49': 'Germany', '+33': 'France',
-            '+39': 'Italy', '+34': 'Spain', '+81': 'Japan', '+82': 'South Korea',
-            '+61': 'Australia', '+55': 'Brazil', '+52': 'Mexico', '+27': 'South Africa',
-            '+234': 'Nigeria', '+254': 'Kenya', '+233': 'Ghana', '+966': 'Saudi Arabia',
-            '+65': 'Singapore', '+60': 'Malaysia', '+63': 'Philippines', '+62': 'Indonesia',
-            '+7': 'Russia', '+380': 'Ukraine', '+48': 'Poland', '+31': 'Netherlands',
-            '+32': 'Belgium', '+41': 'Switzerland', '+43': 'Austria', '+46': 'Sweden',
-            '+47': 'Norway', '+45': 'Denmark', '+358': 'Finland', '+353': 'Ireland',
-            '+351': 'Portugal', '+30': 'Greece', '+90': 'Turkey', '+20': 'Egypt',
-            '+212': 'Morocco', '+213': 'Algeria', '+216': 'Tunisia',
-          };
-          const cleanPhone = phone.replace(/[^+\d]/g, '');
-          return countryMap[cleanPhone.substring(0, 4)] || 
-                 countryMap[cleanPhone.substring(0, 3)] || 
-                 countryMap[cleanPhone.substring(0, 2)] || '';
-        };
 
-        for (const row of results) {
-          try {
-            const phone = row.Phone || row.phone || '';
-            let country = row.Country || row.country || '';
-            
-            // Auto-detect country from phone number if not provided
-            if (!country && phone) {
-              country = detectCountryFromPhone(phone);
-            }
-            
-            const clientData = {
-              name: row.Name || row.name,
-              company: row.Company || row.company,
-              email: row.Email || row.email,
-              phone: phone,
-              country: country,
-              dealDescription: row.DealDescription || row.dealDescription || row['Deal Description'] || '',
-              value: (row.Value || row.value || '0').toString(),
-              status: row.Status || row.status || 'lead',
-              source: 'user_created',
-              organizationId: user.organizationId,
-              createdByUserId: user.id,
-              // BUG FIX: assign imported clients to the importer (branch manager sees their own imports)
-              assignedUserId: user.id,
-              assignedByUserId: user.id,
-            };
-            
-            const client = await storage.createClient(clientData);
-            clients.push(client);
-          } catch (error) {
-            errors.push(`Failed to import ${row.Name || 'unknown'}: ${error}`);
-          }
+    // Only admins/org owners can specify a target branch; others default to their own branch
+    const isAdmin = ['Admin', 'Organization Owner'].includes(user.role);
+    const targetBranchId: string | null = isAdmin
+      ? (req.body.branchId && req.body.branchId !== 'all' ? req.body.branchId : null)
+      : (user.branchId || null);
+
+    const errors: string[] = [];
+    const importedClients: any[] = [];
+
+    // Helper to detect country from phone number
+    const detectCountryFromPhone = (phone: string): string => {
+      if (!phone || !phone.startsWith('+')) return '';
+      const countryMap: Record<string, string> = {
+        '+1': 'United States', '+44': 'United Kingdom', '+971': 'United Arab Emirates',
+        '+91': 'India', '+86': 'China', '+49': 'Germany', '+33': 'France',
+        '+39': 'Italy', '+34': 'Spain', '+81': 'Japan', '+82': 'South Korea',
+        '+61': 'Australia', '+55': 'Brazil', '+52': 'Mexico', '+27': 'South Africa',
+        '+234': 'Nigeria', '+254': 'Kenya', '+233': 'Ghana', '+966': 'Saudi Arabia',
+        '+65': 'Singapore', '+60': 'Malaysia', '+63': 'Philippines', '+62': 'Indonesia',
+        '+7': 'Russia', '+380': 'Ukraine', '+48': 'Poland', '+31': 'Netherlands',
+        '+32': 'Belgium', '+41': 'Switzerland', '+43': 'Austria', '+46': 'Sweden',
+        '+47': 'Norway', '+45': 'Denmark', '+358': 'Finland', '+353': 'Ireland',
+        '+351': 'Portugal', '+30': 'Greece', '+90': 'Turkey', '+20': 'Egypt',
+        '+212': 'Morocco', '+213': 'Algeria', '+216': 'Tunisia',
+      };
+      const cleanPhone = phone.replace(/[^+\d]/g, '');
+      return countryMap[cleanPhone.substring(0, 4)] ||
+             countryMap[cleanPhone.substring(0, 3)] ||
+             countryMap[cleanPhone.substring(0, 2)] || '';
+    };
+
+    const processRow = async (row: Record<string, any>) => {
+      const phone = String(row.Phone || row.phone || '').trim();
+      let country = String(row.Country || row.country || '').trim();
+      if (!country && phone) country = detectCountryFromPhone(phone);
+
+      const clientData: any = {
+        name: String(row.Name || row.name || '').trim(),
+        company: String(row.Company || row.company || row['Company Name'] || '').trim() || 'N/A',
+        email: String(row.Email || row.email || '').trim() || null,
+        phone: phone || null,
+        country: country || null,
+        dealDescription: String(row.DealDescription || row.dealDescription || row['Deal Description'] || row['Notes'] || row['notes'] || '').trim() || null,
+        value: (row.Value || row.value || '0').toString(),
+        status: String(row.Status || row.status || 'lead').toLowerCase(),
+        industry: String(row.Industry || row.industry || '').trim() || null,
+        source: 'user_created',
+        organizationId: user.organizationId,
+        createdByUserId: user.id,
+        assignedUserId: user.id,
+        assignedByUserId: user.id,
+        branchId: targetBranchId,
+      };
+
+      if (!clientData.name) throw new Error('Name is required');
+      const client = await storage.createClient(clientData);
+      importedClients.push(client);
+    };
+
+    const fileName = req.file.originalname || '';
+    const isExcel = /\.(xlsx|xls|xlsm)$/i.test(fileName) ||
+      req.file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+      req.file.mimetype === 'application/vnd.ms-excel';
+
+    if (isExcel) {
+      // Parse Excel file
+      const workbook = XLSX.readFile(req.file.path);
+      const sheetName = workbook.SheetNames[0];
+      const rows: Record<string, any>[] = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+      fs.unlinkSync(req.file.path);
+
+      for (const row of rows) {
+        try {
+          await processRow(row);
+        } catch (err: any) {
+          errors.push(`Row "${row.Name || row.name || 'unknown'}": ${err.message || err}`);
         }
-        
-        // Clean up uploaded file
-        fs.unlinkSync(req.file.path);
-        
-        res.json({
-          imported: clients.length,
-          errorCount: errors.length,
-          clients,
-          errors
+      }
+
+      return res.json({ imported: importedClients.length, errorCount: errors.length, clients: importedClients, errors });
+    } else {
+      // Parse CSV file
+      const results: any[] = [];
+      fs.createReadStream(req.file.path)
+        .pipe(csv())
+        .on('data', (data) => results.push(data))
+        .on('end', async () => {
+          fs.unlinkSync(req.file.path);
+          for (const row of results) {
+            try {
+              await processRow(row);
+            } catch (err: any) {
+              errors.push(`Row "${row.Name || row.name || 'unknown'}": ${err.message || err}`);
+            }
+          }
+          res.json({ imported: importedClients.length, errorCount: errors.length, clients: importedClients, errors });
+        })
+        .on('error', (err) => {
+          fs.unlinkSync(req.file.path);
+          res.status(500).json({ message: 'Failed to parse CSV file' });
         });
-      });
+    }
   } catch (error) {
     console.error('Error importing clients:', error);
+    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
     res.status(500).json({ message: 'Failed to import clients' });
   }
 });

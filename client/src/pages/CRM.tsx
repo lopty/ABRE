@@ -51,6 +51,9 @@ const CRM: React.FC = () => {
   
   // Get subscription data
   const { data: subscriptionData } = useApi('/api/subscription');
+  // Fetch branches for admin branch-targeting during import
+  const { data: branchesData } = useApi('/api/branches');
+  const branches = (branchesData as any[]) || [];
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -186,8 +189,9 @@ const CRM: React.FC = () => {
     dealDescription: ''
   });
   
-  // CSV import
+  // CSV / Excel import
   const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [importBranchId, setImportBranchId] = useState<string>('all');
 
   // Communication channels
   const communicationChannels = [
@@ -529,13 +533,14 @@ const CRM: React.FC = () => {
   
   const handleCSVImport = async () => {
     if (!csvFile) {
-      toast.error('Please select a CSV file');
+      toast.error('Please select a file to import');
       return;
     }
     
     setIsSubmitting(true);
     const formData = new FormData();
-    formData.append('csv', csvFile);
+    formData.append('file', csvFile);
+    if (importBranchId) formData.append('branchId', importBranchId);
     
     try {
       const response = await fetch('/api/crm/clients/import', {
@@ -549,7 +554,7 @@ const CRM: React.FC = () => {
       if (!response.ok) {
         const errorData = await response.json();
         if (errorData.code === 'PRO_FEATURE_REQUIRED') {
-          toast.error('CSV import requires Pro plan. Please upgrade to import clients from CSV files.');
+          toast.error('Import requires Pro plan. Please upgrade to import clients from files.');
         } else {
           throw new Error(errorData.message || 'Import failed');
         }
@@ -557,9 +562,13 @@ const CRM: React.FC = () => {
       }
       
       const result = await response.json();
-      toast.success(`Successfully imported ${result.imported} clients`);
+      const branchLabel = importBranchId === 'all'
+        ? 'all branches'
+        : (branches.find((b: any) => b.id === importBranchId)?.name || 'selected branch');
+      toast.success(`Successfully imported ${result.imported} clients to ${branchLabel}${result.errorCount > 0 ? ` (${result.errorCount} skipped)` : ''}`);
       setShowImportModal(false);
       setCsvFile(null);
+      setImportBranchId('all');
       refetch();
     } catch (error: any) {
       toast.error(error.message || 'Failed to import clients');
@@ -2855,12 +2864,12 @@ const CRM: React.FC = () => {
       {/* CSV Import Modal */}
       {showImportModal && ReactDOM.createPortal(
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center py-8 px-4 overflow-y-auto" style={{ zIndex: 100000 }}>
-          <div className="rounded-lg p-6 w-full max-w-md h-fit">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-semibold text-white">Import Clients from CSV</h2>
+          <div className="bg-[var(--theme-bg-primary)] rounded-xl border border-[var(--theme-border)] p-6 w-full max-w-md h-fit shadow-2xl">
+            <div className="flex justify-between items-center mb-5">
+              <h2 className="text-lg font-semibold text-[var(--theme-text-primary)]">Import Clients</h2>
               <button
-                onClick={() => setShowImportModal(false)}
-                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+                onClick={() => { setShowImportModal(false); setCsvFile(null); setImportBranchId('all'); }}
+                className="p-2 rounded-lg hover:bg-[var(--theme-bg-hover)] text-[var(--theme-text-muted)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2868,69 +2877,90 @@ const CRM: React.FC = () => {
             
             <div className="space-y-4">
               {subscriptionData?.plan === 'free' && (
-                <div className="bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg p-4 mb-4">
+                <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-4">
                   <div className="flex items-center gap-2">
-                    <PremiumIcon icon={Upload} className="h-4 w-4 text-purple-400" />
-                    <span className="text-sm font-medium text-purple-800 dark:text-purple-200">
-                      CSV Import - Pro Feature
-                    </span>
+                    <PremiumIcon icon={Upload} className="h-4 w-4 text-purple-500" />
+                    <span className="text-sm font-medium text-purple-700">Import - Pro Feature</span>
                   </div>
-                  <p className="text-xs text-purple-700 dark:text-purple-300 mt-1">
-                    Upgrade to Pro plan to import multiple clients from CSV files. Free plan includes manual CRM entry.
+                  <p className="text-xs text-purple-600 mt-1">
+                    Upgrade to Pro plan to import multiple clients from CSV or Excel files.
+                  </p>
+                </div>
+              )}
+
+              {/* Branch selector — admins only */}
+              {['Admin', 'Organization Owner'].includes(user?.role) && branches.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-[var(--theme-text-secondary)] mb-2">
+                    Target Branch
+                  </label>
+                  <select
+                    value={importBranchId}
+                    onChange={(e) => setImportBranchId(e.target.value)}
+                    className="w-full px-3 py-2 border border-[var(--theme-border)] rounded-lg bg-[var(--theme-bg-secondary)] text-[var(--theme-text-primary)] focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="all">All Branches (org-wide, visible to all)</option>
+                    {branches.map((b: any) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-[var(--theme-text-muted)] mt-1">
+                    Branch managers can only see clients assigned to their branch.
                   </p>
                 </div>
               )}
               
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  CSV File Format
+                <label className="block text-sm font-medium text-[var(--theme-text-secondary)] mb-2">
+                  Supported Formats
                 </label>
-                <div className="text-xs text-gray-400 bg-gray-700 p-3 rounded-lg">
-                  <p className="font-medium mb-2">Required columns:</p>
-                  <p>Name, Company, Email</p>
-                  <p className="font-medium mb-2 mt-3">Optional columns:</p>
-                  <p>Phone, Country, Industry, Value, Status, DealDescription</p>
+                <div className="text-xs text-[var(--theme-text-muted)] bg-[var(--theme-bg-secondary)] p-3 rounded-lg space-y-1">
+                  <p className="font-semibold text-[var(--theme-text-secondary)]">Accepted: CSV (.csv) or Excel (.xlsx)</p>
+                  <p className="font-medium mt-2">Required columns: <span className="font-normal">Name</span></p>
+                  <p className="font-medium">Optional columns: <span className="font-normal">Company, Email, Phone, Country, Industry, Value, Status, Notes / DealDescription</span></p>
                 </div>
               </div>
               
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Select CSV File
+                <label className="block text-sm font-medium text-[var(--theme-text-secondary)] mb-2">
+                  Select File
                 </label>
                 <input
                   type="file"
-                  accept=".csv"
+                  accept=".csv,.xlsx,.xls,.xlsm"
                   onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
-                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-3 py-2 border border-[var(--theme-border)] rounded-lg bg-[var(--theme-bg-secondary)] text-[var(--theme-text-primary)] focus:ring-2 focus:ring-blue-500"
                 />
+                {csvFile && (
+                  <p className="text-xs text-[var(--theme-text-muted)] mt-1">Selected: {csvFile.name}</p>
+                )}
               </div>
               
-              <div className="flex justify-end space-x-3 pt-4">
+              <div className="flex justify-end space-x-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowImportModal(false)}
+                  onClick={() => { setShowImportModal(false); setCsvFile(null); setImportBranchId('all'); }}
                   className="px-4 py-2 text-[var(--theme-text-secondary)] hover:bg-[var(--theme-bg-hover)] rounded-lg transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => {
-                    // Check subscription status before allowing CSV import
                     if (subscriptionData?.plan === 'free') {
-                      toast.error('CSV import requires Pro plan. Please upgrade to import clients from CSV files.');
+                      toast.error('Import requires Pro plan. Please upgrade to import clients from files.');
                       return;
                     }
                     handleCSVImport();
                   }}
                   disabled={!csvFile || isSubmitting}
                   className={`px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50 ${
-                    subscriptionData?.plan === 'free' 
-                      ? 'bg-purple-600 hover:bg-purple-700 text-white' 
+                    subscriptionData?.plan === 'free'
+                      ? 'bg-purple-600 hover:bg-purple-700 text-white'
                       : 'bg-blue-600 hover:bg-blue-700 text-white'
                   }`}
                 >
-                  {isSubmitting ? 'Importing...' : 
-                   subscriptionData?.plan === 'free' ? 'Import CSV (Pro Required)' : 'Import CSV'}
+                  {isSubmitting ? 'Importing...' :
+                   subscriptionData?.plan === 'free' ? 'Import (Pro Required)' : 'Import Clients'}
                 </button>
               </div>
             </div>

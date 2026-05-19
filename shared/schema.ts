@@ -1617,6 +1617,7 @@ export const clients = pgTable("clients", {
   updatedAt: timestamp("updated_at").defaultNow(),
   emailBounced: boolean("email_bounced").default(false),
   emailBouncedAt: timestamp("email_bounced_at"),
+  branchId: uuid("branch_id").references(() => branches.id), // Branch this client belongs to (null = org-wide)
 }, (table) => [
   uniqueIndex("unique_org_phone").on(table.organizationId, table.phone).where(sql`phone IS NOT NULL`),
 ]);
