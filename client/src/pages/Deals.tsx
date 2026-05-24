@@ -107,6 +107,10 @@ export default function Deals() {
   const [rptSearch, setRptSearch] = useState('');
   const [expiryDays, setExpiryDays] = useState(90);
   const [dealExpiryMonth, setDealExpiryMonth] = useState('');
+  const [showExpiryReportModal, setShowExpiryReportModal] = useState(false);
+  const [reportTitle, setReportTitle] = useState('Deal Contract Expiry Report');
+  const [reportNote, setReportNote] = useState('');
+  const [reportActivePanel, setReportActivePanel] = useState<'edit' | 'preview'>('preview');
 
   const { data: deals = [], isLoading } = useQuery<Deal[]>({
     queryKey: ['/api/deals', effectiveIndustry, effectiveDealType],
@@ -365,7 +369,7 @@ export default function Deals() {
     return [headers, ...rows].join('\n');
   };
 
-  const generateDealExpiryPDF = () => {
+  const buildDealExpiryReportHTML = (title: string, note: string) => {
     const branch = (branches as Branch[]).find(b => b.id === user?.branchId && b.industry === effectiveIndustry)
       || (branches as Branch[]).find(b => b.industry === effectiveIndustry)
       || (branches as Branch[]).find(b => b.id === user?.branchId)
@@ -375,70 +379,76 @@ export default function Deals() {
       ? new Date(dealExpiryMonth + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
       : 'All';
     const logoHtml = branch?.logoData
-      ? `<img src="${branch.logoData}" style="height:48px;object-fit:contain;" />`
+      ? `<img src="${branch.logoData}" style="height:52px;object-fit:contain;" />`
       : branch?.logo
-        ? `<img src="${branch.logo}" style="height:48px;object-fit:contain;" />`
-        : `<span style="font-size:22px;font-weight:700;color:${primaryColor};">${branch?.name || 'Al Basel Group'}</span>`;
-    const rows = dealContractExpiry.map((d: any) => {
-      const color = d.daysLeft < 0 ? '#ef4444' : d.daysLeft <= 30 ? '#ef4444' : d.daysLeft <= 90 ? '#f59e0b' : '#10b981';
-      const daysLabel = d.daysLeft < 0 ? `${Math.abs(d.daysLeft)}d ago` : `${d.daysLeft}d`;
-      return `<tr>
-        <td>${d.title || ''}</td>
-        <td>${d.clientName || ''}</td>
-        <td style="text-transform:capitalize">${d.dealType || ''}</td>
-        <td>${d.agentName || ''}</td>
-        <td>${new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB')}</td>
-        <td style="font-size:10px;color:#6b7280;">${d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}</td>
-        <td style="color:${color};font-weight:600;">${daysLabel}</td>
-        <td style="text-align:right;">${d.dealValueNum ? 'AED ' + d.dealValueNum.toLocaleString('en-AE', { minimumFractionDigits: 0 }) : '—'}</td>
+        ? `<img src="${branch.logo}" style="height:52px;object-fit:contain;" />`
+        : `<span style="font-size:24px;font-weight:800;color:${primaryColor};letter-spacing:-0.5px;">${branch?.name || 'Al Basel Group'}</span>`;
+    const expired = dealContractExpiry.filter((d:any) => d.daysLeft < 0).length;
+    const expiring30 = dealContractExpiry.filter((d:any) => d.daysLeft >= 0 && d.daysLeft <= 30).length;
+    const totalVal = dealContractExpiry.reduce((s:number,d:any)=>s+(d.dealValueNum||0),0);
+    const rows = dealContractExpiry.map((d: any, i: number) => {
+      const color = d.daysLeft < 0 ? '#dc2626' : d.daysLeft <= 30 ? '#dc2626' : d.daysLeft <= 90 ? '#d97706' : '#059669';
+      const daysLabel = d.daysLeft < 0 ? `${Math.abs(d.daysLeft)}d overdue` : `${d.daysLeft}d left`;
+      const sourceBg = d.expirySource === 'ejari' ? '#d1fae5' : '#dbeafe';
+      const sourceTxt = d.expirySource === 'ejari' ? '#065f46' : '#1e40af';
+      return `<tr style="background:${i % 2 === 0 ? '#fff' : '#f8fafc'}">
+        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-weight:500;color:#0f172a;max-width:180px;">${d.title || ''}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;color:#475569;">${d.clientName || ''}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;color:#475569;text-transform:capitalize;">${d.dealType || ''}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;color:#475569;">${d.agentName || ''}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;color:#0f172a;font-weight:500;white-space:nowrap;">${new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB')}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;"><span style="background:${sourceBg};color:${sourceTxt};padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;">${d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}</span></td>
+        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-weight:700;color:${color};white-space:nowrap;">${daysLabel}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:600;color:#0f172a;">${d.dealValueNum ? 'AED ' + d.dealValueNum.toLocaleString('en-AE', { minimumFractionDigits: 0 }) : '—'}</td>
       </tr>`;
     }).join('');
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/>
-    <title>Deal Contract Expiry Report</title>
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
+    <title>${title}</title>
     <style>
       *{box-sizing:border-box;margin:0;padding:0;}
-      body{font-family:'Segoe UI',Arial,sans-serif;color:#1a1a2e;background:#fff;padding:32px;}
-      .header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid ${primaryColor};padding-bottom:16px;margin-bottom:24px;}
-      .header-left{}
-      .report-title{font-size:18px;font-weight:700;color:${primaryColor};margin-top:6px;}
-      .report-sub{font-size:12px;color:#6b7280;margin-top:2px;}
-      .header-right{text-align:right;font-size:11px;color:#6b7280;line-height:1.7;}
-      .summary{display:flex;gap:16px;margin-bottom:24px;}
-      .card{flex:1;border:1px solid #e5e7eb;border-radius:8px;padding:12px 16px;border-top:3px solid ${primaryColor};}
-      .card-label{font-size:10px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;}
-      .card-value{font-size:22px;font-weight:700;color:${primaryColor};}
+      body{font-family:'Segoe UI',system-ui,Arial,sans-serif;color:#0f172a;background:#fff;padding:36px 40px;}
+      .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0;}
+      .header-divider{height:3px;background:linear-gradient(90deg,${primaryColor},${primaryColor}88);border-radius:2px;margin:16px 0 24px;}
+      .report-title{font-size:20px;font-weight:800;color:#0f172a;margin-top:8px;letter-spacing:-0.3px;}
+      .report-sub{font-size:11px;color:#64748b;margin-top:4px;}
+      .header-right{text-align:right;font-size:11px;color:#64748b;line-height:1.8;}
+      .header-right strong{color:#0f172a;font-size:13px;display:block;margin-bottom:2px;}
+      .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+      .card{border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;border-left:4px solid ${primaryColor};background:#fafbff;}
+      .card-label{font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.08em;font-weight:600;}
+      .card-value{font-size:24px;font-weight:800;color:${primaryColor};margin-top:4px;line-height:1;}
+      .note-box{background:#f0f7ff;border-left:3px solid ${primaryColor};padding:10px 14px;border-radius:0 6px 6px 0;margin-bottom:20px;font-size:12px;color:#334155;}
       table{width:100%;border-collapse:collapse;font-size:12px;}
-      th{background:${primaryColor};color:#fff;padding:8px 10px;text-align:left;font-weight:600;font-size:11px;}
-      td{padding:8px 10px;border-bottom:1px solid #f3f4f6;}
-      tr:nth-child(even) td{background:#f9fafb;}
-      .footer{margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:10px;color:#9ca3af;text-align:center;}
-      @media print{body{padding:16px;}button{display:none;}}
+      thead tr{background:${primaryColor};}
+      th{padding:10px 12px;text-align:left;font-weight:700;font-size:11px;color:#fff;letter-spacing:.03em;}
+      th:last-child{text-align:right;}
+      .footer{margin-top:28px;padding-top:14px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;}
+      @media print{body{padding:20px 24px;}@page{margin:12mm;}}
     </style></head><body>
     <div class="header">
-      <div class="header-left">
-        ${logoHtml}
-        <div class="report-title">Deal Contract Expiry Report</div>
-        <div class="report-sub">Expiry Month: ${monthLabel} &nbsp;|&nbsp; Generated: ${new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' })}</div>
-      </div>
-      <div class="header-right">
-        ${branch?.name || ''}${branch?.address ? '<br/>' + branch.address : ''}${branch?.phone ? '<br/>' + branch.phone : ''}${branch?.website ? '<br/>' + branch.website : ''}
-      </div>
+      <div>${logoHtml}<div class="report-title">${title}</div><div class="report-sub">Expiry Month: <strong style="color:#0f172a;font-weight:600;">${monthLabel}</strong> &nbsp;&bull;&nbsp; Generated: ${new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' })}</div></div>
+      <div class="header-right"><strong>${branch?.name || ''}</strong>${branch?.address ? branch.address + '<br/>' : ''}${branch?.phone ? branch.phone + '<br/>' : ''}${branch?.website ? branch.website : ''}</div>
     </div>
+    <div class="header-divider"></div>
+    ${note ? `<div class="note-box">${note}</div>` : ''}
     <div class="summary">
       <div class="card"><div class="card-label">Total Deals</div><div class="card-value">${dealContractExpiry.length}</div></div>
-      <div class="card"><div class="card-label">Expired / Overdue</div><div class="card-value" style="color:#ef4444">${dealContractExpiry.filter((d:any) => d.daysLeft < 0).length}</div></div>
-      <div class="card"><div class="card-label">Expiring ≤ 30 days</div><div class="card-value" style="color:#f59e0b">${dealContractExpiry.filter((d:any) => d.daysLeft >= 0 && d.daysLeft <= 30).length}</div></div>
-      <div class="card"><div class="card-label">Total Value (AED)</div><div class="card-value" style="font-size:16px">${dealContractExpiry.reduce((s:number,d:any)=>s+(d.dealValueNum||0),0).toLocaleString('en-AE',{minimumFractionDigits:0})}</div></div>
+      <div class="card"><div class="card-label">Expired / Overdue</div><div class="card-value" style="color:#dc2626;">${expired}</div></div>
+      <div class="card"><div class="card-label">Expiring ≤ 30 days</div><div class="card-value" style="color:#d97706;">${expiring30}</div></div>
+      <div class="card"><div class="card-label">Total Value (AED)</div><div class="card-value" style="font-size:17px;">${totalVal.toLocaleString('en-AE',{minimumFractionDigits:0})}</div></div>
     </div>
     <table>
-      <thead><tr><th>Deal</th><th>Client</th><th>Type</th><th>Agent</th><th>Expiry Date</th><th>Source</th><th>Days Left</th><th style="text-align:right">Value (AED)</th></tr></thead>
+      <thead><tr><th>Deal</th><th>Client</th><th>Type</th><th>Agent</th><th>Expiry Date</th><th>Source</th><th>Days Left</th><th>Value (AED)</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <div class="footer">${branch?.name || 'Al Basel Group of Companies'} &mdash; Confidential &mdash; ${new Date().toLocaleDateString('en-GB')}</div>
-    <script>window.onload=()=>window.print();</script>
+    <div class="footer"><span>${branch?.name || 'Al Basel Group of Companies'} &mdash; Confidential</span><span>${new Date().toLocaleDateString('en-GB')}</span></div>
     </body></html>`;
+  };
+
+  const printDealExpiryReport = (title: string, note: string) => {
+    const html = buildDealExpiryReportHTML(title, note);
     const win = window.open('', '_blank');
-    if (win) { win.document.write(html); win.document.close(); }
+    if (win) { win.document.write(html); win.document.close(); setTimeout(() => win.print(), 600); }
   };
 
   return (
@@ -746,7 +756,7 @@ export default function Deals() {
                     <Download className="w-3 h-3" /> CSV
                   </button>
                   <button
-                    onClick={generateDealExpiryPDF}
+                    onClick={() => { setReportActivePanel('preview'); setShowExpiryReportModal(true); }}
                     className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
                   >
                     <FileText className="w-3 h-3" /> PDF
@@ -762,35 +772,64 @@ export default function Deals() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-blue-500/10">
-                      {['Deal','Client','Type','Stage','Agent','Expiry Date','Source','Days Left','Value (AED)'].map(h => (
-                        <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-[var(--theme-text-muted)] whitespace-nowrap">{h}</th>
+                    <tr className="bg-blue-500/[0.07]">
+                      {['Deal','Client','Type','Agent','Expiry Date','Source','Days Left','Value (AED)','Contracts'].map(h => (
+                        <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-blue-400 uppercase tracking-wide whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {dealContractExpiry.map((d: any) => (
-                      <tr key={d.id} onClick={() => setSelectedDealId(d.id)}
-                        className="border-b border-blue-500/10 hover:bg-blue-500/5 cursor-pointer transition-colors">
-                        <td className="px-4 py-2.5 font-medium text-[var(--theme-text-primary)] max-w-[160px] truncate">{d.title}</td>
-                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{d.clientName}</td>
-                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)] capitalize">{d.dealType}</td>
-                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{d.stage}</td>
-                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{d.agentName}</td>
-                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB')}</td>
-                        <td className="px-4 py-2.5 whitespace-nowrap">
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${d.expirySource === 'ejari' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-blue-500/10 text-blue-400'}`}>
-                            {d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2.5 whitespace-nowrap">
-                          <span className={`font-semibold ${d.daysLeft < 0 ? 'text-red-400' : d.daysLeft <= 30 ? 'text-red-400' : d.daysLeft <= 90 ? 'text-amber-400' : 'text-emerald-400'}`}>
-                            {d.daysLeft < 0 ? `${Math.abs(d.daysLeft)}d ago` : `${d.daysLeft}d`}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2.5 text-[var(--theme-accent)]">{d.dealValueNum ? `AED ${d.dealValueNum.toLocaleString('en-AE', {minimumFractionDigits:0})}` : '—'}</td>
-                      </tr>
-                    ))}
+                    {dealContractExpiry.map((d: any, i: number) => {
+                      const contractFiles: Array<{url:string;name:string}> = Array.isArray(d.contractFiles) && (d.contractFiles as any[]).length > 0
+                        ? d.contractFiles as any
+                        : d.contractFileUrl ? [{ url: d.contractFileUrl, name: 'Contract' }] : [];
+                      return (
+                        <tr key={d.id}
+                          className={`border-b border-blue-500/[0.07] hover:bg-blue-500/[0.06] transition-colors ${i % 2 === 0 ? '' : 'bg-blue-500/[0.02]'}`}>
+                          <td className="px-4 py-3 cursor-pointer" onClick={() => setSelectedDealId(d.id)}>
+                            <span className="font-semibold text-[var(--theme-text-primary)] hover:text-[var(--theme-accent)] transition-colors max-w-[160px] block truncate">{d.title}</span>
+                            <span className="text-[10px] text-[var(--theme-text-dim)]">{d.clientName}</span>
+                          </td>
+                          <td className="px-4 py-3 text-[var(--theme-text-muted)] text-xs cursor-pointer" onClick={() => setSelectedDealId(d.id)}>{d.clientName}</td>
+                          <td className="px-4 py-3 cursor-pointer" onClick={() => setSelectedDealId(d.id)}>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-[var(--theme-text-muted)] capitalize">{d.dealType}</span>
+                          </td>
+                          <td className="px-4 py-3 text-[var(--theme-text-muted)] text-xs cursor-pointer" onClick={() => setSelectedDealId(d.id)}>{d.agentName}</td>
+                          <td className="px-4 py-3 whitespace-nowrap cursor-pointer" onClick={() => setSelectedDealId(d.id)}>
+                            <span className="text-[var(--theme-text-primary)] font-medium text-xs">{new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB')}</span>
+                          </td>
+                          <td className="px-4 py-3 cursor-pointer" onClick={() => setSelectedDealId(d.id)}>
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${d.expirySource === 'ejari' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-blue-500/15 text-blue-400'}`}>
+                              {d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap cursor-pointer" onClick={() => setSelectedDealId(d.id)}>
+                            <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg ${d.daysLeft < 0 ? 'bg-red-500/15 text-red-400' : d.daysLeft <= 30 ? 'bg-red-500/15 text-red-400' : d.daysLeft <= 90 ? 'bg-amber-500/15 text-amber-400' : 'bg-emerald-500/15 text-emerald-400'}`}>
+                              {d.daysLeft < 0 ? `${Math.abs(d.daysLeft)}d overdue` : `${d.daysLeft}d left`}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-[var(--theme-accent)] font-semibold text-xs cursor-pointer" onClick={() => setSelectedDealId(d.id)}>
+                            {d.dealValueNum ? `AED ${d.dealValueNum.toLocaleString('en-AE', {minimumFractionDigits:0})}` : '—'}
+                          </td>
+                          <td className="px-4 py-3">
+                            {contractFiles.length === 0 ? (
+                              <span className="text-[10px] text-[var(--theme-text-dim)]">—</span>
+                            ) : (
+                              <div className="flex flex-col gap-1">
+                                {contractFiles.map((f, fi) => (
+                                  <a key={fi} href={f.url} target="_blank" rel="noopener noreferrer" download
+                                    className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-[var(--theme-accent)]/10 text-[var(--theme-accent)] hover:bg-[var(--theme-accent)]/20 transition-colors whitespace-nowrap max-w-[120px] truncate"
+                                    onClick={e => e.stopPropagation()}>
+                                    <Download className="w-2.5 h-2.5 flex-shrink-0" />
+                                    <span className="truncate">{f.name || `File ${fi + 1}`}</span>
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -869,6 +908,98 @@ export default function Deals() {
           clients={clients as Client[]}
           onClose={() => setSelectedDealId(null)}
         />
+      )}
+
+      {/* Deal Expiry Report Editor Modal */}
+      {showExpiryReportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}>
+          <div className="w-full max-w-5xl h-[90vh] flex flex-col rounded-2xl overflow-hidden border border-white/[0.08]" style={{ background: 'var(--theme-bg-primary)' }}>
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.06]" style={{ background: 'var(--theme-bg-secondary)' }}>
+              <div className="flex items-center gap-3">
+                <FileText className="w-4 h-4 text-blue-400" />
+                <span className="text-sm font-semibold text-[var(--theme-text-primary)]">Deal Expiry Report</span>
+                <span className="text-xs text-[var(--theme-text-dim)] px-2 py-0.5 rounded-full bg-white/[0.05]">{dealContractExpiry.length} deal{dealContractExpiry.length !== 1 ? 's' : ''}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {/* Panel toggle */}
+                <div className="flex rounded-lg border border-white/[0.08] overflow-hidden text-xs">
+                  <button onClick={() => setReportActivePanel('edit')}
+                    className={`px-3 py-1.5 font-medium transition-colors ${reportActivePanel === 'edit' ? 'bg-blue-500/20 text-blue-400' : 'text-[var(--theme-text-muted)] hover:bg-white/[0.04]'}`}>
+                    Edit
+                  </button>
+                  <button onClick={() => setReportActivePanel('preview')}
+                    className={`px-3 py-1.5 font-medium transition-colors ${reportActivePanel === 'preview' ? 'bg-blue-500/20 text-blue-400' : 'text-[var(--theme-text-muted)] hover:bg-white/[0.04]'}`}>
+                    Preview
+                  </button>
+                </div>
+                <button
+                  onClick={() => printDealExpiryReport(reportTitle, reportNote)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-500 text-white hover:bg-blue-600 transition-colors">
+                  <Download className="w-3.5 h-3.5" /> Print / Save PDF
+                </button>
+                <button onClick={() => setShowExpiryReportModal(false)}
+                  className="p-1.5 rounded-lg text-[var(--theme-text-muted)] hover:bg-white/[0.06] transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex flex-1 overflow-hidden">
+              {/* Edit Panel */}
+              {reportActivePanel === 'edit' && (
+                <div className="w-full p-6 overflow-y-auto space-y-6">
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--theme-text-muted)] uppercase tracking-wide mb-1.5">Report Title</label>
+                    <input
+                      value={reportTitle}
+                      onChange={e => setReportTitle(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] text-sm focus:outline-none focus:border-blue-500/50"
+                      placeholder="Deal Contract Expiry Report"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--theme-text-muted)] uppercase tracking-wide mb-1.5">Introductory Note <span className="font-normal normal-case text-[var(--theme-text-dim)]">(optional — appears below the header)</span></label>
+                    <textarea
+                      value={reportNote}
+                      onChange={e => setReportNote(e.target.value)}
+                      rows={4}
+                      className="w-full px-3 py-2 rounded-lg bg-[var(--theme-bg-secondary)] border border-white/[0.08] text-[var(--theme-text-primary)] text-sm focus:outline-none focus:border-blue-500/50 resize-none"
+                      placeholder="e.g. Please review the following contracts expiring this month and take appropriate action."
+                    />
+                  </div>
+                  <div className="rounded-xl border border-white/[0.06] bg-[var(--theme-bg-secondary)] p-4 space-y-2">
+                    <p className="text-xs font-semibold text-[var(--theme-text-muted)] uppercase tracking-wide mb-3">Report Summary</p>
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div className="flex justify-between"><span className="text-[var(--theme-text-dim)]">Total Deals</span><span className="font-semibold text-[var(--theme-text-primary)]">{dealContractExpiry.length}</span></div>
+                      <div className="flex justify-between"><span className="text-[var(--theme-text-dim)]">Expired / Overdue</span><span className="font-semibold text-red-400">{dealContractExpiry.filter((d:any) => d.daysLeft < 0).length}</span></div>
+                      <div className="flex justify-between"><span className="text-[var(--theme-text-dim)]">Expiring ≤ 30 days</span><span className="font-semibold text-amber-400">{dealContractExpiry.filter((d:any) => d.daysLeft >= 0 && d.daysLeft <= 30).length}</span></div>
+                      <div className="flex justify-between"><span className="text-[var(--theme-text-dim)]">Total Value (AED)</span><span className="font-semibold text-[var(--theme-accent)]">{dealContractExpiry.reduce((s:number,d:any)=>s+(d.dealValueNum||0),0).toLocaleString('en-AE',{minimumFractionDigits:0})}</span></div>
+                    </div>
+                  </div>
+                  <div className="pt-2">
+                    <button onClick={() => setReportActivePanel('preview')}
+                      className="w-full py-2.5 rounded-lg border border-blue-500/30 text-blue-400 text-sm font-medium hover:bg-blue-500/10 transition-colors">
+                      Preview Report →
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Preview Panel */}
+              {reportActivePanel === 'preview' && (
+                <div className="flex-1 overflow-hidden bg-[#e8eaed] p-4">
+                  <iframe
+                    srcDoc={buildDealExpiryReportHTML(reportTitle, reportNote)}
+                    className="w-full h-full rounded-lg shadow-xl border-0 bg-white"
+                    title="Report Preview"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
