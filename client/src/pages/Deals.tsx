@@ -457,63 +457,181 @@ export default function Deals() {
       || (branches as Branch[]).find(b => b.id === user?.branchId)
       || (branches as Branch[])[0];
     const primaryColor = branch?.primaryColor || '#2563eb';
+    const pc = primaryColor;
     const logoHtml = branch?.logoData
-      ? `<img src="${branch.logoData}" style="height:48px;object-fit:contain;" />`
+      ? `<img src="${branch.logoData}" style="height:44px;object-fit:contain;display:block;" />`
       : branch?.logo
-        ? `<img src="${branch.logo}" style="height:48px;object-fit:contain;" />`
-        : `<span style="font-size:22px;font-weight:800;color:${primaryColor};">${branch?.name || 'Al Basel Group'}</span>`;
-    const daysColor = d.daysLeft < 0 ? '#dc2626' : d.daysLeft <= 30 ? '#dc2626' : d.daysLeft <= 90 ? '#d97706' : '#059669';
-    const daysLabel = d.daysLeft < 0 ? `${Math.abs(d.daysLeft)} days overdue` : `${d.daysLeft} days remaining`;
-    const sourceBg = d.expirySource === 'ejari' ? '#d1fae5' : '#dbeafe';
+        ? `<img src="${branch.logo}" style="height:44px;object-fit:contain;display:block;" />`
+        : `<div style="font-size:20px;font-weight:800;color:${pc};letter-spacing:-0.5px;">${branch?.name || 'Al Basel Group'}</div>`;
+    const isOverdue = d.daysLeft < 0;
+    const isUrgent = !isOverdue && d.daysLeft <= 30;
+    const isWarning = !isOverdue && !isUrgent && d.daysLeft <= 90;
+    const statusColor = isOverdue ? '#b91c1c' : isUrgent ? '#b45309' : isWarning ? '#a16207' : '#047857';
+    const statusBg   = isOverdue ? '#fef2f2' : isUrgent ? '#fffbeb' : isWarning ? '#fefce8' : '#f0fdf4';
+    const statusBorder = isOverdue ? '#fecaca' : isUrgent ? '#fde68a' : isWarning ? '#fef08a' : '#bbf7d0';
+    const statusIcon = isOverdue ? '⚠' : isUrgent ? '⚠' : isWarning ? '◉' : '✓';
+    const statusLabel = isOverdue
+      ? `Overdue by ${Math.abs(d.daysLeft)} day${Math.abs(d.daysLeft) !== 1 ? 's' : ''}`
+      : `${d.daysLeft} day${d.daysLeft !== 1 ? 's' : ''} remaining`;
+    const statusSub = isOverdue ? 'This contract has passed its expiry date. Immediate action required.'
+      : isUrgent ? 'This contract is expiring very soon. Please take action promptly.'
+      : isWarning ? 'This contract is approaching its expiry date.'
+      : 'This contract has sufficient time remaining.';
+    const sourceBg = d.expirySource === 'ejari' ? '#ecfdf5' : '#eff6ff';
     const sourceTxt = d.expirySource === 'ejari' ? '#065f46' : '#1e40af';
-    const contractFiles: Array<{url:string;name:string}> = Array.isArray(d.contractFiles) && (d.contractFiles as any[]).length > 0
-      ? d.contractFiles as any : d.contractFileUrl ? [{ url: d.contractFileUrl, name: 'Contract' }] : [];
-    const filesHtml = contractFiles.length > 0
-      ? contractFiles.map(f => `<div style="margin-top:6px;"><a href="${f.url}" style="color:${primaryColor};font-size:12px;">${f.name}</a></div>`).join('')
-      : '<span style="color:#94a3b8;font-size:12px;">No files attached</span>';
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Contract Expiry Notice</title>
-    <style>
-      *{box-sizing:border-box;margin:0;padding:0;}
-      body{font-family:'Segoe UI',system-ui,Arial,sans-serif;color:#0f172a;background:#fff;padding:40px;}
-      .header{display:flex;justify-content:space-between;align-items:flex-start;}
-      .divider{height:3px;background:linear-gradient(90deg,${primaryColor},${primaryColor}55);border-radius:2px;margin:16px 0 28px;}
-      .notice-title{font-size:22px;font-weight:800;color:#0f172a;margin-bottom:4px;}
-      .notice-sub{font-size:12px;color:#64748b;}
-      .header-right{text-align:right;font-size:11px;color:#64748b;line-height:1.8;}
-      .header-right strong{color:#0f172a;font-size:13px;display:block;}
-      .days-badge{display:inline-block;background:${daysColor}18;color:${daysColor};padding:10px 20px;border-radius:10px;font-size:28px;font-weight:800;border:2px solid ${daysColor}40;}
-      .grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:24px;}
-      .field{padding:14px 16px;border-bottom:1px solid #e2e8f0;}
-      .field:nth-last-child(-n+2){border-bottom:none;}
-      .field:nth-child(odd){border-right:1px solid #e2e8f0;}
-      .field-label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:4px;}
-      .field-value{font-size:14px;color:#0f172a;font-weight:600;}
-      .files-box{border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:24px;}
-      .files-title{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:8px;}
-      .footer{text-align:center;font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:16px;}
-      @media print{body{padding:24px;}@page{margin:12mm;}}
-    </style></head><body>
-    <div class="header">
-      <div>${logoHtml}<div class="notice-title" style="margin-top:10px;">Contract Expiry Notice</div><div class="notice-sub">Generated: ${new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' })}</div></div>
-      <div class="header-right"><strong>${branch?.name || ''}</strong>${branch?.address ? branch.address + '<br/>' : ''}${branch?.phone ? branch.phone + '<br/>' : ''}${branch?.website || ''}</div>
+    const sourceBorder = d.expirySource === 'ejari' ? '#6ee7b7' : '#93c5fd';
+    const refNo = `CEX-${d.id?.slice(-6).toUpperCase() || '000000'}`;
+    const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+    const expiryFmt = new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+    const stageLabel = (d.stage || '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+    const dealTypeLabel = (d.dealType || '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+    const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>Contract Expiry Notice — ${d.title || 'Deal'}</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif; font-size: 13px; color: #1e293b; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { padding: 0; }
+  .page { max-width: 760px; margin: 0 auto; padding: 44px 48px 40px; min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* LETTERHEAD */
+  .lh { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+  .lh-right { text-align: right; }
+  .lh-right .branch-name { font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 2px; }
+  .lh-right .branch-meta { font-size: 10.5px; color: #64748b; line-height: 1.7; }
+  .rule { height: 1px; background: #e2e8f0; margin-bottom: 22px; position: relative; }
+  .rule::before { content: ''; position: absolute; left: 0; top: 0; height: 3px; width: 80px; background: ${pc}; border-radius: 2px; top: -1px; }
+
+  /* DOC META */
+  .doc-meta { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 24px; }
+  .doc-title { font-size: 22px; font-weight: 800; color: #0f172a; letter-spacing: -0.4px; line-height: 1.15; }
+  .doc-title span { font-size: 13px; font-weight: 400; color: #64748b; display: block; margin-top: 4px; letter-spacing: 0; }
+  .doc-ref { text-align: right; font-size: 10.5px; color: #64748b; line-height: 1.8; }
+  .doc-ref strong { color: #0f172a; font-size: 12px; display: block; }
+
+  /* STATUS BANNER */
+  .status-banner { background: ${statusBg}; border: 1px solid ${statusBorder}; border-left: 4px solid ${statusColor}; border-radius: 8px; padding: 14px 18px; display: flex; align-items: flex-start; gap: 14px; margin-bottom: 28px; }
+  .status-icon { font-size: 20px; line-height: 1; color: ${statusColor}; flex-shrink: 0; padding-top: 1px; }
+  .status-label { font-size: 16px; font-weight: 700; color: ${statusColor}; line-height: 1.2; }
+  .status-sub { font-size: 11.5px; color: ${statusColor}; opacity: 0.85; margin-top: 3px; }
+
+  /* SECTION */
+  .section-title { font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #f1f5f9; }
+
+  /* GRID */
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; margin-bottom: 24px; }
+  .info-cell { padding: 13px 16px; border-bottom: 1px solid #e2e8f0; }
+  .info-cell:nth-child(odd) { border-right: 1px solid #e2e8f0; }
+  .info-cell:nth-last-child(-n+2) { border-bottom: none; }
+  .info-cell.full { grid-column: span 2; border-right: none; }
+  .cell-label { font-size: 9.5px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 5px; }
+  .cell-value { font-size: 13px; font-weight: 600; color: #0f172a; line-height: 1.3; }
+  .cell-value.muted { color: #475569; font-weight: 400; }
+  .cell-value.accent { color: ${pc}; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 600; border: 1px solid; }
+  .badge-source { background: ${sourceBg}; color: ${sourceTxt}; border-color: ${sourceBorder}; }
+  .badge-type { background: #f8fafc; color: #475569; border-color: #e2e8f0; }
+
+  /* SPACER */
+  .flex-grow { flex: 1; }
+
+  /* FOOTER */
+  .footer { border-top: 1px solid #e2e8f0; padding-top: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .footer-left { font-size: 10px; color: #94a3b8; line-height: 1.6; }
+  .footer-left strong { color: #64748b; font-weight: 600; }
+  .footer-right { font-size: 10px; color: #cbd5e1; text-align: right; }
+  .confidential { display: inline-block; border: 1px solid #e2e8f0; border-radius: 3px; padding: 1px 7px; font-size: 9px; color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+
+  @media print { body { font-size: 12px; } .page { padding: 28px 32px; } @page { margin: 8mm; size: A4; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- LETTERHEAD -->
+  <div class="lh">
+    <div>${logoHtml}</div>
+    <div class="lh-right">
+      <div class="branch-name">${branch?.name || 'Al Basel Group of Companies'}</div>
+      <div class="branch-meta">${[branch?.address, branch?.phone, branch?.website].filter(Boolean).join('<br/>')}</div>
     </div>
-    <div class="divider"></div>
-    <div style="text-align:center;margin-bottom:28px;">
-      <div class="days-badge">${daysLabel}</div>
+  </div>
+  <div class="rule"></div>
+
+  <!-- DOC META -->
+  <div class="doc-meta">
+    <div class="doc-title">
+      Contract Expiry Notice
+      <span>Issued: ${today}</span>
     </div>
-    <div class="grid">
-      <div class="field"><div class="field-label">Deal</div><div class="field-value">${d.title || '—'}</div></div>
-      <div class="field"><div class="field-label">Client</div><div class="field-value">${d.clientName || '—'}</div></div>
-      <div class="field"><div class="field-label">Deal Type</div><div class="field-value" style="text-transform:capitalize;">${d.dealType || '—'}</div></div>
-      <div class="field"><div class="field-label">Agent</div><div class="field-value">${d.agentName || '—'}</div></div>
-      <div class="field"><div class="field-label">Expiry Date</div><div class="field-value">${new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB', {day:'2-digit',month:'long',year:'numeric'})}</div></div>
-      <div class="field"><div class="field-label">Expiry Source</div><div class="field-value"><span style="background:${sourceBg};color:${sourceTxt};padding:2px 10px;border-radius:4px;font-size:12px;">${d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}</span></div></div>
-      <div class="field"><div class="field-label">Deal Value</div><div class="field-value" style="color:${primaryColor};">${d.dealValueNum ? 'AED ' + d.dealValueNum.toLocaleString('en-AE',{minimumFractionDigits:0}) : '—'}</div></div>
-      <div class="field"><div class="field-label">Stage</div><div class="field-value">${d.stage || '—'}</div></div>
+    <div class="doc-ref">
+      <strong>${refNo}</strong>
+      Reference No.
     </div>
-    <div class="files-box"><div class="files-title">Contract Documents</div>${filesHtml}</div>
-    <div class="footer">${branch?.name || 'Al Basel Group of Companies'} &mdash; Confidential &mdash; ${new Date().toLocaleDateString('en-GB')}</div>
-    </body></html>`;
+  </div>
+
+  <!-- STATUS BANNER -->
+  <div class="status-banner">
+    <div class="status-icon">${statusIcon}</div>
+    <div>
+      <div class="status-label">${statusLabel}</div>
+      <div class="status-sub">${statusSub}</div>
+    </div>
+  </div>
+
+  <!-- DEAL INFO -->
+  <div class="section-title">Deal Information</div>
+  <div class="info-grid">
+    <div class="info-cell full">
+      <div class="cell-label">Deal</div>
+      <div class="cell-value">${d.title || '—'}</div>
+    </div>
+    <div class="info-cell">
+      <div class="cell-label">Client</div>
+      <div class="cell-value">${d.clientName || '—'}</div>
+    </div>
+    <div class="info-cell">
+      <div class="cell-label">Assigned Agent</div>
+      <div class="cell-value">${d.agentName || '—'}</div>
+    </div>
+    <div class="info-cell">
+      <div class="cell-label">Deal Type</div>
+      <div class="cell-value"><span class="badge badge-type">${dealTypeLabel || '—'}</span></div>
+    </div>
+    <div class="info-cell">
+      <div class="cell-label">Stage</div>
+      <div class="cell-value muted">${stageLabel || '—'}</div>
+    </div>
+    <div class="info-cell">
+      <div class="cell-label">Expiry Date</div>
+      <div class="cell-value">${expiryFmt}</div>
+    </div>
+    <div class="info-cell">
+      <div class="cell-label">Expiry Source</div>
+      <div class="cell-value"><span class="badge badge-source">${d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}</span></div>
+    </div>
+    <div class="info-cell">
+      <div class="cell-label">Deal Value</div>
+      <div class="cell-value accent">${d.dealValueNum ? 'AED\u00a0' + d.dealValueNum.toLocaleString('en-AE', { minimumFractionDigits: 0 }) : '—'}</div>
+    </div>
+  </div>
+
+  <div class="flex-grow"></div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="footer-left">
+      <strong>${branch?.name || 'Al Basel Group of Companies'}</strong><br/>
+      ${branch?.address || ''}${branch?.phone ? ' &nbsp;·&nbsp; ' + branch.phone : ''}
+    </div>
+    <div class="footer-right">
+      <div class="confidential">Confidential</div>
+      <div style="margin-top:4px;">${today}</div>
+    </div>
+  </div>
+
+</div>
+</body></html>`;
     const win = window.open('', '_blank');
     if (win) { win.document.write(html); win.document.close(); setTimeout(() => win.print(), 600); }
   };
