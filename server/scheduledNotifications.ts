@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { users, inventory, maintenanceTickets, userNotifications, tasks, deals } from "../shared/schema";
-import { eq, and, lte, gte, ne, sql, inArray, isNotNull } from "drizzle-orm";
+import { eq, and, lte, gte, ne, sql, inArray, notInArray, isNotNull } from "drizzle-orm";
 import { notificationEvents, NOTIFICATION_EVENTS } from "./notificationEvents";
 
 function daysFromNow(dateStr: string | null | undefined): number | null {
@@ -307,24 +307,49 @@ async function checkTaskDeadlines() {
 
 async function checkDealContractExpiries() {
   try {
-    const WARN_DAYS = [90, 30, 7];
+    // Notify at 90 days out, then every 7 days until expiry (83, 76, 69 … 6, 0)
+    const START_DAYS = 90;
+    const INTERVAL  = 7;
+
     const activeDeals = await db.select({
       id: deals.id,
       title: deals.title,
       organizationId: deals.organizationId,
       assignedUserId: deals.assignedUserId,
       contractExpiryDate: deals.contractExpiryDate,
+      ejariDate: deals.ejariDate,
     }).from(deals)
-      .where(isNotNull(deals.contractExpiryDate));
+      .where(and(
+        isNotNull(deals.contractExpiryDate),
+        notInArray(deals.stage, ['closed_lost', 'closed', 'closed_won'] as any[])
+      ));
 
     for (const deal of activeDeals) {
-      if (!deal.organizationId || !deal.contractExpiryDate) continue;
-      const days = daysFromNow(deal.contractExpiryDate.toString());
-      if (days === null || !WARN_DAYS.includes(days)) continue;
+      if (!deal.organizationId) continue;
 
-      const label = days === 7 ? 'in 7 Days' : `in ${days} Days`;
+      // Use Ejari date as effective expiry when available, falling back to contractExpiryDate
+      const effectiveDateStr = (deal.ejariDate as string | null) || (deal.contractExpiryDate ? deal.contractExpiryDate.toString() : null);
+      if (!effectiveDateStr) continue;
 
-      // Notify admins, finance managers, branch managers + assigned agent
+      const days = daysFromNow(effectiveDateStr);
+      if (days === null) continue;
+
+      // Fire at exactly 90 days, then every 7 days down to 0 (inclusive)
+      const isScheduledReminder = days >= 0 && days <= START_DAYS && (START_DAYS - days) % INTERVAL === 0;
+      if (!isScheduledReminder) continue;
+
+      const expirySource = (deal.ejariDate as string | null) ? 'Ejari' : 'Contract';
+      const expiryDisplay = new Date(effectiveDateStr).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      const isFirstReminder = days === START_DAYS;
+      const title = isFirstReminder
+        ? `Contract Expiry Alert — ${days} Days`
+        : `Weekly Reminder — Contract Expires in ${days} Day${days !== 1 ? 's' : ''}`;
+      const message = isFirstReminder
+        ? `"${deal.title}" has a ${expirySource} expiry date of ${expiryDisplay}. Weekly reminders will follow until renewal or closure.`
+        : `Reminder: The ${expirySource} for "${deal.title}" expires on ${expiryDisplay}. ${days === 0 ? 'Today is the expiry date.' : `${days} day${days !== 1 ? 's' : ''} remaining.`}`;
+
+      // Admins, finance managers, branch managers + assigned agent
       const recipients = await db.select({ id: users.id })
         .from(users)
         .where(and(
@@ -332,21 +357,21 @@ async function checkDealContractExpiries() {
           inArray(users.role, ['Finance Manager', 'Admin', 'Organization Owner', 'Branch Manager'])
         ));
 
-      // Also notify the assigned agent if not already in list
       const recipientIds = new Set(recipients.map(r => r.id));
       if (deal.assignedUserId) recipientIds.add(deal.assignedUserId);
 
       for (const userId of recipientIds) {
+        // Key includes days so each weekly reminder fires exactly once
         const scheduleKey = `deal_contract_${deal.id}_${userId}_${days}d`;
         if (await alreadyNotifiedToday(userId, scheduleKey)) continue;
         notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
           userId,
           organizationId: deal.organizationId,
-          title: `Deal Contract Expiring ${label}`,
-          message: `The contract for deal "${deal.title}" expires on ${new Date(deal.contractExpiryDate!).toLocaleDateString('en-GB')}. Please take action.`,
+          title,
+          message,
           type: 'finance_alert',
           actionUrl: '/deals',
-          metadata: { scheduleKey, dealId: deal.id, dealTitle: deal.title, daysUntil: days },
+          metadata: { scheduleKey, dealId: deal.id, dealTitle: deal.title, daysUntil: days, expirySource },
         });
       }
     }
