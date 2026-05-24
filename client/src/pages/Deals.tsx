@@ -451,6 +451,73 @@ export default function Deals() {
     if (win) { win.document.write(html); win.document.close(); setTimeout(() => win.print(), 600); }
   };
 
+  const printSingleDealExpiry = (d: any) => {
+    const branch = (branches as Branch[]).find(b => b.id === user?.branchId && b.industry === effectiveIndustry)
+      || (branches as Branch[]).find(b => b.industry === effectiveIndustry)
+      || (branches as Branch[]).find(b => b.id === user?.branchId)
+      || (branches as Branch[])[0];
+    const primaryColor = branch?.primaryColor || '#2563eb';
+    const logoHtml = branch?.logoData
+      ? `<img src="${branch.logoData}" style="height:48px;object-fit:contain;" />`
+      : branch?.logo
+        ? `<img src="${branch.logo}" style="height:48px;object-fit:contain;" />`
+        : `<span style="font-size:22px;font-weight:800;color:${primaryColor};">${branch?.name || 'Al Basel Group'}</span>`;
+    const daysColor = d.daysLeft < 0 ? '#dc2626' : d.daysLeft <= 30 ? '#dc2626' : d.daysLeft <= 90 ? '#d97706' : '#059669';
+    const daysLabel = d.daysLeft < 0 ? `${Math.abs(d.daysLeft)} days overdue` : `${d.daysLeft} days remaining`;
+    const sourceBg = d.expirySource === 'ejari' ? '#d1fae5' : '#dbeafe';
+    const sourceTxt = d.expirySource === 'ejari' ? '#065f46' : '#1e40af';
+    const contractFiles: Array<{url:string;name:string}> = Array.isArray(d.contractFiles) && (d.contractFiles as any[]).length > 0
+      ? d.contractFiles as any : d.contractFileUrl ? [{ url: d.contractFileUrl, name: 'Contract' }] : [];
+    const filesHtml = contractFiles.length > 0
+      ? contractFiles.map(f => `<div style="margin-top:6px;"><a href="${f.url}" style="color:${primaryColor};font-size:12px;">${f.name}</a></div>`).join('')
+      : '<span style="color:#94a3b8;font-size:12px;">No files attached</span>';
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Contract Expiry Notice</title>
+    <style>
+      *{box-sizing:border-box;margin:0;padding:0;}
+      body{font-family:'Segoe UI',system-ui,Arial,sans-serif;color:#0f172a;background:#fff;padding:40px;}
+      .header{display:flex;justify-content:space-between;align-items:flex-start;}
+      .divider{height:3px;background:linear-gradient(90deg,${primaryColor},${primaryColor}55);border-radius:2px;margin:16px 0 28px;}
+      .notice-title{font-size:22px;font-weight:800;color:#0f172a;margin-bottom:4px;}
+      .notice-sub{font-size:12px;color:#64748b;}
+      .header-right{text-align:right;font-size:11px;color:#64748b;line-height:1.8;}
+      .header-right strong{color:#0f172a;font-size:13px;display:block;}
+      .days-badge{display:inline-block;background:${daysColor}18;color:${daysColor};padding:10px 20px;border-radius:10px;font-size:28px;font-weight:800;border:2px solid ${daysColor}40;}
+      .grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:24px;}
+      .field{padding:14px 16px;border-bottom:1px solid #e2e8f0;}
+      .field:nth-last-child(-n+2){border-bottom:none;}
+      .field:nth-child(odd){border-right:1px solid #e2e8f0;}
+      .field-label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:4px;}
+      .field-value{font-size:14px;color:#0f172a;font-weight:600;}
+      .files-box{border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:24px;}
+      .files-title{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:8px;}
+      .footer{text-align:center;font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:16px;}
+      @media print{body{padding:24px;}@page{margin:12mm;}}
+    </style></head><body>
+    <div class="header">
+      <div>${logoHtml}<div class="notice-title" style="margin-top:10px;">Contract Expiry Notice</div><div class="notice-sub">Generated: ${new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' })}</div></div>
+      <div class="header-right"><strong>${branch?.name || ''}</strong>${branch?.address ? branch.address + '<br/>' : ''}${branch?.phone ? branch.phone + '<br/>' : ''}${branch?.website || ''}</div>
+    </div>
+    <div class="divider"></div>
+    <div style="text-align:center;margin-bottom:28px;">
+      <div class="days-badge">${daysLabel}</div>
+    </div>
+    <div class="grid">
+      <div class="field"><div class="field-label">Deal</div><div class="field-value">${d.title || '—'}</div></div>
+      <div class="field"><div class="field-label">Client</div><div class="field-value">${d.clientName || '—'}</div></div>
+      <div class="field"><div class="field-label">Deal Type</div><div class="field-value" style="text-transform:capitalize;">${d.dealType || '—'}</div></div>
+      <div class="field"><div class="field-label">Agent</div><div class="field-value">${d.agentName || '—'}</div></div>
+      <div class="field"><div class="field-label">Expiry Date</div><div class="field-value">${new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB', {day:'2-digit',month:'long',year:'numeric'})}</div></div>
+      <div class="field"><div class="field-label">Expiry Source</div><div class="field-value"><span style="background:${sourceBg};color:${sourceTxt};padding:2px 10px;border-radius:4px;font-size:12px;">${d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}</span></div></div>
+      <div class="field"><div class="field-label">Deal Value</div><div class="field-value" style="color:${primaryColor};">${d.dealValueNum ? 'AED ' + d.dealValueNum.toLocaleString('en-AE',{minimumFractionDigits:0}) : '—'}</div></div>
+      <div class="field"><div class="field-label">Stage</div><div class="field-value">${d.stage || '—'}</div></div>
+    </div>
+    <div class="files-box"><div class="files-title">Contract Documents</div>${filesHtml}</div>
+    <div class="footer">${branch?.name || 'Al Basel Group of Companies'} &mdash; Confidential &mdash; ${new Date().toLocaleDateString('en-GB')}</div>
+    </body></html>`;
+    const win = window.open('', '_blank');
+    if (win) { win.document.write(html); win.document.close(); setTimeout(() => win.print(), 600); }
+  };
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--theme-bg-secondary)' }}>
 
@@ -773,7 +840,7 @@ export default function Deals() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-blue-500/[0.07]">
-                      {['Deal','Client','Type','Agent','Expiry Date','Source','Days Left','Value (AED)','Contracts'].map(h => (
+                      {['Deal','Client','Type','Agent','Expiry Date','Source','Days Left','Value (AED)','Contracts','Actions'].map(h => (
                         <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-blue-400 uppercase tracking-wide whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -826,6 +893,22 @@ export default function Deals() {
                                 ))}
                               </div>
                             )}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={e => { e.stopPropagation(); setSelectedDealId(d.id); }}
+                                title="Edit deal"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded bg-white/[0.05] text-[var(--theme-text-muted)] hover:bg-white/[0.1] hover:text-[var(--theme-text-primary)] transition-colors">
+                                <UserIcon className="w-3 h-3" /> Edit
+                              </button>
+                              <button
+                                onClick={e => { e.stopPropagation(); printSingleDealExpiry(d); }}
+                                title="Download single PDF notice"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 transition-colors">
+                                <FileText className="w-3 h-3" /> PDF
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
