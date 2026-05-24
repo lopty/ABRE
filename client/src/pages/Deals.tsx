@@ -105,8 +105,7 @@ export default function Deals() {
   const [rptAgentFilter, setRptAgentFilter] = useState('all');
   const [rptSearch, setRptSearch] = useState('');
   const [expiryDays, setExpiryDays] = useState(90);
-  const [dealExpiryFrom, setDealExpiryFrom] = useState('');
-  const [dealExpiryTo, setDealExpiryTo] = useState('');
+  const [dealExpiryMonth, setDealExpiryMonth] = useState('');
 
   const { data: deals = [], isLoading } = useQuery<Deal[]>({
     queryKey: ['/api/deals', effectiveIndustry, effectiveDealType],
@@ -260,9 +259,11 @@ export default function Deals() {
     return enrichedDeals
       .filter((d: any) => {
         if (!d.contractExpiryDate) return false;
-        const exp = new Date(d.contractExpiryDate).getTime();
-        if (dealExpiryFrom && exp < new Date(dealExpiryFrom).getTime()) return false;
-        if (dealExpiryTo && exp > new Date(dealExpiryTo + 'T23:59:59').getTime()) return false;
+        if (dealExpiryMonth) {
+          const expDate = new Date(d.contractExpiryDate);
+          const expYearMonth = `${expDate.getFullYear()}-${String(expDate.getMonth() + 1).padStart(2, '0')}`;
+          if (expYearMonth !== dealExpiryMonth) return false;
+        }
         return true;
       })
       .map((d: any) => ({
@@ -270,7 +271,7 @@ export default function Deals() {
         daysLeft: Math.ceil((new Date(d.contractExpiryDate).getTime() - now) / 86400000),
       }))
       .sort((a: any, b: any) => a.daysLeft - b.daysLeft);
-  }, [enrichedDeals, dealExpiryFrom, dealExpiryTo]);
+  }, [enrichedDeals, dealExpiryMonth]);
 
   const contractExpiryAlerts = useMemo(() => {
     const threshold = expiryDays * 24 * 60 * 60 * 1000;
@@ -646,14 +647,11 @@ export default function Deals() {
                 )}
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <label className="text-xs text-[var(--theme-text-muted)]">From</label>
-                <input type="date" value={dealExpiryFrom} onChange={e => setDealExpiryFrom(e.target.value)}
+                <label className="text-xs text-[var(--theme-text-muted)]">Expiry Month</label>
+                <input type="month" value={dealExpiryMonth} onChange={e => setDealExpiryMonth(e.target.value)}
                   className="px-2 py-1 text-xs rounded bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] focus:outline-none" />
-                <label className="text-xs text-[var(--theme-text-muted)]">To</label>
-                <input type="date" value={dealExpiryTo} onChange={e => setDealExpiryTo(e.target.value)}
-                  className="px-2 py-1 text-xs rounded bg-[var(--theme-bg-tertiary)] border border-white/[0.06] text-[var(--theme-text-primary)] focus:outline-none" />
-                {(dealExpiryFrom || dealExpiryTo) && (
-                  <button onClick={() => { setDealExpiryFrom(''); setDealExpiryTo(''); }}
+                {dealExpiryMonth && (
+                  <button onClick={() => setDealExpiryMonth('')}
                     className="text-xs text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)]">Clear</button>
                 )}
                 {dealContractExpiry.length > 0 && (
@@ -668,7 +666,7 @@ export default function Deals() {
             </div>
             {dealContractExpiry.length === 0 ? (
               <p className="px-4 py-6 text-xs text-center text-[var(--theme-text-dim)]">
-                {dealExpiryFrom || dealExpiryTo ? 'No deals with contract expiry in that date range.' : 'No deals have a contract expiry date set. Open a deal and set a Contract Expiry Date to track it here.'}
+                {dealExpiryMonth ? 'No deals with contract expiry in that month.' : 'No deals have a contract expiry date set. Open a deal and set a Contract Expiry Date to track it here.'}
               </p>
             ) : (
               <div className="overflow-x-auto">
