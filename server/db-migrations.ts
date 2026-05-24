@@ -539,6 +539,9 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS cheques JSONB DEFAULT '[]'`);
     await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS contract_file_url TEXT`);
 
+    // Multiple contract file uploads
+    await db.execute(sql`ALTER TABLE deals ADD COLUMN IF NOT EXISTS contract_files JSONB DEFAULT '[]'`);
+
     console.log('[Migrations] All schemas up to date');
   } catch (error) {
     console.error('[Migrations] Error running migrations:', error);

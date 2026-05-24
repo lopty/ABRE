@@ -32,10 +32,11 @@ interface Deal {
   ejariNumber?: string; ejariDate?: string;
   cheques?: Array<{ date: string; amount: string; chequeNumber: string; bank: string; status: string }>;
   contractFileUrl?: string;
+  contractFiles?: Array<{ url: string; name: string }>;
 }
 interface TeamUser { id: string; name: string; email: string; role: string; }
 interface Client { id: string; name: string; company?: string; email?: string; phone?: string; }
-interface Branch { id: string; name: string; industry?: string; }
+interface Branch { id: string; name: string; industry?: string; logo?: string; logoData?: string; primaryColor?: string; address?: string; phone?: string; website?: string; }
 interface StageHistoryEntry {
   id: string; fromStage?: string; toStage: string;
   changedByUserId?: string; notes?: string; createdAt: string;
@@ -253,23 +254,29 @@ export default function Deals() {
     });
   }, [enrichedDeals, rptTypeFilter, rptStageFilter, rptAgentFilter, rptSearch]);
 
-  // Deal contract expiry filter (based on deals.contractExpiryDate)
+  // Deal contract expiry filter — effective expiry = ejariDate if set, else contractExpiryDate
   const dealContractExpiry = useMemo(() => {
     const now = Date.now();
     return enrichedDeals
       .filter((d: any) => {
-        if (!d.contractExpiryDate) return false;
+        const effectiveExpiry = d.ejariDate || d.contractExpiryDate;
+        if (!effectiveExpiry) return false;
         if (dealExpiryMonth) {
-          const expDate = new Date(d.contractExpiryDate);
+          const expDate = new Date(effectiveExpiry);
           const expYearMonth = `${expDate.getFullYear()}-${String(expDate.getMonth() + 1).padStart(2, '0')}`;
           if (expYearMonth !== dealExpiryMonth) return false;
         }
         return true;
       })
-      .map((d: any) => ({
-        ...d,
-        daysLeft: Math.ceil((new Date(d.contractExpiryDate).getTime() - now) / 86400000),
-      }))
+      .map((d: any) => {
+        const effectiveExpiry = d.ejariDate || d.contractExpiryDate;
+        return {
+          ...d,
+          effectiveExpiryDate: effectiveExpiry,
+          expirySource: d.ejariDate ? 'ejari' : 'contract',
+          daysLeft: Math.ceil((new Date(effectiveExpiry).getTime() - now) / 86400000),
+        };
+      })
       .sort((a: any, b: any) => a.daysLeft - b.daysLeft);
   }, [enrichedDeals, dealExpiryMonth]);
 
@@ -347,14 +354,88 @@ export default function Deals() {
   };
 
   const exportDealExpiryCSV = () => {
-    const headers = ['Deal Title','Client','Phone','Type','Stage','Agent','Contract Expiry','Days Left','Value (AED)'].join(',');
+    const headers = ['Deal Title','Client','Phone','Type','Stage','Agent','Expiry Date','Expiry Source','Days Left','Value (AED)'].join(',');
     const rows = dealContractExpiry.map((d: any) => [
       `"${d.title || ''}"`, `"${d.clientName}"`, `"${d.clientPhone}"`,
       `"${d.dealType || ''}"`, `"${d.stage || ''}"`, `"${d.agentName}"`,
-      `"${new Date(d.contractExpiryDate).toLocaleDateString('en-GB')}"`,
+      `"${new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB')}"`,
+      `"${d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}"`,
       d.daysLeft, d.dealValueNum.toFixed(2),
     ].join(','));
     return [headers, ...rows].join('\n');
+  };
+
+  const generateDealExpiryPDF = () => {
+    const branch = (branches as Branch[]).find(b => b.id === user?.branchId) || (branches as Branch[])[0];
+    const primaryColor = branch?.primaryColor || '#2563eb';
+    const monthLabel = dealExpiryMonth
+      ? new Date(dealExpiryMonth + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+      : 'All';
+    const logoHtml = branch?.logoData
+      ? `<img src="${branch.logoData}" style="height:48px;object-fit:contain;" />`
+      : branch?.logo
+        ? `<img src="${branch.logo}" style="height:48px;object-fit:contain;" />`
+        : `<span style="font-size:22px;font-weight:700;color:${primaryColor};">${branch?.name || 'Al Basel Group'}</span>`;
+    const rows = dealContractExpiry.map((d: any) => {
+      const color = d.daysLeft < 0 ? '#ef4444' : d.daysLeft <= 30 ? '#ef4444' : d.daysLeft <= 90 ? '#f59e0b' : '#10b981';
+      const daysLabel = d.daysLeft < 0 ? `${Math.abs(d.daysLeft)}d ago` : `${d.daysLeft}d`;
+      return `<tr>
+        <td>${d.title || ''}</td>
+        <td>${d.clientName || ''}</td>
+        <td style="text-transform:capitalize">${d.dealType || ''}</td>
+        <td>${d.agentName || ''}</td>
+        <td>${new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB')}</td>
+        <td style="font-size:10px;color:#6b7280;">${d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}</td>
+        <td style="color:${color};font-weight:600;">${daysLabel}</td>
+        <td style="text-align:right;">${d.dealValueNum ? 'AED ' + d.dealValueNum.toLocaleString('en-AE', { minimumFractionDigits: 0 }) : '—'}</td>
+      </tr>`;
+    }).join('');
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/>
+    <title>Deal Contract Expiry Report</title>
+    <style>
+      *{box-sizing:border-box;margin:0;padding:0;}
+      body{font-family:'Segoe UI',Arial,sans-serif;color:#1a1a2e;background:#fff;padding:32px;}
+      .header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid ${primaryColor};padding-bottom:16px;margin-bottom:24px;}
+      .header-left{}
+      .report-title{font-size:18px;font-weight:700;color:${primaryColor};margin-top:6px;}
+      .report-sub{font-size:12px;color:#6b7280;margin-top:2px;}
+      .header-right{text-align:right;font-size:11px;color:#6b7280;line-height:1.7;}
+      .summary{display:flex;gap:16px;margin-bottom:24px;}
+      .card{flex:1;border:1px solid #e5e7eb;border-radius:8px;padding:12px 16px;border-top:3px solid ${primaryColor};}
+      .card-label{font-size:10px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;}
+      .card-value{font-size:22px;font-weight:700;color:${primaryColor};}
+      table{width:100%;border-collapse:collapse;font-size:12px;}
+      th{background:${primaryColor};color:#fff;padding:8px 10px;text-align:left;font-weight:600;font-size:11px;}
+      td{padding:8px 10px;border-bottom:1px solid #f3f4f6;}
+      tr:nth-child(even) td{background:#f9fafb;}
+      .footer{margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:10px;color:#9ca3af;text-align:center;}
+      @media print{body{padding:16px;}button{display:none;}}
+    </style></head><body>
+    <div class="header">
+      <div class="header-left">
+        ${logoHtml}
+        <div class="report-title">Deal Contract Expiry Report</div>
+        <div class="report-sub">Expiry Month: ${monthLabel} &nbsp;|&nbsp; Generated: ${new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' })}</div>
+      </div>
+      <div class="header-right">
+        ${branch?.name || ''}${branch?.address ? '<br/>' + branch.address : ''}${branch?.phone ? '<br/>' + branch.phone : ''}${branch?.website ? '<br/>' + branch.website : ''}
+      </div>
+    </div>
+    <div class="summary">
+      <div class="card"><div class="card-label">Total Deals</div><div class="card-value">${dealContractExpiry.length}</div></div>
+      <div class="card"><div class="card-label">Expired / Overdue</div><div class="card-value" style="color:#ef4444">${dealContractExpiry.filter((d:any) => d.daysLeft < 0).length}</div></div>
+      <div class="card"><div class="card-label">Expiring ≤ 30 days</div><div class="card-value" style="color:#f59e0b">${dealContractExpiry.filter((d:any) => d.daysLeft >= 0 && d.daysLeft <= 30).length}</div></div>
+      <div class="card"><div class="card-label">Total Value (AED)</div><div class="card-value" style="font-size:16px">${dealContractExpiry.reduce((s:number,d:any)=>s+(d.dealValueNum||0),0).toLocaleString('en-AE',{minimumFractionDigits:0})}</div></div>
+    </div>
+    <table>
+      <thead><tr><th>Deal</th><th>Client</th><th>Type</th><th>Agent</th><th>Expiry Date</th><th>Source</th><th>Days Left</th><th style="text-align:right">Value (AED)</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="footer">${branch?.name || 'Al Basel Group of Companies'} &mdash; Confidential &mdash; ${new Date().toLocaleDateString('en-GB')}</div>
+    <script>window.onload=()=>window.print();</script>
+    </body></html>`;
+    const win = window.open('', '_blank');
+    if (win) { win.document.write(html); win.document.close(); }
   };
 
   return (
@@ -654,14 +735,20 @@ export default function Deals() {
                   <button onClick={() => setDealExpiryMonth('')}
                     className="text-xs text-[var(--theme-text-muted)] hover:text-[var(--theme-text-primary)]">Clear</button>
                 )}
-                {dealContractExpiry.length > 0 && (
+                {dealContractExpiry.length > 0 && (<>
                   <button
                     onClick={() => downloadCSV(exportDealExpiryCSV(), `deal-contract-expiry-${new Date().toISOString().slice(0,10)}.csv`)}
                     className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
                   >
                     <Download className="w-3 h-3" /> CSV
                   </button>
-                )}
+                  <button
+                    onClick={generateDealExpiryPDF}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
+                  >
+                    <FileText className="w-3 h-3" /> PDF
+                  </button>
+                </>)}
               </div>
             </div>
             {dealContractExpiry.length === 0 ? (
@@ -673,7 +760,7 @@ export default function Deals() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-blue-500/10">
-                      {['Deal','Client','Type','Stage','Agent','Expiry Date','Days Left','Value (AED)'].map(h => (
+                      {['Deal','Client','Type','Stage','Agent','Expiry Date','Source','Days Left','Value (AED)'].map(h => (
                         <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-[var(--theme-text-muted)] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -687,7 +774,12 @@ export default function Deals() {
                         <td className="px-4 py-2.5 text-[var(--theme-text-muted)] capitalize">{d.dealType}</td>
                         <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{d.stage}</td>
                         <td className="px-4 py-2.5 text-[var(--theme-text-muted)]">{d.agentName}</td>
-                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{new Date(d.contractExpiryDate).toLocaleDateString('en-GB')}</td>
+                        <td className="px-4 py-2.5 text-[var(--theme-text-muted)] whitespace-nowrap">{new Date(d.effectiveExpiryDate).toLocaleDateString('en-GB')}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${d.expirySource === 'ejari' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-blue-500/10 text-blue-400'}`}>
+                            {d.expirySource === 'ejari' ? 'Ejari' : 'Contract'}
+                          </span>
+                        </td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
                           <span className={`font-semibold ${d.daysLeft < 0 ? 'text-red-400' : d.daysLeft <= 30 ? 'text-red-400' : d.daysLeft <= 90 ? 'text-amber-400' : 'text-emerald-400'}`}>
                             {d.daysLeft < 0 ? `${Math.abs(d.daysLeft)}d ago` : `${d.daysLeft}d`}
@@ -923,28 +1015,39 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
   });
 
   const handleContractUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
     setIsUploadingContract(true);
     try {
-      const fileData: string = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = ev => resolve(ev.target?.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      const result = await apiRequest('/api/deals/upload-contract', {
-        method: 'POST',
-        body: JSON.stringify({ fileData, fileName: file.name, contentType: file.type }),
-      });
-      await updateDeal.mutateAsync({ contractFileUrl: result.url });
-      toast.success('Contract uploaded');
+      const existing: Array<{ url: string; name: string }> = Array.isArray(deal?.contractFiles) ? deal.contractFiles as any : [];
+      const uploaded: Array<{ url: string; name: string }> = [];
+      for (const file of files) {
+        const fileData: string = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = ev => resolve(ev.target?.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const result = await apiRequest('/api/deals/upload-contract', {
+          method: 'POST',
+          body: JSON.stringify({ fileData, fileName: file.name, contentType: file.type }),
+        });
+        uploaded.push({ url: result.url, name: file.name });
+      }
+      await updateDeal.mutateAsync({ contractFiles: [...existing, ...uploaded] });
+      toast.success(`${uploaded.length} contract file${uploaded.length > 1 ? 's' : ''} uploaded`);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to upload contract');
     } finally {
       setIsUploadingContract(false);
       if (contractInputRef.current) contractInputRef.current.value = '';
     }
+  };
+
+  const handleRemoveContractFile = async (urlToRemove: string) => {
+    const existing: Array<{ url: string; name: string }> = Array.isArray(deal?.contractFiles) ? deal.contractFiles as any : [];
+    await updateDeal.mutateAsync({ contractFiles: existing.filter(f => f.url !== urlToRemove) });
+    toast.success('File removed');
   };
 
   const deleteDeal = useMutation({
@@ -1284,29 +1387,35 @@ function DealDetailPanel({ dealId, industry, dealType, clients, onClose }: {
 
           {/* Signed Contract */}
           <div>
-            <label className={label}>Signed Contract</label>
-            {deal.contractFileUrl ? (
-              <div className="rounded-lg p-3 border border-white/[0.06] bg-[var(--theme-bg-secondary)] flex items-center justify-between gap-2">
-                <a href={deal.contractFileUrl} target="_blank" rel="noopener noreferrer"
-                  className="text-sm text-[var(--theme-accent)] hover:underline truncate flex items-center gap-2 min-w-0">
-                  <FileText className="w-4 h-4 flex-shrink-0" />
-                  <span className="truncate">View Contract</span>
-                </a>
-                <label className="px-2 py-1 text-xs rounded cursor-pointer bg-white/[0.05] text-[var(--theme-text-muted)] hover:bg-white/[0.08] whitespace-nowrap flex-shrink-0 transition-colors">
-                  Replace
-                  <input ref={contractInputRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleContractUpload} disabled={isUploadingContract} />
-                </label>
-              </div>
-            ) : (
-              <label className="flex items-center justify-center gap-2 py-4 rounded-lg border border-dashed border-white/[0.1] bg-white/[0.02] cursor-pointer hover:border-[#8ab4f8]/30 hover:bg-[#8ab4f8]/[0.03] transition-colors">
+            <label className={label}>Signed Contracts</label>
+            <div className="space-y-1.5">
+              {(() => {
+                const files: Array<{ url: string; name: string }> = Array.isArray(deal.contractFiles) && (deal.contractFiles as any[]).length > 0
+                  ? deal.contractFiles as any
+                  : deal.contractFileUrl ? [{ url: deal.contractFileUrl, name: 'Contract' }] : [];
+                return files.map((f, i) => (
+                  <div key={f.url} className="rounded-lg px-3 py-2 border border-white/[0.06] bg-[var(--theme-bg-secondary)] flex items-center justify-between gap-2">
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" download
+                      className="text-sm text-[var(--theme-accent)] hover:underline truncate flex items-center gap-2 min-w-0">
+                      <FileText className="w-4 h-4 flex-shrink-0" />
+                      <span className="truncate">{f.name || `Contract ${i + 1}`}</span>
+                    </a>
+                    <button onClick={() => handleRemoveContractFile(f.url)}
+                      className="p-1 text-[var(--theme-text-dim)] hover:text-red-400 transition-colors flex-shrink-0" title="Remove">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ));
+              })()}
+              <label className="flex items-center justify-center gap-2 py-3 rounded-lg border border-dashed border-white/[0.1] bg-white/[0.02] cursor-pointer hover:border-[#8ab4f8]/30 hover:bg-[#8ab4f8]/[0.03] transition-colors">
                 {isUploadingContract ? (
                   <><Loader2 className="w-4 h-4 animate-spin text-[var(--theme-accent)]" /><span className="text-xs text-[var(--theme-text-dim)]">Uploading…</span></>
                 ) : (
-                  <><FileText className="w-4 h-4 text-[var(--theme-text-dim)]" /><span className="text-xs text-[var(--theme-text-dim)]">Upload signed contract (PDF, image, Word)</span></>
+                  <><Download className="w-4 h-4 text-[var(--theme-text-dim)]" /><span className="text-xs text-[var(--theme-text-dim)]">Add contract files (PDF, image, Word) — multiple allowed</span></>
                 )}
-                <input ref={contractInputRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleContractUpload} disabled={isUploadingContract} />
+                <input ref={contractInputRef} type="file" multiple className="hidden" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={handleContractUpload} disabled={isUploadingContract} />
               </label>
-            )}
+            </div>
           </div>
 
           {/* RERA Legal Forms — secondary market & off-plan only */}

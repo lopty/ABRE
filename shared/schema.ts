@@ -1705,6 +1705,7 @@ export const deals = pgTable("deals", {
   ejariDate: text("ejari_date"),
   cheques: jsonb("cheques").default("[]"),
   contractFileUrl: text("contract_file_url"),
+  contractFiles: jsonb("contract_files").default("[]"),
   contractExpiryDate: date("contract_expiry_date"), // Manually set contract expiry date for deal tracking
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
