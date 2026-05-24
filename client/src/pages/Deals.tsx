@@ -366,7 +366,10 @@ export default function Deals() {
   };
 
   const generateDealExpiryPDF = () => {
-    const branch = (branches as Branch[]).find(b => b.id === user?.branchId) || (branches as Branch[])[0];
+    const branch = (branches as Branch[]).find(b => b.id === user?.branchId && b.industry === effectiveIndustry)
+      || (branches as Branch[]).find(b => b.industry === effectiveIndustry)
+      || (branches as Branch[]).find(b => b.id === user?.branchId)
+      || (branches as Branch[])[0];
     const primaryColor = branch?.primaryColor || '#2563eb';
     const monthLabel = dealExpiryMonth
       ? new Date(dealExpiryMonth + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
