@@ -74,6 +74,14 @@ const CRM: React.FC = () => {
   const [selectedClientsForMessage, setSelectedClientsForMessage] = useState<string[]>([]);
   const [messageData, setMessageData] = useState({ subject: '', body: '' });
   const [fromDisplayName, setFromDisplayName] = useState('');
+  const [sectionsJson, setSectionsJson] = useState('[]');
+  const [emailBgColor, setEmailBgColor] = useState('#f4f6f8');
+  const [builderKey, setBuilderKey] = useState(0);
+  const [savedTemplates, setSavedTemplates] = useState<any[]>([]);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
   const [recipientSearchQuery, setRecipientSearchQuery] = useState('');
   const [recipientStatusFilter, setRecipientStatusFilter] = useState('all');
   const [recipientCompanyFilter, setRecipientCompanyFilter] = useState('all');
@@ -3755,12 +3763,137 @@ const CRM: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
-                  Email Builder
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wide">
+                    Email Builder
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {/* Load Template */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!showTemplates) {
+                            try {
+                              const r = await fetch('/api/crm/email-templates', { headers: { 'Authorization': `Bearer ${token}` } });
+                              const data = await r.json();
+                              setSavedTemplates(Array.isArray(data) ? data : []);
+                            } catch {}
+                          }
+                          setShowTemplates(v => !v);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-gray-300 border border-white/10 transition-colors"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+                        Templates
+                      </button>
+                      {showTemplates && (
+                        <div className="absolute right-0 top-full mt-1 z-50 w-72 bg-[#1e1e2e] border border-white/10 rounded-xl shadow-2xl overflow-hidden">
+                          <div className="px-3 py-2 border-b border-white/[0.06] text-xs font-semibold text-gray-400 uppercase tracking-wide">Saved Templates</div>
+                          {savedTemplates.length === 0 ? (
+                            <div className="px-4 py-6 text-center text-xs text-gray-500">No saved templates yet.</div>
+                          ) : (
+                            <div className="max-h-64 overflow-y-auto">
+                              {savedTemplates.map((t: any) => (
+                                <div key={t.id} className="flex items-center gap-2 px-3 py-2.5 hover:bg-white/[0.05] group">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMessageData(prev => ({ ...prev, subject: t.subject || prev.subject }));
+                                      if (t.from_display_name) setFromDisplayName(t.from_display_name);
+                                      setSectionsJson(t.sections_json || '[]');
+                                      setBuilderKey(k => k + 1);
+                                      setShowTemplates(false);
+                                      toast.success(`Loaded: ${t.name}`);
+                                    }}
+                                    className="flex-1 text-left text-sm text-gray-200 hover:text-white"
+                                  >
+                                    <div className="font-medium truncate">{t.name}</div>
+                                    <div className="text-[11px] text-gray-500 truncate">{t.subject}</div>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await fetch(`/api/crm/email-templates/${t.id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+                                      setSavedTemplates(prev => prev.filter(x => x.id !== t.id));
+                                    }}
+                                    className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-red-500/20 text-red-400 transition-all"
+                                  >
+                                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {/* Save Template */}
+                    <button
+                      type="button"
+                      onClick={() => { setTemplateName(''); setShowSaveModal(true); }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 transition-colors"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
+                      Save
+                    </button>
+                  </div>
+                </div>
+
+                {/* Save Template Modal */}
+                {showSaveModal && (
+                  <div className="mb-3 flex items-center gap-2 p-3 rounded-xl bg-purple-900/20 border border-purple-500/30">
+                    <input
+                      autoFocus
+                      type="text"
+                      value={templateName}
+                      onChange={e => setTemplateName(e.target.value)}
+                      onKeyDown={async e => {
+                        if (e.key === 'Enter' && templateName.trim()) {
+                          setIsSavingTemplate(true);
+                          try {
+                            const r = await fetch('/api/crm/email-templates', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                              body: JSON.stringify({ name: templateName.trim(), subject: messageData.subject, fromDisplayName, sectionsJson, emailBg: emailBgColor })
+                            });
+                            if (r.ok) { toast.success('Template saved!'); setShowSaveModal(false); }
+                            else { toast.error('Failed to save'); }
+                          } catch { toast.error('Failed to save'); }
+                          finally { setIsSavingTemplate(false); }
+                        }
+                        if (e.key === 'Escape') setShowSaveModal(false);
+                      }}
+                      placeholder="Template name (press Enter to save)"
+                      className="flex-1 bg-transparent text-white text-sm placeholder-gray-500 focus:outline-none"
+                    />
+                    <button type="button" onClick={async () => {
+                      if (!templateName.trim()) return;
+                      setIsSavingTemplate(true);
+                      try {
+                        const r = await fetch('/api/crm/email-templates', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                          body: JSON.stringify({ name: templateName.trim(), subject: messageData.subject, fromDisplayName, sectionsJson, emailBg: emailBgColor })
+                        });
+                        if (r.ok) { toast.success('Template saved!'); setShowSaveModal(false); }
+                        else { toast.error('Failed to save'); }
+                      } catch { toast.error('Failed to save'); }
+                      finally { setIsSavingTemplate(false); }
+                    }} disabled={isSavingTemplate || !templateName.trim()} className="px-3 py-1.5 text-xs rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white transition-colors">
+                      {isSavingTemplate ? '…' : 'Save'}
+                    </button>
+                    <button type="button" onClick={() => setShowSaveModal(false)} className="px-2 py-1.5 text-xs rounded-lg hover:bg-white/[0.08] text-gray-400 transition-colors">✕</button>
+                  </div>
+                )}
+
                 <EmailBuilder
+                  key={builderKey}
                   onChange={(html) => setMessageData({ ...messageData, body: html })}
+                  onSectionsChange={(json, bg) => { setSectionsJson(json); setEmailBgColor(bg); }}
                   companyName={fromDisplayName || 'Al Basel Group'}
+                  initialSectionsJson={sectionsJson !== '[]' ? sectionsJson : undefined}
+                  initialEmailBg={emailBgColor}
                 />
               </div>
 
@@ -3772,6 +3905,7 @@ const CRM: React.FC = () => {
                 <div className="flex flex-wrap gap-2">
                   {[
                     { label: 'Send all immediately', value: 0 },
+                    { label: '1 / minute', value: 60 },
                     { label: '5 / hour', value: 5 },
                     { label: '10 / hour', value: 10 },
                     { label: '25 / hour', value: 25 },
@@ -3793,8 +3927,13 @@ const CRM: React.FC = () => {
                 </div>
                 {sendRate > 0 && selectedClientsForMessage.length > 0 && (
                   <p className="text-xs text-purple-300 mt-2">
-                    ⏱ {selectedClientsForMessage.length} recipients at {sendRate}/hour → estimated{' '}
-                    <strong>{(selectedClientsForMessage.length / sendRate).toFixed(1)}h</strong> to complete.
+                    ⏱ {selectedClientsForMessage.length} recipients at{' '}
+                    {sendRate === 60 ? '1/minute' : `${sendRate}/hour`} → estimated{' '}
+                    <strong>
+                      {sendRate === 60
+                        ? `${selectedClientsForMessage.length} min`
+                        : `${(selectedClientsForMessage.length / sendRate).toFixed(1)}h`}
+                    </strong> to complete.
                     The campaign runs in the background — you can close this window.
                   </p>
                 )}

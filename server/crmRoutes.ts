@@ -1094,4 +1094,51 @@ router.post('/send-bulk-message', async (req: any, res) => {
   }
 });
 
+// ── Saved Email Templates ──────────────────────────────────────────────
+router.get('/email-templates', async (req: any, res) => {
+  try {
+    const user = req.user;
+    const result = await db.execute(
+      `SELECT id, name, subject, from_display_name, sections_json, created_at
+       FROM saved_email_templates
+       WHERE organization_id = $1
+       ORDER BY created_at DESC`,
+      [user.organizationId]
+    );
+    res.json(result.rows);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to load templates', error: error.message });
+  }
+});
+
+router.post('/email-templates', async (req: any, res) => {
+  try {
+    const user = req.user;
+    const { name, subject, fromDisplayName, sectionsJson } = req.body;
+    if (!name?.trim()) return res.status(400).json({ message: 'Template name is required' });
+    const result = await db.execute(
+      `INSERT INTO saved_email_templates (organization_id, user_id, name, subject, from_display_name, sections_json)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, name, subject, from_display_name, sections_json, created_at`,
+      [user.organizationId, user.id, name.trim(), subject || '', fromDisplayName || '', sectionsJson || '[]']
+    );
+    res.json(result.rows[0]);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to save template', error: error.message });
+  }
+});
+
+router.delete('/email-templates/:id', async (req: any, res) => {
+  try {
+    const user = req.user;
+    await db.execute(
+      `DELETE FROM saved_email_templates WHERE id = $1 AND organization_id = $2`,
+      [req.params.id, user.organizationId]
+    );
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to delete template', error: error.message });
+  }
+});
+
 export { router as crmRoutes };

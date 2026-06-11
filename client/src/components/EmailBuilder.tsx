@@ -1,115 +1,19 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   GripVertical, Trash2, Plus, ChevronDown, ChevronUp,
-  Type, Image as ImageIcon, Square, Minus, Space,
+  Type, Image as ImageIcon, Square, Minus,
   Bold, Italic, Underline as UnderlineIcon,
   AlignLeft, AlignCenter, AlignRight,
-  Link2, Upload, Palette
+  Link2, Upload
 } from 'lucide-react';
-
-type SectionType = 'text' | 'image' | 'button' | 'divider' | 'spacer';
-
-interface Section {
-  id: string;
-  type: SectionType;
-  bgColor: string;
-  paddingV: number;
-  paddingH: number;
-  // text
-  html: string;
-  textColor: string;
-  // image
-  imageSrc: string;
-  imageAlt: string;
-  imageLink: string;
-  imageWidth: string;
-  imageAlign: 'left' | 'center' | 'right';
-  // button
-  btnText: string;
-  btnUrl: string;
-  btnBg: string;
-  btnColor: string;
-  btnRadius: number;
-  btnAlign: 'left' | 'center' | 'right';
-  btnPaddingV: number;
-  btnPaddingH: number;
-  // divider
-  dividerColor: string;
-  dividerThickness: number;
-  // spacer
-  spacerHeight: number;
-}
-
-function uid() { return crypto.randomUUID(); }
-
-function makeSection(type: SectionType): Section {
-  const base: Section = {
-    id: uid(), type, bgColor: '#ffffff', paddingV: 20, paddingH: 32,
-    html: '', textColor: '#1a1a2e',
-    imageSrc: '', imageAlt: '', imageLink: '', imageWidth: '100%', imageAlign: 'center',
-    btnText: 'Click Here', btnUrl: 'https://', btnBg: '#2563eb', btnColor: '#ffffff',
-    btnRadius: 6, btnAlign: 'center', btnPaddingV: 13, btnPaddingH: 28,
-    dividerColor: '#e2e8f0', dividerThickness: 1,
-    spacerHeight: 32,
-  };
-  if (type === 'text') base.html = '<p>Type your message here...</p>';
-  if (type === 'divider') { base.paddingV = 8; }
-  if (type === 'spacer') { base.bgColor = 'transparent'; }
-  if (type === 'button') { base.paddingV = 24; }
-  return base;
-}
-
-function sectionToHtml(s: Section): string {
-  const pv = s.paddingV, ph = s.paddingH;
-  switch (s.type) {
-    case 'text':
-      return `<tr><td style="background-color:${s.bgColor};padding:${pv}px ${ph}px;color:${s.textColor};font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.7;">${s.html || '&nbsp;'}</td></tr>`;
-    case 'image': {
-      if (!s.imageSrc) return '';
-      const margin = s.imageAlign === 'center' ? 'margin:0 auto;' : s.imageAlign === 'right' ? 'margin-left:auto;margin-right:0;' : '';
-      const img = `<img src="${s.imageSrc}" alt="${s.imageAlt || ''}" style="max-width:${s.imageWidth};height:auto;display:block;${margin}" />`;
-      const wrapped = s.imageLink ? `<a href="${s.imageLink}" target="_blank" style="display:block;text-decoration:none;">${img}</a>` : img;
-      return `<tr><td style="background-color:${s.bgColor};padding:${pv}px ${ph}px;">${wrapped}</td></tr>`;
-    }
-    case 'button': {
-      const btn = `<a href="${s.btnUrl || '#'}" target="_blank" style="display:inline-block;padding:${s.btnPaddingV}px ${s.btnPaddingH}px;background-color:${s.btnBg};color:${s.btnColor};text-decoration:none;border-radius:${s.btnRadius}px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:600;letter-spacing:0.3px;">${s.btnText || 'Click Here'}</a>`;
-      return `<tr><td style="background-color:${s.bgColor};padding:${pv}px ${ph}px;text-align:${s.btnAlign};">${btn}</td></tr>`;
-    }
-    case 'divider':
-      return `<tr><td style="background-color:${s.bgColor};padding:${pv}px ${ph}px;"><table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:${s.dividerThickness}px solid ${s.dividerColor};font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>`;
-    case 'spacer':
-      return `<tr><td style="${s.bgColor !== 'transparent' ? `background-color:${s.bgColor};` : ''}height:${s.spacerHeight}px;font-size:0;line-height:0;">&nbsp;</td></tr>`;
-    default: return '';
-  }
-}
-
-export function buildEmailHtml(sections: Section[], emailBg: string, companyName: string): string {
-  const rows = sections.map(sectionToHtml).filter(Boolean).join('\n');
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta http-equiv="X-UA-Compatible" content="IE=edge">
-</head>
-<body style="margin:0;padding:0;background-color:${emailBg};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
-<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="background-color:${emailBg};">
-${rows}
-<tr>
-  <td style="padding:14px 32px;border-top:1px solid rgba(0,0,0,0.07);background-color:${emailBg};">
-    <p style="margin:0;font-size:11px;color:#94a3b8;text-align:center;font-family:Arial,Helvetica,sans-serif;">This email was sent by <strong>${companyName}</strong> &bull; You are receiving this because you are a valued contact.</p>
-  </td>
-</tr>
-</table>
-</body>
-</html>`;
-}
+import { type Section, type SectionType, buildEmailHtml, makeSection } from './emailBuilderUtils';
 
 interface TextEditorProps {
   html: string;
   textColor: string;
   onChange: (html: string) => void;
 }
+
 function TextEditor({ html, textColor, onChange }: TextEditorProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -152,19 +56,26 @@ function TextEditor({ html, textColor, onChange }: TextEditorProps) {
 
 interface EmailBuilderProps {
   onChange: (html: string) => void;
+  onSectionsChange?: (sectionsJson: string, emailBg: string) => void;
   companyName?: string;
+  initialSectionsJson?: string;
+  initialEmailBg?: string;
 }
 
-export default function EmailBuilder({ onChange, companyName = 'Al Basel Group' }: EmailBuilderProps) {
-  const [sections, setSections] = useState<Section[]>([makeSection('text')]);
-  const [emailBg, setEmailBg] = useState('#f4f6f8');
+export default function EmailBuilder({ onChange, onSectionsChange, companyName = 'Al Basel Group', initialSectionsJson, initialEmailBg }: EmailBuilderProps) {
+  const parsedInitial = (() => {
+    try { return initialSectionsJson ? JSON.parse(initialSectionsJson) as Section[] : null; } catch { return null; }
+  })();
+  const [sections, setSections] = useState<Section[]>(parsedInitial ?? [makeSection('text')]);
+  const [emailBg, setEmailBg] = useState(initialEmailBg ?? '#f4f6f8');
   const [expanded, setExpanded] = useState<string | null>(sections[0]?.id || null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const emit = useCallback((secs: Section[], bg: string) => {
     onChange(buildEmailHtml(secs, bg, companyName));
-  }, [onChange, companyName]);
+    onSectionsChange?.(JSON.stringify(secs), bg);
+  }, [onChange, onSectionsChange, companyName]);
 
   const update = (id: string, patch: Partial<Section>) => {
     setSections(prev => {
@@ -299,7 +210,8 @@ export default function EmailBuilder({ onChange, companyName = 'Al Basel Group' 
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
                   {/* Section BG color dot */}
-                  <div className="relative w-5 h-5 rounded overflow-hidden border border-white/10" style={{ background: s.bgColor === 'transparent' ? 'repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0/8px 8px' : s.bgColor }}>
+                  <div className="relative w-5 h-5 rounded overflow-hidden border border-white/10"
+                    style={{ background: s.bgColor === 'transparent' ? 'repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0/8px 8px' : s.bgColor }}>
                     <input type="color" value={s.bgColor === 'transparent' ? '#ffffff' : s.bgColor}
                       onChange={e => update(s.id, { bgColor: e.target.value })}
                       className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" title="Section background color" />
@@ -323,7 +235,8 @@ export default function EmailBuilder({ onChange, companyName = 'Al Basel Group' 
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     <label className="flex items-center gap-1.5 text-[var(--theme-text-muted)]">
                       <span className="text-[10px] uppercase tracking-wide font-semibold text-[var(--theme-text-dim)]">Section BG</span>
-                      <div className="relative w-6 h-6 rounded border border-white/10 overflow-hidden" style={{ background: s.bgColor === 'transparent' ? 'repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0/8px 8px' : s.bgColor }}>
+                      <div className="relative w-6 h-6 rounded border border-white/10 overflow-hidden"
+                        style={{ background: s.bgColor === 'transparent' ? 'repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0/8px 8px' : s.bgColor }}>
                         <input type="color" value={s.bgColor === 'transparent' ? '#ffffff' : s.bgColor}
                           onChange={e => update(s.id, { bgColor: e.target.value })}
                           className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
