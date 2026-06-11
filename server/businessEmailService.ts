@@ -34,6 +34,7 @@ interface SendEmailParams {
   bcc?: string[];
   campaignType?: string;
   campaignName?: string;
+  fromDisplayName?: string;
 }
 
 export class BusinessEmailService {
@@ -178,10 +179,10 @@ export class BusinessEmailService {
       // Stamp inline styles on every <img> so Gmail can't strip them via <style> removal
       if (finalHtml) finalHtml = this.inlineImageStyles(finalHtml);
 
-      // Wrap in a professional 600px email template so images and content
-      // never overflow and the email looks polished on all clients
+      // Wrap in a full-width email template (no narrow box / gray margins)
+      // Only applied when the HTML is a plain fragment, not a complete document
       if (finalHtml && !finalHtml.trimStart().startsWith('<!DOCTYPE')) {
-        const senderName = this.config.displayName || 'Al Basel Group';
+        const companyName = 'Al Basel Group';
         finalHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -190,37 +191,25 @@ export class BusinessEmailService {
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <title>${params.subject || 'Message'}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f4f4f4;font-family:Arial,Helvetica,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f4;padding:24px 0;">
+<body style="margin:0;padding:0;background-color:#ffffff;font-family:Arial,Helvetica,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="background-color:#ffffff;">
+    <!-- Body -->
     <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
-          <!-- Header -->
-          <tr>
-            <td style="background-color:#1a1a2e;padding:20px 32px;">
-              <span style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:0.5px;">${senderName}</span>
-            </td>
-          </tr>
-          <!-- Body -->
-          <tr>
-            <td style="padding:32px;color:#1a1a1a;font-size:15px;line-height:1.7;">
-              <style>
-                img { max-width: 100% !important; height: auto !important; display: block; border-radius: 6px; margin: 12px 0; }
-                p { margin: 0 0 12px 0; }
-                a { color: #4f46e5; }
-              </style>
-              ${finalHtml}
-            </td>
-          </tr>
-          <!-- Footer -->
-          <tr>
-            <td style="background-color:#f9f9f9;padding:16px 32px;border-top:1px solid #eeeeee;">
-              <p style="margin:0;font-size:12px;color:#888888;text-align:center;">
-                This email was sent by ${senderName} &bull; Please do not reply if you do not wish to receive further emails.
-              </p>
-            </td>
-          </tr>
-        </table>
+      <td style="padding:32px;color:#1a1a1a;font-size:15px;line-height:1.7;">
+        <style>
+          img { max-width: 100% !important; height: auto !important; display: block; border-radius: 6px; margin: 12px 0; }
+          p { margin: 0 0 12px 0; }
+          a { color: #4f46e5; }
+        </style>
+        ${finalHtml}
+      </td>
+    </tr>
+    <!-- Footer -->
+    <tr>
+      <td style="padding:14px 32px;border-top:1px solid #eeeeee;background-color:#fafafa;">
+        <p style="margin:0;font-size:11px;color:#94a3b8;text-align:center;font-family:Arial,Helvetica,sans-serif;">
+          This email was sent by <strong>${companyName}</strong> &bull; Please do not reply if you do not wish to receive further emails.
+        </p>
       </td>
     </tr>
   </table>
@@ -239,9 +228,10 @@ export class BusinessEmailService {
           : finalHtml + _pixelImg;
       }
 
+      const resolvedDisplayName = params.fromDisplayName || this.config.displayName;
       const mailOptions: any = {
-        from: this.config.displayName 
-          ? `"${this.config.displayName}" <${this.config.emailAddress}>`
+        from: resolvedDisplayName
+          ? `"${resolvedDisplayName}" <${this.config.emailAddress}>`
           : this.config.emailAddress,
         to: params.to,
         subject: params.subject,

@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useCurrency } from '../contexts/CurrencyContext';
 import CurrencySelector from '../components/CurrencySelector';
-import GmailLikeEditor from '../components/GmailLikeEditor';
+import EmailBuilder from '../components/EmailBuilder';
 import toast from 'react-hot-toast';
 import { 
   Building, 
@@ -73,6 +73,7 @@ const CRM: React.FC = () => {
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [selectedClientsForMessage, setSelectedClientsForMessage] = useState<string[]>([]);
   const [messageData, setMessageData] = useState({ subject: '', body: '' });
+  const [fromDisplayName, setFromDisplayName] = useState('');
   const [recipientSearchQuery, setRecipientSearchQuery] = useState('');
   const [recipientStatusFilter, setRecipientStatusFilter] = useState('all');
   const [recipientCompanyFilter, setRecipientCompanyFilter] = useState('all');
@@ -3656,6 +3657,19 @@ const CRM: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
+                  From Name <span className="text-gray-600 normal-case font-normal">(displayed to recipient)</span>
+                </label>
+                <input
+                  type="text"
+                  value={fromDisplayName}
+                  onChange={(e) => setFromDisplayName(e.target.value)}
+                  placeholder="e.g. Al Basel Group, Najd Rent a Car, Ahmad…"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
                   Subject
                 </label>
                 <input
@@ -3742,15 +3756,12 @@ const CRM: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">
-                  Message
+                  Email Builder
                 </label>
-                <div className="rounded-lg overflow-hidden border border-white/10">
-                  <GmailLikeEditor
-                    value={messageData.body}
-                    onChange={(html) => setMessageData({ ...messageData, body: html })}
-                    placeholder="Write your message here... Use the toolbar to add formatting or embed images."
-                  />
-                </div>
+                <EmailBuilder
+                  onChange={(html) => setMessageData({ ...messageData, body: html })}
+                  companyName={fromDisplayName || 'Al Basel Group'}
+                />
               </div>
 
               {/* Send Rate */}
@@ -3893,6 +3904,7 @@ const CRM: React.FC = () => {
                         emails: selectedEmails,
                         subject: messageData.subject,
                         body: messageData.body,
+                        fromDisplayName: fromDisplayName.trim() || undefined,
                         attachments: emailAttachments.map(({ filename, data, contentType }) => ({ filename, data, contentType })),
                         sendRate,
                         cc: ccEmails.length > 0 ? ccEmails : undefined,
