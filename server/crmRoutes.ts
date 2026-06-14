@@ -960,9 +960,14 @@ router.post('/send-bulk-message', async (req: any, res) => {
     const ratePerHour = parseInt(sendRate, 10) || 0;
     if (ratePerHour > 0) {
       const { crmEmailCampaigns } = await import('../shared/schema');
-      const recipients = emails.map((email: string) => {
+      // Pre-filter: only include recipients that have a non-empty email address
+      const validEmails = emails.filter((email: string) => typeof email === 'string' && email.trim().length > 0);
+      if (validEmails.length === 0) {
+        return res.status(400).json({ message: 'None of the selected contacts have an email address.' });
+      }
+      const recipients = validEmails.map((email: string) => {
         const client = userLeads.find((c: any) => c.email?.toLowerCase() === email.toLowerCase());
-        return { email, name: client?.name };
+        return { email: email.trim(), name: client?.name };
       });
       const [campaign] = await db.insert(crmEmailCampaigns).values({
         organizationId: user.organizationId,

@@ -249,7 +249,13 @@ export class EmailAutomationScheduler {
             : undefined;
 
           let batchSent = 0;
+          let batchFailed = 0;
           for (const recipient of batch) {
+            if (!recipient.email) {
+              // Skip recipients with no email — count as processed so we never stall
+              batchFailed++;
+              continue;
+            }
             try {
               const result = await emailService.sendEmail({
                 to: recipient.email,
@@ -259,14 +265,17 @@ export class EmailAutomationScheduler {
                 attachments: emailAttachments,
               });
               if (result.success) batchSent++;
+              else batchFailed++;
             } catch (err) {
-              console.error(`[CrmCampaign] Failed to send to ${recipient.email}:`, err);
+              batchFailed++;
+              const errMsg = err instanceof Error ? err.message.split('\n')[0] : String(err);
+              console.error(`[CrmCampaign] Skipping ${recipient.email} (delivery failed): ${errMsg}`);
             }
           }
 
-          const newSentCount = campaign.sentCount + batchSent;
+          // Always advance by the full batch size — failed/rejected emails are skipped, never retried
+          const newSentCount = campaign.sentCount + batch.length;
           const isComplete = newSentCount >= campaign.totalCount;
-          // Next send time: interval based on rate
           const intervalMs = (batchSize / ratePerHour) * 3600000;
           const nextSendAt = new Date(now.getTime() + intervalMs);
 
@@ -279,7 +288,7 @@ export class EmailAutomationScheduler {
             })
             .where(eq(crmEmailCampaigns.id, campaign.id));
 
-          console.log(`[CrmCampaign] ${campaign.id}: sent ${batchSent}/${batchSize} (total ${newSentCount}/${campaign.totalCount}) ${isComplete ? '✅ COMPLETE' : `⏳ next at ${nextSendAt.toISOString()}`}`);
+          console.log(`[CrmCampaign] ${campaign.id}: sent ${batchSent}, skipped ${batchFailed} (total processed ${newSentCount}/${campaign.totalCount}) ${isComplete ? '✅ COMPLETE' : `⏳ next at ${nextSendAt.toISOString()}`}`);
         } catch (err) {
           console.error(`[CrmCampaign] Error processing campaign ${campaign.id}:`, err);
         }

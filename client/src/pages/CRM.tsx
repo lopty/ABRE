@@ -3925,18 +3925,32 @@ const CRM: React.FC = () => {
                     </button>
                   ))}
                 </div>
-                {sendRate > 0 && selectedClientsForMessage.length > 0 && (
-                  <p className="text-xs text-purple-300 mt-2">
-                    ⏱ {selectedClientsForMessage.length} recipients at{' '}
-                    {sendRate === 60 ? '1/minute' : `${sendRate}/hour`} → estimated{' '}
-                    <strong>
-                      {sendRate === 60
-                        ? `${selectedClientsForMessage.length} min`
-                        : `${(selectedClientsForMessage.length / sendRate).toFixed(1)}h`}
-                    </strong> to complete.
-                    The campaign runs in the background — you can close this window.
-                  </p>
-                )}
+                {(() => {
+                  const withEmail = clients?.filter((c: any) => selectedClientsForMessage.includes(c.id) && c.email?.trim()).length ?? 0;
+                  const withoutEmail = selectedClientsForMessage.length - withEmail;
+                  return (
+                    <>
+                      {withoutEmail > 0 && (
+                        <p className="text-xs text-amber-400 mt-2">
+                          ⚠️ <strong>{withoutEmail}</strong> selected contact{withoutEmail !== 1 ? 's have' : ' has'} no email and will be excluded.
+                          Only <strong>{withEmail}</strong> will be sent to.
+                        </p>
+                      )}
+                      {sendRate > 0 && withEmail > 0 && (
+                        <p className="text-xs text-purple-300 mt-1">
+                          ⏱ {withEmail} recipient{withEmail !== 1 ? 's' : ''} at{' '}
+                          {sendRate === 60 ? '1/minute' : `${sendRate}/hour`} → estimated{' '}
+                          <strong>
+                            {sendRate === 60
+                              ? `${withEmail} min`
+                              : `${(withEmail / sendRate).toFixed(1)}h`}
+                          </strong> to complete.
+                          The campaign runs in the background — you can close this window.
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Attachments */}
@@ -4031,7 +4045,7 @@ const CRM: React.FC = () => {
                   
                   setIsSendingMessage(true);
                   try {
-                    const selectedEmails = clients?.filter((c: any) => selectedClientsForMessage.includes(c.id)).map((c: any) => c.email) || [];
+                    const selectedEmails = (clients?.filter((c: any) => selectedClientsForMessage.includes(c.id) && c.email?.trim()) || []).map((c: any) => c.email.trim());
                     
                     const response = await fetch('/api/crm/send-bulk-message', {
                       method: 'POST',
