@@ -1024,12 +1024,11 @@ router.post('/send-bulk-message', async (req: any, res) => {
           // Build context-aware personalized email using the client data
           const firstName = client.name?.split(' ')[0] || client.name || 'there';
           
-          // Replace placeholder names with actual first name
+          // Replace all name placeholders anywhere in the body
           personalizedBody = body
-            .replace(/Dear \[FirstName\],?/gi, `Dear ${firstName},`)
-            .replace(/Dear \w+,/i, `Dear ${firstName},`)
-            .replace(/Hi \[FirstName\],?/gi, `Hi ${firstName},`)
-            .replace(/Hello \[FirstName\],?/gi, `Hello ${firstName},`);
+            .replace(/\[First\s*Name\]/gi, firstName)
+            .replace(/\{\{\s*first[_\s]?name\s*\}\}/gi, firstName)
+            .replace(/Dear \w+,/i, `Dear ${firstName},`);
           
           // Add conversation context reference if there's history
           if (conversationHistory.length > 0) {
@@ -1047,9 +1046,8 @@ router.post('/send-bulk-message', async (req: any, res) => {
           // At minimum, replace name placeholders with actual name
           const firstName = client.name?.split(' ')[0] || client.name || 'there';
           personalizedBody = body
-            .replace(/Dear \[FirstName\],?/gi, `Dear ${firstName},`)
-            .replace(/Hi \[FirstName\],?/gi, `Hi ${firstName},`)
-            .replace(/Hello \[FirstName\],?/gi, `Hello ${firstName},`);
+            .replace(/\[First\s*Name\]/gi, firstName)
+            .replace(/\{\{\s*first[_\s]?name\s*\}\}/gi, firstName);
         }
 
         const emailAttachments = attachments && Array.isArray(attachments) && attachments.length > 0
