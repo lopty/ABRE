@@ -7911,12 +7911,12 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         // Tracking data (opens/bounces) grouped by campaign name — for future campaigns
         db.execute(sql`
           SELECT
-            COALESCE(campaign_name, subject)            AS campaign_name,
+            COALESCE(campaign_name, 'Unnamed')          AS campaign_name,
             COUNT(*) FILTER (WHERE open_count > 0)::int AS opened,
             COUNT(*) FILTER (WHERE bounced = TRUE)::int AS bounced
           FROM email_tracking
           WHERE organization_id = ${orgId}
-          GROUP BY COALESCE(campaign_name, subject)
+          GROUP BY COALESCE(campaign_name, 'Unnamed')
         `),
         // Daily volume from crm_email_campaigns (sent_count per day)
         db.execute(sql`
