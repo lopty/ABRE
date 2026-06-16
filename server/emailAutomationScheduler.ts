@@ -263,6 +263,8 @@ export class EmailAutomationScheduler {
                 html: campaign.bodyHtml,
                 text: campaign.bodyHtml.replace(/<[^>]*>/g, ''),
                 attachments: emailAttachments,
+                campaignType: (campaign as any).campaignType || 'general',
+                campaignName: (campaign as any).campaignName || undefined,
               });
               if (result.success) batchSent++;
               else batchFailed++;

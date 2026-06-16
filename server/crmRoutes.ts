@@ -981,6 +981,8 @@ router.post('/send-bulk-message', async (req: any, res) => {
         totalCount: recipients.length,
         status: 'pending',
         nextSendAt: new Date(),
+        campaignType: campaignType || 'general',
+        campaignName: campaignName || null,
       }).returning();
 
       const hoursNeeded = (recipients.length / ratePerHour).toFixed(1);

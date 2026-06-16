@@ -4655,6 +4655,8 @@ export const crmEmailCampaigns = pgTable("crm_email_campaigns", {
   totalCount:     integer("total_count").notNull().default(0),
   status:         text("status").notNull().default("pending"),
   nextSendAt:     timestamp("next_send_at").defaultNow(),
+  campaignType:   text("campaign_type").notNull().default("general"),
+  campaignName:   text("campaign_name"),
   createdAt:      timestamp("created_at").defaultNow(),
   updatedAt:      timestamp("updated_at").defaultNow(),
 });
