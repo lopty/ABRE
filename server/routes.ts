@@ -7885,71 +7885,90 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   // ── Outreach campaign stats ──────────────────────────────────────────────────
   app.get('/api/outreach/stats', authenticateToken, async (req: any, res) => {
     try {
-      const periodParam = (req.query.period as string) || '30d';
-      const days = periodParam === '7d' ? 7 : periodParam === '90d' ? 90 : periodParam === 'all' ? 3650 : 30;
+      const periodParam = (req.query.period as string) || 'all';
+      const days = periodParam === '7d' ? 7 : periodParam === '90d' ? 90 : periodParam === '30d' ? 30 : 3650;
       const orgId = req.user.organizationId;
 
-      const [overviewResult, dailyVolumeResult, campaignsResult] = await Promise.all([
+      const [campaignsResult, trackingByName, dailyVolumeResult] = await Promise.all([
+        // All campaigns from crm_email_campaigns — source of truth for sent counts
         db.execute(sql`
           SELECT
-            COUNT(*)::int                                    AS total_sent,
-            COALESCE(SUM(open_count), 0)::int               AS total_opens,
-            COUNT(*) FILTER (WHERE open_count > 0)::int     AS emails_opened,
-            COUNT(*) FILTER (WHERE bounced = TRUE)::int     AS bounced_count
+            id,
+            COALESCE(campaign_name, subject)  AS campaign_name,
+            subject,
+            campaign_type,
+            sent_count,
+            total_count,
+            status,
+            created_at,
+            updated_at
+          FROM crm_email_campaigns
+          WHERE organization_id = ${orgId}
+            AND created_at >= NOW() - INTERVAL '${sql.raw(String(days))} days'
+          ORDER BY created_at DESC
+          LIMIT 100
+        `),
+        // Tracking data (opens/bounces) grouped by campaign name — for future campaigns
+        db.execute(sql`
+          SELECT
+            COALESCE(campaign_name, subject)            AS campaign_name,
+            COUNT(*) FILTER (WHERE open_count > 0)::int AS opened,
+            COUNT(*) FILTER (WHERE bounced = TRUE)::int AS bounced
           FROM email_tracking
           WHERE organization_id = ${orgId}
-            AND campaign_type = 'outreach'
-            AND created_at >= NOW() - INTERVAL '${sql.raw(String(days))} days'
+          GROUP BY COALESCE(campaign_name, subject)
         `),
+        // Daily volume from crm_email_campaigns (sent_count per day)
         db.execute(sql`
           SELECT
             TO_CHAR(DATE(created_at), 'Mon DD') AS date,
             DATE(created_at)                    AS sort_date,
-            COUNT(*)::int                       AS count
-          FROM email_tracking
+            SUM(sent_count)::int                AS count
+          FROM crm_email_campaigns
           WHERE organization_id = ${orgId}
-            AND campaign_type = 'outreach'
             AND created_at >= NOW() - INTERVAL '30 days'
           GROUP BY DATE(created_at), TO_CHAR(DATE(created_at), 'Mon DD')
           ORDER BY sort_date ASC
         `),
-        db.execute(sql`
-          SELECT
-            COALESCE(campaign_name, 'Unnamed Campaign')      AS campaign_name,
-            COUNT(*)::int                                    AS sent,
-            COUNT(*) FILTER (WHERE open_count > 0)::int     AS opened,
-            COUNT(*) FILTER (WHERE bounced = TRUE)::int     AS bounced,
-            MAX(created_at)                                  AS last_sent
-          FROM email_tracking
-          WHERE organization_id = ${orgId}
-            AND campaign_type = 'outreach'
-          GROUP BY campaign_name
-          ORDER BY last_sent DESC
-          LIMIT 50
-        `),
       ]);
 
-      const ov = (overviewResult as any).rows?.[0] || {};
-      const totalSent    = Number(ov.total_sent    || 0);
-      const emailsOpened = Number(ov.emails_opened || 0);
-      const bouncedCount = Number(ov.bounced_count || 0);
+      const trackingMap = new Map<string, { opened: number; bounced: number }>();
+      for (const t of (trackingByName as any).rows || []) {
+        trackingMap.set(t.campaign_name, { opened: Number(t.opened), bounced: Number(t.bounced) });
+      }
+
+      const campaigns = ((campaignsResult as any).rows || []).map((c: any) => {
+        const tr = trackingMap.get(c.campaign_name) || { opened: 0, bounced: 0 };
+        const sent = Number(c.sent_count);
+        return {
+          id: c.id,
+          campaignName: c.campaign_name,
+          subject: c.subject,
+          campaignType: c.campaign_type,
+          sent,
+          totalCount: Number(c.total_count),
+          status: c.status,
+          opened: tr.opened,
+          bounced: tr.bounced,
+          openRate: sent > 0 ? Math.round((tr.opened / sent) * 100) : 0,
+          createdAt: c.created_at,
+          updatedAt: c.updated_at,
+        };
+      });
+
+      const totalSent    = campaigns.reduce((s: number, c: any) => s + c.sent, 0);
+      const emailsOpened = campaigns.reduce((s: number, c: any) => s + c.opened, 0);
+      const bouncedCount = campaigns.reduce((s: number, c: any) => s + c.bounced, 0);
 
       res.json({
         totalSent,
-        totalOpens:    Number(ov.total_opens || 0),
+        totalOpens: emailsOpened,
         emailsOpened,
         bouncedCount,
         openRate:   totalSent > 0 ? Math.round((emailsOpened / totalSent) * 100) : 0,
         bounceRate: totalSent > 0 ? Math.round((bouncedCount / totalSent) * 100) : 0,
         dailyVolume: ((dailyVolumeResult as any).rows || []).map((d: any) => ({ date: d.date, count: Number(d.count) })),
-        campaigns:   ((campaignsResult as any).rows || []).map((c: any) => ({
-          campaignName: c.campaign_name,
-          sent:     Number(c.sent),
-          opened:   Number(c.opened),
-          bounced:  Number(c.bounced),
-          openRate: c.sent > 0 ? Math.round((c.opened / c.sent) * 100) : 0,
-          lastSent: c.last_sent,
-        })),
+        campaigns,
       });
     } catch (error: any) {
       console.error('Outreach stats error:', error);
