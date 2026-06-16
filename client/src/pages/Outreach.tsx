@@ -30,6 +30,7 @@ interface OutreachStats {
   bounceRate: number;
   dailyVolume: { date: string; count: number }[];
   campaigns: Campaign[];
+  trackedSent: number;
 }
 
 const PERIOD_OPTIONS = [
@@ -86,7 +87,7 @@ export default function Outreach() {
     {
       label: 'Total Sent',
       value: (stats?.totalSent ?? 0).toLocaleString(),
-      sub: 'Emails delivered',
+      sub: `${(stats?.trackedSent ?? 0).toLocaleString()} with open tracking`,
       icon: <Send className="w-5 h-5" />,
       color: '#8ab4f8',
       bg: 'rgba(138,180,248,0.08)',
@@ -102,7 +103,7 @@ export default function Outreach() {
     {
       label: 'Open Rate',
       value: `${stats?.openRate ?? 0}%`,
-      sub: 'Unique recipients opened',
+      sub: 'Of tracked emails opened',
       icon: <TrendingUp className="w-5 h-5" />,
       color: '#a78bfa',
       bg: 'rgba(167,139,250,0.08)',
@@ -238,6 +239,50 @@ export default function Outreach() {
                 </tr>
               </thead>
               <tbody>
+                {/* Individual / direct emails row — tracked emails not part of a bulk campaign */}
+                {(stats.trackedSent ?? 0) > 0 && (
+                  <tr
+                    style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: 'rgba(167,139,250,0.03)' }}
+                  >
+                    <td style={{ padding: '14px 14px' }}>
+                      <p style={{ fontWeight: 600, color: 'var(--theme-text-primary)', marginBottom: 2 }}>Individual Emails</p>
+                      <p style={{ fontSize: 11, color: 'var(--theme-text-dim)' }}>CRM direct sends with open tracking</p>
+                    </td>
+                    <td style={{ padding: '14px 14px' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 20, background: 'rgba(167,139,250,0.12)', color: '#a78bfa', fontSize: 11, fontWeight: 600 }}>
+                        Tracked
+                      </span>
+                    </td>
+                    <td style={{ padding: '14px 14px', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontWeight: 700, color: 'var(--theme-text-primary)', fontSize: 14 }}>{(stats.trackedSent ?? 0).toLocaleString()}</span>
+                    </td>
+                    <td style={{ padding: '14px 14px', minWidth: 120 }}>
+                      <ProgressBar value={stats.trackedSent ?? 0} total={stats.trackedSent ?? 0} color="#a78bfa" />
+                    </td>
+                    <td style={{ padding: '14px 14px', color: '#34d399', fontWeight: 600 }}>
+                      {(stats.emailsOpened ?? 0).toLocaleString()}
+                    </td>
+                    <td style={{ padding: '14px 14px' }}>
+                      <span style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4,
+                        padding: '2px 9px', borderRadius: 20,
+                        background: (stats.openRate ?? 0) >= 20 ? 'rgba(52,211,153,0.12)' : 'rgba(255,255,255,0.05)',
+                        color: (stats.openRate ?? 0) >= 20 ? '#34d399' : 'var(--theme-text-muted)',
+                        fontSize: 11, fontWeight: 600,
+                      }}>
+                        {stats.openRate ?? 0}%
+                      </span>
+                    </td>
+                    <td style={{ padding: '14px 14px' }}>
+                      {(stats.bouncedCount ?? 0) > 0 ? (
+                        <span style={{ color: '#f87171', fontWeight: 600 }}>{stats.bouncedCount}</span>
+                      ) : (
+                        <span style={{ color: 'var(--theme-text-dim)' }}>0</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '14px 14px', color: 'var(--theme-text-dim)', fontSize: 12 }}>—</td>
+                  </tr>
+                )}
                 {stats.campaigns.map((c) => (
                   <tr
                     key={c.id}

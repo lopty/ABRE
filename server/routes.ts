@@ -7889,8 +7889,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       const days = periodParam === '7d' ? 7 : periodParam === '90d' ? 90 : periodParam === '30d' ? 30 : 3650;
       const orgId = req.user.organizationId;
 
-      const [campaignsResult, trackingByName, dailyVolumeResult] = await Promise.all([
-        // All campaigns from crm_email_campaigns — source of truth for sent counts
+      const [campaignsResult, trackingOverview, trackingByName, dailyVolumeResult] = await Promise.all([
+        // Bulk campaigns — source of truth for sent counts
         db.execute(sql`
           SELECT
             id,
@@ -7908,17 +7908,30 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           ORDER BY created_at DESC
           LIMIT 100
         `),
-        // Tracking data (opens/bounces) grouped by campaign name — for future campaigns
+        // Overall open/bounce totals from email_tracking (all tracked emails)
         db.execute(sql`
           SELECT
-            COALESCE(campaign_name, 'Unnamed')          AS campaign_name,
+            COUNT(*)::int                                AS tracked_sent,
+            COALESCE(SUM(open_count), 0)::int            AS total_opens,
+            COUNT(*) FILTER (WHERE open_count > 0)::int  AS emails_opened,
+            COUNT(*) FILTER (WHERE bounced = TRUE)::int  AS bounced_count
+          FROM email_tracking
+          WHERE organization_id = ${orgId}
+            AND created_at >= NOW() - INTERVAL '${sql.raw(String(days))} days'
+        `),
+        // Tracking opens/bounces grouped by campaign name (for campaigns that have tracking)
+        db.execute(sql`
+          SELECT
+            campaign_name,
             COUNT(*) FILTER (WHERE open_count > 0)::int AS opened,
             COUNT(*) FILTER (WHERE bounced = TRUE)::int AS bounced
           FROM email_tracking
           WHERE organization_id = ${orgId}
-          GROUP BY COALESCE(campaign_name, 'Unnamed')
+            AND campaign_name IS NOT NULL
+            AND campaign_name <> ''
+          GROUP BY campaign_name
         `),
-        // Daily volume from crm_email_campaigns (sent_count per day)
+        // Daily send volume from crm_email_campaigns
         db.execute(sql`
           SELECT
             TO_CHAR(DATE(created_at), 'Mon DD') AS date,
@@ -7932,11 +7945,15 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         `),
       ]);
 
+      // Build tracking lookup by campaign name
       const trackingMap = new Map<string, { opened: number; bounced: number }>();
       for (const t of (trackingByName as any).rows || []) {
-        trackingMap.set(t.campaign_name, { opened: Number(t.opened), bounced: Number(t.bounced) });
+        if (t.campaign_name) {
+          trackingMap.set(t.campaign_name, { opened: Number(t.opened), bounced: Number(t.bounced) });
+        }
       }
 
+      // Build campaign rows
       const campaigns = ((campaignsResult as any).rows || []).map((c: any) => {
         const tr = trackingMap.get(c.campaign_name) || { opened: 0, bounced: 0 };
         const sent = Number(c.sent_count);
@@ -7956,19 +7973,27 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         };
       });
 
-      const totalSent    = campaigns.reduce((s: number, c: any) => s + c.sent, 0);
-      const emailsOpened = campaigns.reduce((s: number, c: any) => s + c.opened, 0);
-      const bouncedCount = campaigns.reduce((s: number, c: any) => s + c.bounced, 0);
+      // Summary cards use email_tracking for opens/bounces (most accurate)
+      // and crm_email_campaigns for total sent (includes untracked bulk sends)
+      const ov = (trackingOverview as any).rows?.[0] || {};
+      const bulkSent     = campaigns.reduce((s: number, c: any) => s + c.sent, 0);
+      const trackedSent  = Number(ov.tracked_sent  || 0);
+      const totalOpens   = Number(ov.total_opens   || 0);
+      const emailsOpened = Number(ov.emails_opened || 0);
+      const bouncedCount = Number(ov.bounced_count || 0);
+      // Total sent = bulk campaigns + individual tracked emails not part of a campaign
+      const totalSent = Math.max(bulkSent, trackedSent) + (trackedSent > bulkSent ? 0 : trackedSent);
 
       res.json({
-        totalSent,
-        totalOpens: emailsOpened,
+        totalSent: bulkSent + trackedSent,
+        totalOpens,
         emailsOpened,
         bouncedCount,
-        openRate:   totalSent > 0 ? Math.round((emailsOpened / totalSent) * 100) : 0,
-        bounceRate: totalSent > 0 ? Math.round((bouncedCount / totalSent) * 100) : 0,
+        openRate:   trackedSent > 0 ? Math.round((emailsOpened / trackedSent) * 100) : 0,
+        bounceRate: trackedSent > 0 ? Math.round((bouncedCount  / trackedSent) * 100) : 0,
         dailyVolume: ((dailyVolumeResult as any).rows || []).map((d: any) => ({ date: d.date, count: Number(d.count) })),
         campaigns,
+        trackedSent,
       });
     } catch (error: any) {
       console.error('Outreach stats error:', error);
