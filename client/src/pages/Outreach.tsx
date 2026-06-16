@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts';
-import { useApi } from '../hooks/useApi';
+import { apiRequest } from '@/lib/queryClient';
 import { Send, MailOpen, TrendingUp, AlertCircle, CheckCircle2, Clock, XCircle, Loader2 } from 'lucide-react';
 
 interface Campaign {
@@ -74,11 +74,10 @@ function ProgressBar({ value, total, color }: { value: number; total: number; co
 
 export default function Outreach() {
   const [period, setPeriod] = useState('all');
-  const { request } = useApi();
 
   const { data: stats, isLoading } = useQuery<OutreachStats>({
     queryKey: ['/api/outreach/stats', period],
-    queryFn: () => request(`/api/outreach/stats?period=${period}`),
+    queryFn: () => apiRequest(`/api/outreach/stats?period=${period}`),
     refetchOnWindowFocus: false,
     refetchInterval: 30000,
   });
