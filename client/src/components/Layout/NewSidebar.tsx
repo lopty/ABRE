@@ -319,30 +319,63 @@ export const NewSidebar: React.FC = () => {
   const location  = useLocation();
 
   const { data: allDepartments } = useApi<any[]>('/api/departments');
+  const { data: allBranches = [] }  = useApi<any[]>('/api/branches');
+
+  // Compute branch industry for the logged-in user
+  const branchIndustry = useMemo(() => {
+    if (!user?.branchId) return '';
+    const branch = (allBranches as any[]).find((b: any) => b.id === user.branchId);
+    return branch?.industry || '';
+  }, [user?.branchId, allBranches]);
+
+  // Group-level = no branchId → manages all companies, sees everything
+  const isGroupLevel = !user?.branchId;
 
   const NAV_ITEMS = useMemo(() => {
     const role = user?.role || 'Employee';
+    let items: NavItem[];
+
     if (['Admin', 'Organization Owner', 'Branch Manager', 'Finance Manager', 'HR Manager'].includes(role)) {
-      return navForRole(role);
-    }
-    if (Array.isArray(allDepartments) && user?.id) {
+      items = navForRole(role);
+    } else if (Array.isArray(allDepartments) && user?.id) {
       if (user?.departmentId) {
         const d = allDepartments.find((d: any) => d.id === user.departmentId);
         if (d) {
           const fns: string[] = Array.isArray(d.functions) ? d.functions : [];
-          if (fns.length > 0) return navForDeptFunctions(fns);
+          if (fns.length > 0) { items = navForDeptFunctions(fns); }
+          else items = navForRole(role);
+        } else items = navForRole(role);
+      } else {
+        const coord = allDepartments.find((d: any) =>
+          Array.isArray(d.coordinatorIds) && d.coordinatorIds.includes(user.id)
+        );
+        if (coord) {
+          const fns: string[] = Array.isArray(coord.functions) ? coord.functions : [];
+          items = fns.length > 0 ? navForDeptFunctions(fns) : navForRole(role);
+        } else {
+          items = navForRole(role);
         }
       }
-      const coord = allDepartments.find((d: any) =>
-        Array.isArray(d.coordinatorIds) && d.coordinatorIds.includes(user.id)
-      );
-      if (coord) {
-        const fns: string[] = Array.isArray(coord.functions) ? coord.functions : [];
-        if (fns.length > 0) return navForDeptFunctions(fns);
+    } else {
+      items = navForRole(role);
+    }
+
+    // Add Fleet nav item for car_rental branches (and group-level admins who oversee all)
+    const showFleet = branchIndustry === 'car_rental' || (isGroupLevel && ['Admin', 'Organization Owner'].includes(role));
+    if (showFleet) {
+      const alreadyHasFleet = items.some(i => i.path === '/fleet' || i.subItems?.some(s => s.path === '/fleet'));
+      if (!alreadyHasFleet) {
+        items = [...items, { label: 'Fleet', path: '/fleet', icon: <Car size={16} /> }];
       }
     }
-    return navForRole(role);
-  }, [user, allDepartments]);
+
+    // For branch-specific (non-group) real_estate users, strip any fleet item that might appear
+    if (!isGroupLevel && branchIndustry === 'real_estate') {
+      items = items.filter(i => i.path !== '/fleet' && !i.subItems?.some(s => s.path === '/fleet'));
+    }
+
+    return items;
+  }, [user, allDepartments, branchIndustry, isGroupLevel]);
 
   const toggleGroup = (label: string) =>
     setExpandedGroups(prev => ({ ...prev, [label]: !prev[label] }));

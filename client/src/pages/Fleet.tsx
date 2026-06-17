@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
+import { useAuth } from '../contexts/AuthContext';
+import { useQuery } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
 import toast from 'react-hot-toast';
 import {
   Car, Plus, Warning, CheckCircle, Clock, Wrench, X, MagnifyingGlass,
@@ -84,7 +88,26 @@ function expiryBadge(dateStr: string | null | undefined) {
 
 // ─── component ────────────────────────────────────────────────────────────────
 const Fleet: React.FC = () => {
+  const { user } = useAuth();
   const { request } = useApi();
+
+  // Industry guard — only car_rental branches (and group-level admins) can access Fleet
+  const { data: allBranches = [] } = useQuery<any[]>({
+    queryKey: ['/api/branches'],
+    queryFn: () => apiRequest('/api/branches'),
+    staleTime: 60000,
+  });
+  const isGroupLevel = !user?.branchId;
+  const branchIndustry = useMemo(() => {
+    if (!user?.branchId) return '';
+    const b = (allBranches as any[]).find((x: any) => x.id === user.branchId);
+    return b?.industry || '';
+  }, [user?.branchId, allBranches]);
+  const canAccess = isGroupLevel || branchIndustry === 'car_rental';
+  // Wait for branches to load before redirecting (avoid false redirect on empty cache)
+  if (allBranches.length > 0 && !canAccess) {
+    return <Navigate to="/dashboard" replace />;
+  }
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');

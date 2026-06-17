@@ -190,7 +190,9 @@ export default function AriaKnowledgeBase() {
   ];
 
   const tabs = allTabs.filter(tab => {
-    if (isAdmin || isGroupLevel) return true;
+    // Group-level users (no branchId) see everything — they manage all branches
+    if (isGroupLevel) return true;
+    // Branch-specific users (including admins assigned to a branch) see only their industry
     if (tab.id === 'inventory' || tab.id === 'sources') return branchIndustry === 'real_estate';
     if (tab.id === 'fleet') return branchIndustry === 'car_rental';
     return true;
