@@ -7899,6 +7899,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             campaign_type,
             sent_count,
             total_count,
+            COALESCE(opened_count, 0)         AS opened_count,
+            COALESCE(bounced_count, 0)        AS bounced_count,
             status,
             created_at,
             updated_at
@@ -7953,10 +7955,13 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         }
       }
 
-      // Build campaign rows
+      // Build campaign rows — opened/bounced come from the campaigns table directly
       const campaigns = ((campaignsResult as any).rows || []).map((c: any) => {
+        // Prefer campaign-level stored stats; fall back to email_tracking rows if available
         const tr = trackingMap.get(c.campaign_name) || { opened: 0, bounced: 0 };
-        const sent = Number(c.sent_count);
+        const sent    = Number(c.sent_count);
+        const opened  = Number(c.opened_count) || tr.opened;
+        const bounced = Number(c.bounced_count) || tr.bounced;
         return {
           id: c.id,
           campaignName: c.campaign_name,
@@ -7965,32 +7970,31 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           sent,
           totalCount: Number(c.total_count),
           status: c.status,
-          opened: tr.opened,
-          bounced: tr.bounced,
-          openRate: sent > 0 ? Math.round((tr.opened / sent) * 100) : 0,
+          opened,
+          bounced,
+          openRate: sent > 0 ? Math.round((opened / sent) * 100) : 0,
+          bounceRate: sent > 0 ? parseFloat(((bounced / sent) * 100).toFixed(1)) : 0,
           createdAt: c.created_at,
           updatedAt: c.updated_at,
         };
       });
 
-      // Summary cards use email_tracking for opens/bounces (most accurate)
-      // and crm_email_campaigns for total sent (includes untracked bulk sends)
-      const ov = (trackingOverview as any).rows?.[0] || {};
+      // Summary totals — aggregate from campaigns table (source of truth)
+      const ov           = (trackingOverview as any).rows?.[0] || {};
+      const trackedSent  = Number(ov.tracked_sent || 0);
       const bulkSent     = campaigns.reduce((s: number, c: any) => s + c.sent, 0);
-      const trackedSent  = Number(ov.tracked_sent  || 0);
-      const totalOpens   = Number(ov.total_opens   || 0);
-      const emailsOpened = Number(ov.emails_opened || 0);
-      const bouncedCount = Number(ov.bounced_count || 0);
-      // Total sent = bulk campaigns + individual tracked emails not part of a campaign
-      const totalSent = Math.max(bulkSent, trackedSent) + (trackedSent > bulkSent ? 0 : trackedSent);
+      const totalSent    = bulkSent + trackedSent;
+      const emailsOpened = campaigns.reduce((s: number, c: any) => s + c.opened, 0) + Number(ov.emails_opened || 0);
+      const bouncedCount = campaigns.reduce((s: number, c: any) => s + c.bounced, 0) + Number(ov.bounced_count || 0);
+      const totalOpens   = emailsOpened; // simplify — use unique opened as total
 
       res.json({
-        totalSent: bulkSent + trackedSent,
+        totalSent,
         totalOpens,
         emailsOpened,
         bouncedCount,
-        openRate:   trackedSent > 0 ? Math.round((emailsOpened / trackedSent) * 100) : 0,
-        bounceRate: trackedSent > 0 ? Math.round((bouncedCount  / trackedSent) * 100) : 0,
+        openRate:   totalSent > 0 ? Math.round((emailsOpened / totalSent) * 100) : 0,
+        bounceRate: totalSent > 0 ? parseFloat(((bouncedCount  / totalSent) * 100).toFixed(1)) : 0,
         dailyVolume: ((dailyVolumeResult as any).rows || []).map((d: any) => ({ date: d.date, count: Number(d.count) })),
         campaigns,
         trackedSent,

@@ -17,6 +17,7 @@ interface Campaign {
   opened: number;
   bounced: number;
   openRate: number;
+  bounceRate: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -345,7 +346,10 @@ export default function Outreach() {
                     {/* Bounced */}
                     <td style={{ padding: '14px 14px' }}>
                       {c.bounced > 0 ? (
-                        <span style={{ color: '#f87171', fontWeight: 600 }}>{c.bounced.toLocaleString()}</span>
+                        <div>
+                          <span style={{ color: '#f87171', fontWeight: 600 }}>{c.bounced.toLocaleString()}</span>
+                          <span style={{ fontSize: 10, color: 'var(--theme-text-dim)', marginLeft: 4 }}>({c.bounceRate}%)</span>
+                        </div>
                       ) : (
                         <span style={{ color: 'var(--theme-text-dim)' }}>0</span>
                       )}
