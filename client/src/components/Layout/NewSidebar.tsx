@@ -319,12 +319,14 @@ export const NewSidebar: React.FC = () => {
   const location  = useLocation();
 
   const { data: allDepartments } = useApi<any[]>('/api/departments');
-  const { data: allBranches = [] }  = useApi<any[]>('/api/branches');
+  const { data: allBranchesRaw } = useApi<any[]>('/api/branches');
+  // useApi initializes data as null (not undefined), so we must use || not = [] default
+  const allBranches: any[] = allBranchesRaw || [];
 
   // Compute branch industry for the logged-in user
   const branchIndustry = useMemo(() => {
-    if (!user?.branchId) return '';
-    const branch = (allBranches as any[]).find((b: any) => b.id === user.branchId);
+    if (!user?.branchId || allBranches.length === 0) return '';
+    const branch = allBranches.find((b: any) => b.id === user.branchId);
     return branch?.industry || '';
   }, [user?.branchId, allBranches]);
 
