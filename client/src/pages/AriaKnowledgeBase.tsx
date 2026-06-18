@@ -15,6 +15,7 @@ import {
   LayoutGrid, List, MoreVertical, XCircle, Wrench
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import SearchableSelect from '@/components/SearchableSelect';
 
 interface KnowledgeItem {
   id: string;
@@ -2669,6 +2670,18 @@ function FleetTab() {
   const [addVehicleImages, setAddVehicleImages] = useState<string[]>([]);
   const [addVehicleImgInput, setAddVehicleImgInput] = useState('');
   const [openVehicleDropdown, setOpenVehicleDropdown] = useState<string | null>(null);
+  const [pendingMaintVehicle, setPendingMaintVehicle] = useState<VehicleItem | null>(null);
+  const [pendingMaintTitle, setPendingMaintTitle] = useState('');
+  const [pendingMaintCat, setPendingMaintCat] = useState('other');
+  const [pendingMaintDesc, setPendingMaintDesc] = useState('');
+  const [savingMaint, setSavingMaint] = useState(false);
+
+  const openMaintenancePrompt = (v: VehicleItem) => {
+    setPendingMaintVehicle(v);
+    setPendingMaintTitle('');
+    setPendingMaintCat('other');
+    setPendingMaintDesc('');
+  };
 
   const isAdmin = ['Admin', 'Organization Owner', 'Branch Manager', 'Coordinator'].includes(user?.role || '');
   const today = new Date();
@@ -3021,7 +3034,7 @@ function FleetTab() {
                                   </button>
                                 )}
                                 {v.status !== 'maintenance' && (
-                                  <button onClick={() => { updateMut.mutate({ id: v.id, status: 'maintenance' }); setOpenVehicleDropdown(null); }}
+                                  <button onClick={() => { updateMut.mutate({ id: v.id, status: 'maintenance' }); openMaintenancePrompt(v); setOpenVehicleDropdown(null); }}
                                     className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[var(--theme-text-primary)] hover:bg-white/[0.06] transition-colors">
                                     <Wrench className="w-3.5 h-3.5 text-orange-400" /> → Maintenance
                                   </button>
@@ -3146,7 +3159,12 @@ function FleetTab() {
                                 </button>
                                 <select
                                   value=""
-                                  onChange={e => { if (e.target.value) updateMut.mutate({ id: v.id, status: e.target.value }); }}
+                                  onChange={e => {
+                                    const st = e.target.value;
+                                    if (!st) return;
+                                    updateMut.mutate({ id: v.id, status: st });
+                                    if (st === 'maintenance') openMaintenancePrompt(v);
+                                  }}
                                   className="appearance-none px-2 py-1 rounded-lg text-xs bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-muted)] cursor-pointer focus:outline-none"
                                   title="Change status">
                                   <option value="">⋮</option>
@@ -3175,7 +3193,12 @@ function FleetTab() {
                                 </span>
                                 <select
                                   value=""
-                                  onChange={e => { if (e.target.value) updateMut.mutate({ id: v.id, status: e.target.value }); }}
+                                  onChange={e => {
+                                    const st = e.target.value;
+                                    if (!st) return;
+                                    updateMut.mutate({ id: v.id, status: st });
+                                    if (st === 'maintenance') openMaintenancePrompt(v);
+                                  }}
                                   className="appearance-none px-2 py-1 rounded-lg text-xs bg-[var(--theme-bg-tertiary)] border border-white/[0.08] text-[var(--theme-text-muted)] cursor-pointer focus:outline-none"
                                   title="Change status">
                                   <option value="">⋮</option>
@@ -3224,17 +3247,16 @@ function FleetTab() {
               {/* CRM client */}
               <div>
                 <label className={lbl}>Link to CRM Client</label>
-                <select value={assignForm.clientId}
-                  onChange={e => {
-                    const c = clientsList.find((x: any) => x.id === e.target.value);
-                    setAssignForm(f => ({ ...f, clientId: e.target.value, clientName: c?.name || f.clientName, clientPhone: c?.phone || f.clientPhone }));
+                <SearchableSelect
+                  inputClass={inp}
+                  placeholder="— Select CRM client (optional) —"
+                  value={assignForm.clientId}
+                  onChange={val => {
+                    const c = clientsList.find((x: any) => x.id === val);
+                    setAssignForm(f => ({ ...f, clientId: val, clientName: c?.name || f.clientName, clientPhone: c?.phone || f.clientPhone }));
                   }}
-                  className={inp}>
-                  <option value="">— Select CRM client (optional) —</option>
-                  {clientsList.map((c: any) => (
-                    <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>
-                  ))}
-                </select>
+                  options={clientsList.map((c: any) => ({ value: c.id, label: `${c.name}${c.phone ? ` · ${c.phone}` : ''}` }))}
+                />
                 {assignForm.clientId && (() => {
                   const c = clientsList.find((x: any) => x.id === assignForm.clientId);
                   return c?.assignedUserName ? (
@@ -3503,6 +3525,86 @@ function FleetTab() {
           </div>
         </div>
       )}
+
+      {/* Maintenance Ticket Quick-Create Prompt */}
+      {pendingMaintVehicle && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+          <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)' }}>
+            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--theme-border)' }}>
+              <div className="flex items-center gap-2">
+                <Wrench className="w-4 h-4 text-orange-400" />
+                <div>
+                  <p className="font-semibold text-sm text-[var(--theme-text-primary)]">Create Maintenance Ticket</p>
+                  <p className="text-xs text-[var(--theme-text-muted)]">{pendingMaintVehicle.year} {pendingMaintVehicle.make} {pendingMaintVehicle.model} · {pendingMaintVehicle.plateNumber}</p>
+                </div>
+              </div>
+              <button onClick={() => setPendingMaintVehicle(null)} className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors">
+                <X className="w-4 h-4 text-[var(--theme-text-muted)]" />
+              </button>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1">Ticket Title *</label>
+                <input value={pendingMaintTitle} onChange={e => setPendingMaintTitle(e.target.value)}
+                  placeholder="e.g. Oil change, Brake inspection…"
+                  className="w-full px-3 py-2 rounded-lg text-sm border focus:outline-none"
+                  style={{ backgroundColor: 'var(--theme-bg-secondary)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--theme-text-primary)' }} />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1">Category</label>
+                <select value={pendingMaintCat} onChange={e => setPendingMaintCat(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg text-sm border focus:outline-none cursor-pointer"
+                  style={{ backgroundColor: 'var(--theme-bg-secondary)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--theme-text-primary)' }}>
+                  {['routine_service','repair','inspection','cleaning','tires','battery','bodywork','ac','electrical','other'].map(c => (
+                    <option key={c} value={c}>{c.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1">Description</label>
+                <textarea value={pendingMaintDesc} onChange={e => setPendingMaintDesc(e.target.value)}
+                  rows={3} placeholder="Optional details…"
+                  className="w-full px-3 py-2 rounded-lg text-sm border focus:outline-none resize-none"
+                  style={{ backgroundColor: 'var(--theme-bg-secondary)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--theme-text-primary)' }} />
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 px-5 py-4" style={{ borderTop: '1px solid var(--theme-border)' }}>
+              <button onClick={() => setPendingMaintVehicle(null)}
+                className="px-4 py-2 text-sm rounded-lg text-[var(--theme-text-muted)] hover:bg-white/[0.05] transition-colors">
+                Skip
+              </button>
+              <button
+                disabled={!pendingMaintTitle.trim() || savingMaint}
+                onClick={async () => {
+                  if (!pendingMaintTitle.trim()) return;
+                  setSavingMaint(true);
+                  try {
+                    await apiRequest('POST', '/api/maintenance-tickets', {
+                      type: 'vehicle',
+                      vehicleId: pendingMaintVehicle.id,
+                      title: pendingMaintTitle.trim(),
+                      category: pendingMaintCat,
+                      description: pendingMaintDesc.trim(),
+                      priority: 'normal',
+                      status: 'open',
+                    });
+                    queryClient.invalidateQueries({ queryKey: ['/api/maintenance-tickets'] });
+                    toast.success('Maintenance ticket created');
+                    setPendingMaintVehicle(null);
+                  } catch {
+                    toast.error('Failed to create ticket');
+                  } finally {
+                    setSavingMaint(false);
+                  }
+                }}
+                className="px-4 py-2 text-sm font-medium rounded-lg disabled:opacity-50 transition-colors"
+                style={{ backgroundColor: 'var(--theme-accent)', color: 'var(--theme-accent-on)' }}>
+                {savingMaint ? 'Creating…' : 'Create Ticket'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -3518,6 +3620,7 @@ function MaintenanceTab({ defaultType, preselectedPropertyId, onConsumePropertyI
   const [editingTicket, setEditingTicket] = useState<TicketItem | null>(null);
   const [form, setForm] = useState({ ...defaultTicketForm, type: defaultType || 'vehicle' });
   const [createExpense, setCreateExpense] = useState(false);
+  const [invoiceMode, setInvoiceMode] = useState<'url' | 'upload'>('url');
 
   useEffect(() => {
     if (preselectedPropertyId) {
@@ -3838,9 +3941,9 @@ function MaintenanceTab({ defaultType, preselectedPropertyId, onConsumePropertyI
       {/* Create / Edit Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
-          <div className="w-full max-w-2xl rounded-2xl shadow-2xl overflow-y-auto max-h-[92vh]"
+          <div className="w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[92vh]"
             style={{ backgroundColor: 'var(--theme-bg-primary)', border: '1px solid var(--theme-border)' }}>
-            <div className="flex items-center justify-between px-5 py-4"
+            <div className="flex items-center justify-between px-5 py-4 flex-shrink-0"
               style={{ borderBottom: '1px solid var(--theme-border)' }}>
               <div className="flex items-center gap-2">
                 <Wrench className="w-4 h-4 text-[var(--theme-accent)]" />
@@ -3854,7 +3957,7 @@ function MaintenanceTab({ defaultType, preselectedPropertyId, onConsumePropertyI
               </button>
             </div>
 
-            <div className="px-5 py-4 space-y-4">
+            <div className="px-5 py-4 space-y-4 overflow-y-auto flex-1">
               {/* Type selector */}
               <div className="flex gap-2">
                 {[
@@ -3880,32 +3983,32 @@ function MaintenanceTab({ defaultType, preselectedPropertyId, onConsumePropertyI
                 <div>
                   <label className={lbl}>{form.type === 'vehicle' ? 'Vehicle' : 'Property'}</label>
                   {form.type === 'vehicle' ? (
-                    <select value={form.vehicleId} onChange={e => setForm(f => ({ ...f, vehicleId: e.target.value }))}
-                      className={`${inp} cursor-pointer`}>
-                      <option value="">— Select vehicle —</option>
-                      {vehicleList.map((v: any) => (
-                        <option key={v.id} value={v.id}>{v.year} {v.make} {v.model} · {v.plateNumber}</option>
-                      ))}
-                    </select>
+                    <SearchableSelect
+                      inputClass={`${inp} cursor-pointer`}
+                      placeholder="— Select vehicle —"
+                      value={form.vehicleId}
+                      onChange={val => setForm(f => ({ ...f, vehicleId: val }))}
+                      options={vehicleList.map((v: any) => ({ value: v.id, label: `${v.year || ''} ${v.make} ${v.model} · ${v.plateNumber}`.trim() }))}
+                    />
                   ) : (
-                    <select value={form.propertyId} onChange={e => setForm(f => ({ ...f, propertyId: e.target.value }))}
-                      className={`${inp} cursor-pointer`}>
-                      <option value="">— Select property —</option>
-                      {inventoryList.map((p: any) => (
-                        <option key={p.id} value={p.id}>{p.title}{p.area ? ` · ${p.area}` : ''}</option>
-                      ))}
-                    </select>
+                    <SearchableSelect
+                      inputClass={`${inp} cursor-pointer`}
+                      placeholder="— Select property —"
+                      value={form.propertyId}
+                      onChange={val => setForm(f => ({ ...f, propertyId: val }))}
+                      options={inventoryList.map((p: any) => ({ value: p.id, label: `${p.title}${p.area ? ` · ${p.area}` : ''}` }))}
+                    />
                   )}
                 </div>
                 <div>
                   <label className={lbl}>CRM Client</label>
-                  <select value={form.clientId} onChange={e => setForm(f => ({ ...f, clientId: e.target.value }))}
-                    className={`${inp} cursor-pointer`}>
-                    <option value="">— Optional —</option>
-                    {clientsList.map((c: any) => (
-                      <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    inputClass={`${inp} cursor-pointer`}
+                    placeholder="— Optional —"
+                    value={form.clientId}
+                    onChange={val => setForm(f => ({ ...f, clientId: val }))}
+                    options={clientsList.map((c: any) => ({ value: c.id, label: `${c.name}${c.phone ? ` · ${c.phone}` : ''}` }))}
+                  />
                 </div>
               </div>
 
@@ -3957,13 +4060,13 @@ function MaintenanceTab({ defaultType, preselectedPropertyId, onConsumePropertyI
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className={lbl}>Assigned Agent</label>
-                  <select value={form.assignedUserId} onChange={e => setForm(f => ({ ...f, assignedUserId: e.target.value }))}
-                    className={`${inp} cursor-pointer`}>
-                    <option value="">— Unassigned —</option>
-                    {teamMembers.map((m: any) => (
-                      <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    inputClass={`${inp} cursor-pointer`}
+                    placeholder="— Unassigned —"
+                    value={form.assignedUserId}
+                    onChange={val => setForm(f => ({ ...f, assignedUserId: val }))}
+                    options={teamMembers.map((m: any) => ({ value: m.id, label: `${m.name} (${m.role})` }))}
+                  />
                 </div>
                 <div>
                   <label className={lbl}>Scheduled Date</label>
@@ -3993,12 +4096,62 @@ function MaintenanceTab({ defaultType, preselectedPropertyId, onConsumePropertyI
                 </div>
               </div>
 
-              {/* Invoice URL + Completed Date */}
+              {/* Invoice + Completed Date */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={lbl}>Vendor Invoice URL</label>
-                  <input value={form.invoiceUrl} onChange={e => setForm(f => ({ ...f, invoiceUrl: e.target.value }))}
-                    placeholder="https://…" className={inp} />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className={lbl} style={{ marginBottom: 0 }}>Vendor Invoice</label>
+                    <div className="flex gap-1">
+                      {(['url', 'upload'] as const).map(m => (
+                        <button key={m} type="button" onClick={() => setInvoiceMode(m)}
+                          className="px-2 py-0.5 text-[10px] font-medium rounded capitalize transition-colors"
+                          style={{
+                            backgroundColor: invoiceMode === m ? 'var(--theme-accent)' : 'rgba(255,255,255,0.06)',
+                            color: invoiceMode === m ? 'var(--theme-accent-on)' : 'var(--theme-text-muted)',
+                            border: invoiceMode === m ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                          }}>
+                          {m === 'url' ? '🔗 Link' : '📎 File'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {invoiceMode === 'url' ? (
+                    <input value={form.invoiceUrl} onChange={e => setForm(f => ({ ...f, invoiceUrl: e.target.value }))}
+                      placeholder="https://…" className={inp} />
+                  ) : (
+                    <div>
+                      <input
+                        type="file"
+                        accept="image/*,.pdf,.doc,.docx"
+                        id="invoice-file-upload"
+                        style={{ display: 'none' }}
+                        onChange={e => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => setForm(f => ({ ...f, invoiceUrl: reader.result as string }));
+                          reader.readAsDataURL(file);
+                          e.target.value = '';
+                        }}
+                      />
+                      <label htmlFor="invoice-file-upload"
+                        className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg text-xs cursor-pointer transition-colors"
+                        style={{ border: '1px dashed rgba(255,255,255,0.15)', color: 'var(--theme-text-muted)', backgroundColor: 'var(--theme-bg-secondary)' }}>
+                        {form.invoiceUrl?.startsWith('data:')
+                          ? '✓ File attached — click to replace'
+                          : '📎 Click to upload PDF or image'}
+                      </label>
+                      {form.invoiceUrl?.startsWith('data:') && (
+                        <div className="flex items-center justify-between mt-1">
+                          <span className="text-[10px] text-green-400">File attached</span>
+                          <button type="button" onClick={() => setForm(f => ({ ...f, invoiceUrl: '' }))}
+                            className="text-[10px] text-red-400 hover:text-red-300 transition-colors">
+                            × Remove
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className={lbl}>Completed Date</label>
@@ -4032,7 +4185,7 @@ function MaintenanceTab({ defaultType, preselectedPropertyId, onConsumePropertyI
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 px-5 py-4"
+            <div className="flex items-center justify-end gap-2 px-5 py-4 flex-shrink-0"
               style={{ borderTop: '1px solid var(--theme-border)' }}>
               <button onClick={() => { setShowCreate(false); setEditingTicket(null); }}
                 className="px-4 py-2 text-sm rounded-lg text-[var(--theme-text-muted)] hover:bg-white/[0.05] transition-colors">
