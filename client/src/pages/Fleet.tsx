@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import {
   Car, Plus, Warning, CheckCircle, Clock, Wrench, X, MagnifyingGlass,
   CalendarBlank, IdentificationCard, ArrowClockwise, Faders, CaretDown,
+  CurrencyDollar, Receipt,
 } from '@phosphor-icons/react';
 
 // ─── types ────────────────────────────────────────────────────────────────────
@@ -40,6 +41,29 @@ interface Vehicle {
   images: string[] | null;
   createdAt: string;
 }
+
+interface VehicleFine {
+  id: string;
+  vehicleId: string;
+  fineType: string;
+  amount: string;
+  description: string | null;
+  fineDate: string | null;
+  status: string;
+  paidDate: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+const FINE_TYPES = ['traffic', 'salik', 'parking', 'other'];
+const FINE_TYPE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
+  traffic: { label: 'Traffic',  color: '#ef4444', bg: 'rgba(239,68,68,0.12)' },
+  salik:   { label: 'Salik',    color: '#6366f1', bg: 'rgba(99,102,241,0.12)' },
+  parking: { label: 'Parking',  color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
+  other:   { label: 'Other',    color: '#6b7280', bg: 'rgba(107,114,128,0.12)' },
+};
+
+const BLANK_FINE = { fineType: 'traffic', amount: '', fineDate: '', description: '', notes: '' };
 
 // ─── constants ────────────────────────────────────────────────────────────────
 const CATEGORIES = ['economy', 'standard', 'suv', 'luxury', 'van'];
@@ -116,12 +140,74 @@ const Fleet: React.FC = () => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
+  // Fines state
+  const [finesVehicle, setFinesVehicle] = useState<Vehicle | null>(null);
+  const [finesList, setFinesList] = useState<VehicleFine[]>([]);
+  const [finesLoading, setFinesLoading] = useState(false);
+  const [showAddFine, setShowAddFine] = useState(false);
+  const [fineForm, setFineForm] = useState<typeof BLANK_FINE>({ ...BLANK_FINE });
+  const [savingFine, setSavingFine] = useState(false);
+  const [markingPaid, setMarkingPaid] = useState<string | null>(null);
+
   // Industry guard — only car_rental branches (and group-level admins) can access Fleet
   // Wait for branches to load before redirecting to avoid a false redirect on empty cache
   const canAccess = isGroupLevel || branchIndustry === 'car_rental';
   if (allBranches.length > 0 && !canAccess) {
     return <Navigate to="/dashboard" replace />;
   }
+
+  const openFines = async (v: Vehicle) => {
+    setFinesVehicle(v);
+    setFinesList([]);
+    setShowAddFine(false);
+    setFineForm({ ...BLANK_FINE });
+    setFinesLoading(true);
+    try {
+      const data = await request(`/api/vehicles/${v.id}/fines`);
+      setFinesList(data || []);
+    } catch {
+      toast.error('Failed to load fines');
+    } finally {
+      setFinesLoading(false);
+    }
+  };
+
+  const handleAddFine = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!finesVehicle) return;
+    setSavingFine(true);
+    try {
+      const item = await request(`/api/vehicles/${finesVehicle.id}/fines`, {
+        method: 'POST',
+        body: JSON.stringify(fineForm),
+      });
+      setFinesList(prev => [item, ...prev]);
+      setFineForm({ ...BLANK_FINE });
+      setShowAddFine(false);
+      toast.success('Fine recorded');
+    } catch {
+      toast.error('Failed to add fine');
+    } finally {
+      setSavingFine(false);
+    }
+  };
+
+  const handleMarkPaid = async (fine: VehicleFine) => {
+    setMarkingPaid(fine.id);
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const updated = await request(`/api/vehicle-fines/${fine.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: 'paid', paidDate: today }),
+      });
+      setFinesList(prev => prev.map(f => f.id === fine.id ? updated : f));
+      toast.success('Fine marked as paid');
+    } catch {
+      toast.error('Failed to update fine');
+    } finally {
+      setMarkingPaid(null);
+    }
+  };
 
   const fetchVehicles = async () => {
     setLoading(true);
@@ -365,10 +451,17 @@ const Fleet: React.FC = () => {
                         {v.dailyRate ? `AED ${v.dailyRate}/d` : '—'}
                       </td>
                       <td style={{ padding: '12px 14px', borderBottom: '1px solid hsl(var(--border-subtle))' }} onClick={e => e.stopPropagation()}>
-                        <button
-                          onClick={() => handleDelete(v.id)}
-                          style={{ padding: '4px 8px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: 'none', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', fontWeight: 600 }}
-                        >Delete</button>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            onClick={() => openFines(v)}
+                            title="View / add fines"
+                            style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '4px 8px', background: 'rgba(99,102,241,0.1)', color: '#6366f1', border: 'none', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', fontWeight: 600 }}
+                          ><Receipt size={13} /> Fines</button>
+                          <button
+                            onClick={() => handleDelete(v.id)}
+                            style={{ padding: '4px 8px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: 'none', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', fontWeight: 600 }}
+                          >Delete</button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -379,7 +472,146 @@ const Fleet: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Modal ── */}
+      {/* ── Fines Modal ── */}
+      {finesVehicle && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }}
+          onClick={() => setFinesVehicle(null)}>
+          <div style={{ background: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: '600px', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}
+            onClick={e => e.stopPropagation()}>
+
+            {/* Header */}
+            <div style={{ padding: '18px 24px', borderBottom: '1px solid hsl(var(--border))', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'hsl(var(--text-primary))' }}>
+                  Traffic Fines — {finesVehicle.plateNumber}
+                </h2>
+                <p style={{ margin: '2px 0 0', fontSize: '13px', color: 'hsl(var(--text-secondary))' }}>
+                  {finesVehicle.make} {finesVehicle.model} {finesVehicle.year ? `(${finesVehicle.year})` : ''}
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  onClick={() => { setShowAddFine(true); setFineForm({ ...BLANK_FINE }); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '7px 14px', background: 'hsl(var(--accent))', color: '#fff', border: 'none', borderRadius: 'var(--radius)', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+                ><Plus size={14} weight="bold" /> Add Fine</button>
+                <button onClick={() => setFinesVehicle(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--text-muted))', padding: '4px' }}><X size={20} /></button>
+              </div>
+            </div>
+
+            {/* Add fine form */}
+            {showAddFine && (
+              <form onSubmit={handleAddFine} style={{ padding: '16px 24px', borderBottom: '1px solid hsl(var(--border))', background: 'hsl(var(--surface))', flexShrink: 0 }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'hsl(var(--text-secondary))', marginBottom: '12px' }}>New Fine</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                  <div>
+                    <label style={lab}>Type</label>
+                    <select style={inp} value={fineForm.fineType} onChange={e => setFineForm(f => ({ ...f, fineType: e.target.value }))}>
+                      {FINE_TYPES.map(t => <option key={t} value={t}>{FINE_TYPE_LABELS[t]?.label || t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={lab}>Amount (AED) *</label>
+                    <input style={inp} type="number" step="0.01" min="0" required value={fineForm.amount} onChange={e => setFineForm(f => ({ ...f, amount: e.target.value }))} placeholder="0.00" />
+                  </div>
+                  <div>
+                    <label style={lab}>Fine Date</label>
+                    <input style={inp} type="date" value={fineForm.fineDate} onChange={e => setFineForm(f => ({ ...f, fineDate: e.target.value }))} />
+                  </div>
+                </div>
+                <div style={{ marginBottom: '10px' }}>
+                  <label style={lab}>Description</label>
+                  <input style={inp} value={fineForm.description} onChange={e => setFineForm(f => ({ ...f, description: e.target.value }))} placeholder="e.g. Speed violation on Sheikh Zayed Road" />
+                </div>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                  <button type="button" onClick={() => setShowAddFine(false)}
+                    style={{ padding: '7px 14px', background: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)', fontSize: '13px', cursor: 'pointer', color: 'hsl(var(--text-primary))' }}>
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={savingFine}
+                    style={{ padding: '7px 14px', background: 'hsl(var(--accent))', color: '#fff', border: 'none', borderRadius: 'var(--radius)', fontSize: '13px', fontWeight: 600, cursor: savingFine ? 'not-allowed' : 'pointer', opacity: savingFine ? 0.7 : 1 }}>
+                    {savingFine ? 'Saving…' : 'Record Fine'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Summary bar */}
+            {finesList.length > 0 && (
+              <div style={{ padding: '10px 24px', borderBottom: '1px solid hsl(var(--border-subtle))', display: 'flex', gap: '20px', background: 'hsl(var(--surface))', flexShrink: 0 }}>
+                {(() => {
+                  const pending = finesList.filter(f => f.status === 'pending');
+                  const paid    = finesList.filter(f => f.status === 'paid');
+                  const totalPending = pending.reduce((s, f) => s + parseFloat(f.amount || '0'), 0);
+                  const totalPaid    = paid.reduce((s, f) => s + parseFloat(f.amount || '0'), 0);
+                  return (
+                    <>
+                      <div style={{ fontSize: '13px' }}>
+                        <span style={{ color: 'hsl(var(--text-secondary))' }}>Outstanding: </span>
+                        <span style={{ fontWeight: 700, color: '#ef4444' }}>AED {totalPending.toFixed(2)}</span>
+                        <span style={{ color: 'hsl(var(--text-muted))', marginLeft: '4px', fontSize: '12px' }}>({pending.length} fine{pending.length !== 1 ? 's' : ''})</span>
+                      </div>
+                      <div style={{ fontSize: '13px' }}>
+                        <span style={{ color: 'hsl(var(--text-secondary))' }}>Paid: </span>
+                        <span style={{ fontWeight: 700, color: '#10b981' }}>AED {totalPaid.toFixed(2)}</span>
+                        <span style={{ color: 'hsl(var(--text-muted))', marginLeft: '4px', fontSize: '12px' }}>({paid.length})</span>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* Fines list */}
+            <div style={{ overflowY: 'auto', flex: 1, padding: '8px 0' }}>
+              {finesLoading ? (
+                <div style={{ padding: '32px', textAlign: 'center', color: 'hsl(var(--text-secondary))' }}>Loading fines…</div>
+              ) : finesList.length === 0 ? (
+                <div style={{ padding: '40px 24px', textAlign: 'center' }}>
+                  <Receipt size={36} color="hsl(var(--text-muted))" style={{ marginBottom: '10px' }} />
+                  <div style={{ color: 'hsl(var(--text-secondary))', fontSize: '14px' }}>No fines recorded for this vehicle</div>
+                  <div style={{ color: 'hsl(var(--text-muted))', fontSize: '12px', marginTop: '4px' }}>Click "Add Fine" to log a traffic, salik, or parking fine</div>
+                </div>
+              ) : finesList.map(fine => {
+                const ft = FINE_TYPE_LABELS[fine.fineType] || FINE_TYPE_LABELS.other;
+                const isPaid = fine.status === 'paid';
+                return (
+                  <div key={fine.id} style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 24px', borderBottom: '1px solid hsl(var(--border-subtle))', opacity: isPaid ? 0.7 : 1 }}>
+                    <div style={{ width: 36, height: 36, borderRadius: '8px', background: ft.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ft.color, flexShrink: 0 }}>
+                      <Receipt size={18} />
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'hsl(var(--text-primary))' }}>AED {parseFloat(fine.amount).toFixed(2)}</span>
+                        <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: ft.bg, color: ft.color }}>{ft.label}</span>
+                        {isPaid
+                          ? <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: 'rgba(16,185,129,0.12)', color: '#10b981' }}>Paid</span>
+                          : <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: 'rgba(239,68,68,0.12)', color: '#ef4444' }}>Pending</span>
+                        }
+                      </div>
+                      {fine.description && <div style={{ fontSize: '12px', color: 'hsl(var(--text-secondary))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fine.description}</div>}
+                      <div style={{ fontSize: '11px', color: 'hsl(var(--text-muted))', marginTop: '2px' }}>
+                        {fine.fineDate ? `Issued: ${fine.fineDate}` : ''}
+                        {fine.paidDate ? ` · Paid: ${fine.paidDate}` : ''}
+                      </div>
+                    </div>
+                    {!isPaid && (
+                      <button
+                        onClick={() => handleMarkPaid(fine)}
+                        disabled={markingPaid === fine.id}
+                        style={{ padding: '5px 12px', background: 'rgba(16,185,129,0.1)', color: '#10b981', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: markingPaid === fine.id ? 'not-allowed' : 'pointer', flexShrink: 0, opacity: markingPaid === fine.id ? 0.6 : 1 }}
+                      >
+                        {markingPaid === fine.id ? '…' : 'Mark Paid'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Vehicle Edit Modal ── */}
       {showModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }}
           onClick={() => setShowModal(false)}>

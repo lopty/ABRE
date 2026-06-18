@@ -14792,14 +14792,15 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app.post('/api/vehicles/:id/fines', authenticateToken, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { amount, description, fineNumber, location, fineDate, status, notes } = req.body;
+      const { amount, fineType, description, fineDate, status, notes } = req.body;
       if (!amount) return res.status(400).json({ message: 'amount is required' });
       const [item] = await db.insert(vehicleFines).values({
         vehicleId: req.params.id,
         organizationId: user.organizationId,
         amount: String(amount),
-        description, fineNumber, location,
-        fineDate: fineDate ? new Date(fineDate) : null,
+        fineType: fineType || 'traffic',
+        description,
+        fineDate: fineDate || null,
         status: status || 'pending',
         notes,
       }).returning();

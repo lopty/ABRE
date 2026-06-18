@@ -71,7 +71,7 @@ const ADMIN_NAV: NavItem[] = [
       { label: 'Analytics', path: '/analytics' },
     ],
   },
-  { label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
+  { label: 'Inventory', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
   {
     label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [
@@ -116,7 +116,7 @@ const BRANCH_MANAGER_NAV: NavItem[] = [
       { label: 'Analytics', path: '/analytics' },
     ],
   },
-  { label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
+  { label: 'Inventory', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
   {
     label: 'Organization', icon: <Buildings size={16} />, group: true,
     subItems: [
@@ -152,7 +152,7 @@ const COORDINATOR_NAV: NavItem[] = [
   },
   { label: 'Documents', path: '/documents',      icon: <FileDashed size={16} /> },
   { label: 'Reports',   path: '/reports',        icon: <FileText size={16} />   },
-  { label: 'Amani AI',  path: '/aria-knowledge', icon: <Sparkle size={16} />    },
+  { label: 'Inventory', path: '/aria-knowledge', icon: <Sparkle size={16} />    },
 ];
 
 const FINANCE_MANAGER_NAV: NavItem[] = [
@@ -175,7 +175,7 @@ const FINANCE_MANAGER_NAV: NavItem[] = [
       { label: 'Analytics', path: '/analytics' },
     ],
   },
-  { label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
+  { label: 'Inventory', path: '/aria-knowledge', icon: <Sparkle size={16} /> },
 ];
 
 const HR_MANAGER_NAV: NavItem[] = [
@@ -198,7 +198,7 @@ const HR_MANAGER_NAV: NavItem[] = [
     ],
   },
   { label: 'Org Structure', path: '/organization',  icon: <TreeStructure size={16} /> },
-  { label: 'Amani AI',      path: '/aria-knowledge', icon: <Sparkle size={16} />      },
+  { label: 'Inventory',     path: '/aria-knowledge', icon: <Sparkle size={16} />      },
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [
@@ -276,7 +276,7 @@ function navForDeptFunctions(functions: string[]): NavItem[] {
     items.push({ label: 'Org Structure', path: '/organization', icon: <TreeStructure size={16} /> });
   }
 
-  items.push({ label: 'Amani AI', path: '/aria-knowledge', icon: <Sparkle size={16} /> });
+  items.push({ label: 'Inventory', path: '/aria-knowledge', icon: <Sparkle size={16} /> });
   return items;
 }
 
@@ -360,20 +360,6 @@ export const NewSidebar: React.FC = () => {
       }
     } else {
       items = navForRole(role);
-    }
-
-    // Add Fleet nav item for car_rental branches (and group-level admins who oversee all)
-    const showFleet = branchIndustry === 'car_rental' || (isGroupLevel && ['Admin', 'Organization Owner'].includes(role));
-    if (showFleet) {
-      const alreadyHasFleet = items.some(i => i.path === '/fleet' || i.subItems?.some(s => s.path === '/fleet'));
-      if (!alreadyHasFleet) {
-        items = [...items, { label: 'Fleet', path: '/fleet', icon: <Car size={16} /> }];
-      }
-    }
-
-    // For branch-specific (non-group) real_estate users, strip any fleet item that might appear
-    if (!isGroupLevel && branchIndustry === 'real_estate') {
-      items = items.filter(i => i.path !== '/fleet' && !i.subItems?.some(s => s.path === '/fleet'));
     }
 
     return items;
