@@ -110,6 +110,20 @@ const Finance: React.FC = () => {
   const canManage = ['Admin', 'Finance Manager', 'Branch Manager'].includes(user?.role || '');
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
+  // Branch industry scoping
+  const { data: allBranchesData } = useQuery<any[]>({
+    queryKey: ['/api/branches'],
+    queryFn: () => fetch('/api/branches', { headers }).then(r => r.json()),
+    staleTime: 60000,
+  });
+  const allBranches = allBranchesData || [];
+  const isGroupLevel = !user?.branchId;
+  const branchIndustry: string = useMemo(() => {
+    if (!user?.branchId || allBranches.length === 0) return '';
+    const b = allBranches.find((x: any) => x.id === user.branchId);
+    return b?.industry || '';
+  }, [user?.branchId, allBranches]);
+
   const { data: allDeals = [] } = useQuery<any[]>({
     queryKey: ['/api/deals/all-finance'],
     queryFn: () => fetch('/api/deals', { headers }).then(r => r.json()),
@@ -260,7 +274,10 @@ const Finance: React.FC = () => {
     else createEA.mutate(eaForm);
   };
 
-  const TABS: { key: MainTab; label: string; icon: string }[] = [
+  // Industry keys that are branch-specific tabs
+  const INDUSTRY_TAB_KEYS: IndustryKey[] = ['real_estate', 'car_rental', 'travel_tour', 'holding', 'general'];
+
+  const ALL_TABS: { key: MainTab; label: string; icon: string }[] = [
     { key: 'overview',        label: 'Overview',           icon: '📊' },
     { key: 'real_estate',     label: 'Real Estate',        icon: '🏢' },
     { key: 'car_rental',      label: 'Car Rental',         icon: '🚗' },
@@ -270,6 +287,20 @@ const Finance: React.FC = () => {
     { key: 'expenses',        label: 'Expenses',           icon: '💸' },
     { key: 'external_agents', label: 'External Agents',    icon: '🤝' },
   ];
+
+  // Group-level users see all tabs; branch-specific users see only their industry tab
+  const TABS = isGroupLevel || !branchIndustry
+    ? ALL_TABS
+    : ALL_TABS.filter(t =>
+        !INDUSTRY_TAB_KEYS.includes(t.key as IndustryKey) || t.key === branchIndustry
+      );
+
+  // Reset to overview if the active tab isn't visible for this user
+  React.useEffect(() => {
+    if (TABS.length > 0 && !TABS.find(t => t.key === activeTab)) {
+      setActiveTab('overview');
+    }
+  }, [branchIndustry, TABS.length]);
 
   const activeSummary = INDUSTRY_ORDER.includes(activeTab as IndustryKey)
     ? industryData[activeTab as IndustryKey]
