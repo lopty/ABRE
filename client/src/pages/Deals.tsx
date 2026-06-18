@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import {
@@ -65,6 +66,7 @@ const ALL_INDUSTRIES = INDUSTRY_ORDER;
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function Deals() {
   const { user } = useAuth();
+  const location = useLocation();
   const isAdmin = user?.role === 'Admin' || user?.role === 'Organization Owner';
   const isBranchManager = user?.role === 'Branch Manager';
 
@@ -86,7 +88,8 @@ export default function Deals() {
     return ALL_INDUSTRIES;
   }, [isAdmin, isBranchManager, user, branches]);
 
-  const [activeIndustry, setActiveIndustry] = useState<IndustryKey>('real_estate');
+  const navIndustry = (location.state as any)?.industry as IndustryKey | undefined;
+  const [activeIndustry, setActiveIndustry] = useState<IndustryKey>(navIndustry ?? 'real_estate');
   const effectiveIndustry = allowedIndustries.includes(activeIndustry)
     ? activeIndustry
     : allowedIndustries[0] ?? 'real_estate';

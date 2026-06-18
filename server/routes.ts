@@ -14706,15 +14706,22 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         .returning();
       if (!item) return res.status(404).json({ message: 'Vehicle not found' });
 
-      // Auto-create Car Rental deal whenever vehicle is rented (or already rented) with a CRM client
-      const resolvedClientIdForDeal = clientId || (item.status === 'rented' ? item.clientId : null);
-      if (item.status === 'rented' && resolvedClientIdForDeal) {
+      // Auto-create Car Rental deal whenever vehicle is set to rented
+      let autoDealId: string | null = null;
+      if (item.status === 'rented') {
         try {
+          const resolvedClientIdForDeal = clientId || item.clientId || null;
           const resolvedRentalType = rentalType || item.rentalType || 'daily_rental';
           const vehicleName = `${item.make} ${item.model} [${item.plateNumber}]`;
           const rentalTypeLabel = resolvedRentalType === 'monthly_rental' ? 'Monthly Rental'
             : resolvedRentalType === 'long_term_lease' ? 'Long-term Lease' : 'Daily Rental';
-          const dealTitle = `${vehicleName} — ${rentalTypeLabel}`;
+          // Include renter name in title when no CRM client linked
+          const renterName = currentRenterName || item.currentRenterName;
+          const dealTitle = resolvedClientIdForDeal
+            ? `${vehicleName} — ${rentalTypeLabel}`
+            : renterName
+              ? `${vehicleName} — ${rentalTypeLabel} (${renterName})`
+              : `${vehicleName} — ${rentalTypeLabel}`;
           const activeStage = resolvedRentalType === 'long_term_lease' ? 'active_lease' : 'active_rental';
 
           // Check for existing active deal for this specific vehicle (by plate number in title)
@@ -14727,13 +14734,16 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
               sql`deals.industry = 'car_rental'`
             ));
 
-          const hasDuplicate = existingVehicleDeals.some((d: any) =>
+          const existingDeal = existingVehicleDeals.find((d: any) =>
             d.title?.includes(item.plateNumber) &&
             !['closed_won', 'closed_lost'].includes(d.stage)
           );
 
-          if (!hasDuplicate) {
-            await db.insert(deals).values({
+          if (existingDeal) {
+            autoDealId = existingDeal.id;
+            console.log(`[CarRental] Skipped deal creation (duplicate): ${item.plateNumber}`);
+          } else {
+            const [newDeal] = await db.insert(deals).values({
               organizationId: user.organizationId,
               clientId: resolvedClientIdForDeal,
               industry: 'car_rental',
@@ -14744,17 +14754,16 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
               dealValue: rentalAmount ? String(rentalAmount) : (item.rentalAmount ? String(item.rentalAmount) : null),
               assignedUserId: assignedUserId || item.assignedUserId || user.id,
               notes: notes || null,
-            });
+            }).returning({ id: deals.id });
+            autoDealId = newDeal?.id ?? null;
             console.log(`[CarRental] Auto-created deal: ${dealTitle}`);
-          } else {
-            console.log(`[CarRental] Skipped deal creation (duplicate): ${item.plateNumber}`);
           }
         } catch (dealErr) {
           console.error('[CarRental] Auto-deal creation failed:', dealErr);
         }
       }
 
-      res.json(item);
+      res.json({ ...item, autoDealId });
     } catch (error) {
       console.error('Update vehicle error:', error);
       res.status(500).json({ message: 'Failed to update vehicle' });

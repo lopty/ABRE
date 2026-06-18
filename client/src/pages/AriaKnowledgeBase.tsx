@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
@@ -2703,11 +2703,29 @@ function FleetTab() {
     enabled: !!assignModal,
   });
 
+  const navigate = useNavigate();
   const updateMut = useMutation({
     mutationFn: async ({ id, ...body }: any) => apiRequest('PUT', `/api/vehicles/${id}`, body),
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/vehicles'] });
-      toast.success('Vehicle updated');
+      queryClient.invalidateQueries({ queryKey: ['/api/deals'] });
+      if (data?.autoDealId) {
+        toast.success(
+          (t) => (
+            <span>
+              Vehicle rented ✓ — a deal was created.{' '}
+              <button
+                onClick={() => { toast.dismiss(t.id); navigate('/deals', { state: { industry: 'car_rental' } }); }}
+                style={{ textDecoration: 'underline', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', padding: 0 }}>
+                View in Deals →
+              </button>
+            </span>
+          ) as any,
+          { duration: 6000 }
+        );
+      } else {
+        toast.success('Vehicle updated');
+      }
       setAssignModal(null);
     },
     onError: () => toast.error('Failed to update vehicle'),
