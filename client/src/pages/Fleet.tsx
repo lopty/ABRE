@@ -91,7 +91,7 @@ const Fleet: React.FC = () => {
   const { user } = useAuth();
   const { request } = useApi();
 
-  // Industry guard — only car_rental branches (and group-level admins) can access Fleet
+  // All hooks must be declared before any conditional return (Rules of Hooks)
   const { data: allBranches = [] } = useQuery<any[]>({
     queryKey: ['/api/branches'],
     queryFn: () => apiRequest('/api/branches'),
@@ -103,11 +103,7 @@ const Fleet: React.FC = () => {
     const b = (allBranches as any[]).find((x: any) => x.id === user.branchId);
     return b?.industry || '';
   }, [user?.branchId, allBranches]);
-  const canAccess = isGroupLevel || branchIndustry === 'car_rental';
-  // Wait for branches to load before redirecting (avoid false redirect on empty cache)
-  if (allBranches.length > 0 && !canAccess) {
-    return <Navigate to="/dashboard" replace />;
-  }
+
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -119,6 +115,13 @@ const Fleet: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
+
+  // Industry guard — only car_rental branches (and group-level admins) can access Fleet
+  // Wait for branches to load before redirecting to avoid a false redirect on empty cache
+  const canAccess = isGroupLevel || branchIndustry === 'car_rental';
+  if (allBranches.length > 0 && !canAccess) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const fetchVehicles = async () => {
     setLoading(true);
