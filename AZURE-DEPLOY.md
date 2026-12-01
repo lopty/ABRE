@@ -162,8 +162,9 @@ For code access, invite them separately to the GitHub repository `lopty/ABRE` (S
 
 ## Deploying code changes
 
-Azure does not build ABRE itself (the repository is too big for the small web app machine to copy and build).
-It only deploys the ready-made folder `azure-deploy/`, chosen by the `.deployment` file.
+Azure does not build ABRE itself. Its build step (`npm run build:azure`) only installs packages,
+and the app starts from the ready-made folder `azure-deploy/`, so the web app's Startup Command must be:
+`NODE_ENV=production node azure-deploy/dist/production.mjs`
 
 1. On your computer, in the ABRE folder, run `npm run build:azure-deploy`. It builds ABRE and refreshes `azure-deploy/`.
 2. Commit and push in GitHub Desktop (include the `azure-deploy` changes).
