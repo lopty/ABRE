@@ -7,3 +7,7 @@ __pycache__/
 .venv/
 *.egg-info/
 .uv/
+
+# Prebuilt copy that Azure deploys (built by npm run build:azure-deploy)
+!azure-deploy/dist/
+azure-deploy/node_modules/

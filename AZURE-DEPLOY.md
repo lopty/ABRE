@@ -160,6 +160,17 @@ For code access, invite them separately to the GitHub repository `lopty/ABRE` (S
 
 ---
 
+## Deploying code changes
+
+Azure does not build ABRE itself (the repository is too big for the small web app machine to copy and build).
+It only deploys the ready-made folder `azure-deploy/`, chosen by the `.deployment` file.
+
+1. On your computer, in the ABRE folder, run `npm run build:azure-deploy`. It builds ABRE and refreshes `azure-deploy/`.
+2. Commit and push in GitHub Desktop (include the `azure-deploy` changes).
+3. In the Azure portal: **abre-crm → Deployment Center → Sync** (if it does not start by itself). Azure installs the server packages and starts the app.
+
+---
+
 ## Good to know
 
 - **Lead research scraper** (Python): the production server does not start it, on Render or on Azure, so nothing changes. Lead research works the same as it does today.

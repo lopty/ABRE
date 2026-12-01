@@ -1,0 +1,31 @@
+# Robots.txt for Team-IT Suite Platform
+# Allow search engines for main site but block admin areas
+
+User-agent: *
+Allow: /
+Allow: /api/v1/
+Allow: /developers
+
+# Block all admin and sensitive routes from search engines
+Disallow: /19042000/
+Disallow: /admin/
+Disallow: /platform/
+Disallow: /api/admin/
+Disallow: /api/auth/
+Disallow: /api/messages/
+Disallow: /api/users/
+Disallow: /api/tasks/
+Disallow: /api/organizations/
+Disallow: /subscription/
+Disallow: /settings/
+
+# Block platform admin routes specifically
+Disallow: /19042000/platform
+Disallow: /19042000/api-analytics
+Disallow: /admin-login
+
+# Sitemap location (when ready for production)
+# Sitemap: https://app.albaselrealestate.ae/sitemap.xml
+
+# Crawl delay to be respectful
+Crawl-delay: 1
