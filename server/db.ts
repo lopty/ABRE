@@ -1,12 +1,10 @@
-import { Pool, neonConfig } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-serverless';
-import ws from "ws";
+import pg from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from "@shared/schema";
 
-// Configure Neon for serverless environments
-neonConfig.webSocketConstructor = ws;
-neonConfig.useSecureWebSocket = true;
-neonConfig.pipelineConnect = false;
+// Standard PostgreSQL driver (node-postgres). Works with Azure Database for PostgreSQL and with Neon alike,
+// so the same build runs on either during the move. SSL comes from the connection string (?sslmode=require).
+const { Pool } = pg;
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
@@ -14,24 +12,21 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-// Create pool with optimized configuration for performance
-export const pool = new Pool({ 
+export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 5, // Increased connection limit for better performance
-  idleTimeoutMillis: 30000, // Extended idle timeout
-  connectionTimeoutMillis: 10000, // Extended connection timeout
-  maxUses: 100, // More reuses per connection
-  allowExitOnIdle: false, // Keep pool alive
+  max: 5,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+  maxUses: 100,
+  allowExitOnIdle: false,
 });
 
 export const db = drizzle({ client: pool, schema });
 
-// Add error handling for connection issues
 pool.on('error', (err) => {
   console.error('Database connection error:', err);
 });
 
-// Graceful shutdown handling
 process.on('SIGINT', () => {
   pool.end().then(() => {
     console.log('Database pool closed.');

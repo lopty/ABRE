@@ -56,8 +56,10 @@ app.use((req, res, next) => {
   next();
 });
 
-server.listen({ port: 5000, host: "0.0.0.0", reusePort: true }, () => {
-  console.log(`[express] serving on port 5000`);
+// Azure App Service (and Render) tell the app which port to use through PORT; 5000 stays the local default.
+const port = Number(process.env.PORT) || 5000;
+server.listen({ port, host: "0.0.0.0", reusePort: process.platform === "linux" }, () => {
+  console.log(`[express] serving on port ${port}`);
 
   (async () => {
     try {

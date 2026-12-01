@@ -17,6 +17,8 @@ import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import csv from 'csv-parser';
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import * as XLSX from 'xlsx';
 import { CRMEmailService } from './crmEmailService';
 import { notificationEvents, NOTIFICATION_EVENTS } from './notificationEvents';
@@ -24,7 +26,9 @@ import { notificationEvents, NOTIFICATION_EVENTS } from './notificationEvents';
 // CRM routes will use parent app authentication
 
 const router = Router();
-const upload = multer({ dest: 'uploads/' });
+// Import files are read once and deleted, so the system temp folder is enough. It is always writable,
+// including on Azure App Service where the app folder can be read-only.
+const upload = multer({ dest: process.env.UPLOADS_DIR || path.join(os.tmpdir(), 'abre-uploads') });
 
 // Middleware to check CRM access
 const requireCRMAccess = (req: any, res: any, next: any) => {
