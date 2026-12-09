@@ -12,11 +12,11 @@ import { branches, clients, leads, organizations, users } from '@shared/schema';
  * Safe to send the same enquiry twice: a person is matched by phone number, never duplicated.
  */
 
-type SiteConfig = { branchName: string; industry: string; website: string; dealType: string };
+type SiteConfig = { branchName: string; match: string; industry: string; website: string; dealType: string };
 const SITES: Record<string, SiteConfig> = {
-  tuwaiq: { branchName: 'Tuwaiq Travel', industry: 'travel_tour', website: 'https://tuwaiq.ae', dealType: 'travel' },
-  najd: { branchName: 'Najd Rent a Car', industry: 'car_rental', website: 'https://najdrentacar.com', dealType: 'rental' },
-  albasel: { branchName: 'Al Basel Real Estate', industry: 'real_estate', website: 'https://albaselrealestate.ae', dealType: 'secondary' },
+  tuwaiq: { branchName: 'Tuwaiq Travel', match: 'tuwaiq', industry: 'travel_tour', website: 'https://tuwaiq.ae', dealType: 'travel' },
+  najd: { branchName: 'Najd Rent a Car', match: 'najd', industry: 'car_rental', website: 'https://najdrentacar.com', dealType: 'rental' },
+  albasel: { branchName: 'Al Basel Real Estate', match: 'basel', industry: 'real_estate', website: 'https://albaselrealestate.ae', dealType: 'secondary' },
 };
 
 // Sheet status <-> CRM stage. "Spam" and "Booked / Closed" have no CRM stage of their own.
@@ -42,11 +42,11 @@ async function organizationId(): Promise<string> {
   return org.id;
 }
 
-/** The branch for a site, created on first use. */
+/** The branch for a site: an existing branch whose name contains the site keyword (any spelling or case), otherwise a new one. */
 export async function ensureBranch(orgId: string, site: string) {
   const cfg = SITES[site];
   const [found] = await db.select().from(branches)
-    .where(and(eq(branches.organizationId, orgId), eq(branches.name, cfg.branchName))).limit(1);
+    .where(and(eq(branches.organizationId, orgId), sql`lower(replace(${branches.name}, ' ', '')) like ${'%' + cfg.match + '%'}`)).limit(1);
   if (found) return found;
   const [created] = await db.insert(branches).values({
     name: cfg.branchName, organizationId: orgId, industry: cfg.industry, website: cfg.website,
