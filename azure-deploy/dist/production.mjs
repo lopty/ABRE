@@ -5557,20 +5557,20 @@ var init_storage = __esm({
         const result = await db.delete(users).where(eq(users.id, id));
         return result.rowCount ? result.rowCount > 0 : false;
       }
-      async getUsersByOrganization(organizationId) {
+      async getUsersByOrganization(organizationId2) {
         return await db.select().from(users).where(
-          eq(users.organizationId, organizationId)
+          eq(users.organizationId, organizationId2)
         ).limit(50);
       }
       async getUsersByRole(role) {
         return await db.select().from(users).where(eq(users.role, role)).limit(10);
       }
       // Optimized role-based user queries to reduce database load
-      async getUsersByRole(organizationId, userRole, userBranchId, userDepartmentId) {
+      async getUsersByRole(organizationId2, userRole, userBranchId, userDepartmentId) {
         try {
           let query = db.select().from(users).where(
             and(
-              eq(users.organizationId, organizationId),
+              eq(users.organizationId, organizationId2),
               eq(users.isActive, true)
             )
           );
@@ -5601,11 +5601,11 @@ var init_storage = __esm({
           )
         );
       }
-      async getSalesUsers(organizationId) {
+      async getSalesUsers(organizationId2) {
         try {
           const salesDepts = await db.select({ id: departments.id }).from(departments).where(
             and(
-              eq(departments.organizationId, organizationId),
+              eq(departments.organizationId, organizationId2),
               eq(departments.type, "sales")
             )
           );
@@ -5622,7 +5622,7 @@ var init_storage = __esm({
             branchId: users.branchId
           }).from(users).where(
             and(
-              eq(users.organizationId, organizationId),
+              eq(users.organizationId, organizationId2),
               eq(users.isActive, true),
               inArray(users.departmentId, salesDeptIds)
             )
@@ -5664,11 +5664,11 @@ var init_storage = __esm({
         const result = await db.update(organizations).set(updates).where(eq(organizations.id, id)).returning();
         return result[0];
       }
-      async updateOrganizationAgents(organizationId, enabledAgents) {
+      async updateOrganizationAgents(organizationId2, enabledAgents) {
         const result = await db.update(organizations).set({
           enabledAgents,
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq(organizations.id, organizationId)).returning();
+        }).where(eq(organizations.id, organizationId2)).returning();
         return result[0];
       }
       async getAllPlatformUsers() {
@@ -5682,7 +5682,7 @@ var init_storage = __esm({
           createdAt: users.createdAt
         }).from(users).limit(500);
       }
-      async updateOrganizationSubscription(organizationId, planOrSubscriptionData) {
+      async updateOrganizationSubscription(organizationId2, planOrSubscriptionData) {
         let plan;
         let status = "active";
         if (typeof planOrSubscriptionData === "string") {
@@ -5696,24 +5696,24 @@ var init_storage = __esm({
             plan,
             status,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq(organizations.id, organizationId)).returning();
+          }).where(eq(organizations.id, organizationId2)).returning();
           return {
-            id: organizationId,
+            id: organizationId2,
             plan: updated?.plan || plan,
             status: updated?.status || status,
-            organizationId
+            organizationId: organizationId2
           };
         } catch (error) {
           console.error("Error updating organization subscription:", error);
           throw new Error("Failed to update organization subscription plan");
         }
       }
-      async markOrganizationForDeletion(organizationId, deletionDate, reason) {
-        const [organization] = await db.select().from(organizations).where(eq(organizations.id, organizationId));
+      async markOrganizationForDeletion(organizationId2, deletionDate, reason) {
+        const [organization] = await db.select().from(organizations).where(eq(organizations.id, organizationId2));
         return organization;
       }
-      async restoreOrganization(organizationId) {
-        const [organization] = await db.select().from(organizations).where(eq(organizations.id, organizationId));
+      async restoreOrganization(organizationId2) {
+        const [organization] = await db.select().from(organizations).where(eq(organizations.id, organizationId2));
         return organization;
       }
       // Developer Management Methods
@@ -5782,8 +5782,8 @@ var init_storage = __esm({
         const result = await db.delete(branches2).where(eq(branches2.id, id));
         return result.rowCount ? result.rowCount > 0 : false;
       }
-      async getBranchesByOrganization(organizationId) {
-        return await db.select().from(branches2).where(eq(branches2.organizationId, organizationId));
+      async getBranchesByOrganization(organizationId2) {
+        return await db.select().from(branches2).where(eq(branches2.organizationId, organizationId2));
       }
       // Departments
       async getDepartment(id) {
@@ -5805,8 +5805,8 @@ var init_storage = __esm({
       async getDepartmentsByBranch(branchId) {
         return await db.select().from(departments).where(eq(departments.branchId, branchId));
       }
-      async getDepartmentsByOrganization(organizationId) {
-        return await db.select().from(departments).where(eq(departments.organizationId, organizationId));
+      async getDepartmentsByOrganization(organizationId2) {
+        return await db.select().from(departments).where(eq(departments.organizationId, organizationId2));
       }
       // Tasks
       async getTask(id) {
@@ -5841,7 +5841,7 @@ var init_storage = __esm({
       async getTasksByAssigner(assignerId) {
         return await db.select().from(tasks).where(eq(tasks.assignerId, assignerId));
       }
-      async getTasksByOrganization(organizationId) {
+      async getTasksByOrganization(organizationId2) {
         const result = await db.select({
           id: tasks.id,
           title: tasks.title,
@@ -5864,7 +5864,7 @@ var init_storage = __esm({
           createdAt: tasks.createdAt,
           updatedAt: tasks.updatedAt,
           assigneeName: sql2`(SELECT name FROM users WHERE id = ${tasks.assigneeId})`
-        }).from(tasks).innerJoin(users, eq(tasks.assignerId, users.id)).where(eq(users.organizationId, organizationId));
+        }).from(tasks).innerJoin(users, eq(tasks.assignerId, users.id)).where(eq(users.organizationId, organizationId2));
         return result;
       }
       async getTasksByBranch(branchId) {
@@ -6045,8 +6045,8 @@ var init_storage = __esm({
         const result = await db.delete(groups).where(eq(groups.id, id));
         return result.rowCount ? result.rowCount > 0 : false;
       }
-      async getGroupsByOrganization(organizationId) {
-        return await db.select().from(groups).where(eq(groups.organizationId, organizationId));
+      async getGroupsByOrganization(organizationId2) {
+        return await db.select().from(groups).where(eq(groups.organizationId, organizationId2));
       }
       async addUserToGroup(groupId, userId) {
         try {
@@ -6172,8 +6172,8 @@ var init_storage = __esm({
         const result = await db.delete(meetings).where(eq(meetings.id, id));
         return result.rowCount ? result.rowCount > 0 : false;
       }
-      async getMeetingsByOrganization(organizationId) {
-        const meetingsList = await db.select().from(meetings).where(eq(meetings.organizationId, organizationId));
+      async getMeetingsByOrganization(organizationId2) {
+        const meetingsList = await db.select().from(meetings).where(eq(meetings.organizationId, organizationId2));
         const meetingsWithAttendees = await Promise.all(
           meetingsList.map(async (meeting) => {
             const attendeeRecords = await this.getMeetingAttendees(meeting.id);
@@ -6261,8 +6261,8 @@ var init_storage = __esm({
       async getMeetingRecordsByUser(userId) {
         return await db.select().from(meetingRecords).where(eq(meetingRecords.recordedBy, userId));
       }
-      async getMeetingRecordsByOrganization(organizationId) {
-        return await db.select().from(meetingRecords).leftJoin(meetings, eq(meetingRecords.meetingId, meetings.id)).where(eq(meetings.organizationId, organizationId));
+      async getMeetingRecordsByOrganization(organizationId2) {
+        return await db.select().from(meetingRecords).leftJoin(meetings, eq(meetingRecords.meetingId, meetings.id)).where(eq(meetings.organizationId, organizationId2));
       }
       // Challenges
       async getChallenge(id) {
@@ -6281,11 +6281,11 @@ var init_storage = __esm({
         const result = await db.delete(challenges).where(eq(challenges.id, id));
         return result.rowCount ? result.rowCount > 0 : false;
       }
-      async getChallengesByOrganization(organizationId) {
-        return await db.select().from(challenges).where(eq(challenges.organizationId, organizationId));
+      async getChallengesByOrganization(organizationId2) {
+        return await db.select().from(challenges).where(eq(challenges.organizationId, organizationId2));
       }
-      async getActiveChallenges(organizationId) {
-        return await db.select().from(challenges).where(and(eq(challenges.organizationId, organizationId), eq(challenges.isActive, true)));
+      async getActiveChallenges(organizationId2) {
+        return await db.select().from(challenges).where(and(eq(challenges.organizationId, organizationId2), eq(challenges.isActive, true)));
       }
       // Challenge Rewards
       async getChallengeReward(id) {
@@ -6313,9 +6313,9 @@ var init_storage = __esm({
           eq(challengeRewards.isActive, true)
         )).orderBy(desc(challengeRewards.createdAt));
       }
-      async getRewardsByOrganization(organizationId) {
+      async getRewardsByOrganization(organizationId2) {
         return await db.select().from(challengeRewards).where(and(
-          eq(challengeRewards.organizationId, organizationId),
+          eq(challengeRewards.organizationId, organizationId2),
           eq(challengeRewards.isActive, true)
         )).orderBy(desc(challengeRewards.createdAt));
       }
@@ -6442,12 +6442,12 @@ var init_storage = __esm({
         const result = await db.select({ total: userPoints.points }).from(userPoints).where(eq(userPoints.userId, userId));
         return result.reduce((sum3, row) => sum3 + row.total, 0);
       }
-      async getLeaderboard(organizationId, limit = 10) {
+      async getLeaderboard(organizationId2, limit = 10) {
         const result = await db.select({
           userId: userPoints.userId,
           totalPoints: sql2`SUM(${userPoints.points})`.as("totalPoints"),
           name: users.name
-        }).from(userPoints).leftJoin(users, eq(userPoints.userId, users.id)).where(eq(users.organizationId, organizationId)).groupBy(userPoints.userId, users.name).orderBy(sql2`SUM(${userPoints.points}) DESC`).limit(limit);
+        }).from(userPoints).leftJoin(users, eq(userPoints.userId, users.id)).where(eq(users.organizationId, organizationId2)).groupBy(userPoints.userId, users.name).orderBy(sql2`SUM(${userPoints.points}) DESC`).limit(limit);
         return result.map((row) => ({
           userId: row.userId,
           totalPoints: row.totalPoints || 0,
@@ -6477,12 +6477,12 @@ var init_storage = __esm({
         const [created] = await db.insert(auditLogs).values(auditLog).returning();
         return created;
       }
-      async getAuditLogs(organizationId, startDate, endDate, action, resourceType, userId, limit = 1e3) {
+      async getAuditLogs(organizationId2, startDate, endDate, action, resourceType, userId, limit = 1e3) {
         let query = db.select().from(auditLogs);
         const conditions = [];
-        if (organizationId) {
+        if (organizationId2) {
           query = query.leftJoin(users, eq(auditLogs.userId, users.id));
-          conditions.push(eq(users.organizationId, organizationId));
+          conditions.push(eq(users.organizationId, organizationId2));
         }
         if (startDate) {
           conditions.push(sql2`${auditLogs.timestamp} >= ${new Date(startDate)}`);
@@ -6525,8 +6525,8 @@ var init_storage = __esm({
         const [created] = await db.insert(autoAssignmentLogs).values(log).returning();
         return created;
       }
-      async getAutoAssignmentLogs(organizationId) {
-        const result = await db.select().from(autoAssignmentLogs).leftJoin(users, eq(autoAssignmentLogs.toUserId, users.id)).where(eq(users.organizationId, organizationId)).orderBy(desc(autoAssignmentLogs.createdAt));
+      async getAutoAssignmentLogs(organizationId2) {
+        const result = await db.select().from(autoAssignmentLogs).leftJoin(users, eq(autoAssignmentLogs.toUserId, users.id)).where(eq(users.organizationId, organizationId2)).orderBy(desc(autoAssignmentLogs.createdAt));
         return result.map((r) => r.auto_assignment_logs);
       }
       async getPendingAutoAssignments(userId) {
@@ -6676,8 +6676,8 @@ var init_storage = __esm({
         const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId)).orderBy(desc(subscriptions.createdAt));
         return subscription;
       }
-      async getOrganizationSubscription(organizationId) {
-        const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.organizationId, organizationId)).orderBy(desc(subscriptions.createdAt));
+      async getOrganizationSubscription(organizationId2) {
+        const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.organizationId, organizationId2)).orderBy(desc(subscriptions.createdAt));
         return subscription;
       }
       // Payment Transactions
@@ -6785,11 +6785,11 @@ var init_storage = __esm({
           throw error;
         }
       }
-      async getPulseSurveysForUser(userId, userRole, organizationId, branchId, departmentId) {
+      async getPulseSurveysForUser(userId, userRole, organizationId2, branchId, departmentId) {
         try {
           const allSurveys = await db.select().from(pulseSurveys).where(
             and(
-              eq(pulseSurveys.organizationId, organizationId),
+              eq(pulseSurveys.organizationId, organizationId2),
               eq(pulseSurveys.status, "active")
             )
           );
@@ -6873,8 +6873,8 @@ var init_storage = __esm({
         }).where(eq(pulseSurveys.id, id)).returning();
         return result[0];
       }
-      async getPulseSurveysByOrganization(organizationId) {
-        return await db.select().from(pulseSurveys).where(eq(pulseSurveys.organizationId, organizationId)).orderBy(desc(pulseSurveys.createdAt));
+      async getPulseSurveysByOrganization(organizationId2) {
+        return await db.select().from(pulseSurveys).where(eq(pulseSurveys.organizationId, organizationId2)).orderBy(desc(pulseSurveys.createdAt));
       }
       async deletePulseSurvey(id) {
         await db.delete(pulseSurveys).where(eq(pulseSurveys.id, id));
@@ -7025,7 +7025,7 @@ var init_storage = __esm({
           )
         ).orderBy(desc(banners.priority), desc(banners.createdAt));
       }
-      async getBannersForUser(userId, userRole, userPlan, organizationId) {
+      async getBannersForUser(userId, userRole, userPlan, organizationId2) {
         const activeBanners = await this.getActiveBanners();
         return activeBanners.filter((banner) => {
           if (banner.showToEveryone) {
@@ -7036,7 +7036,7 @@ var init_storage = __esm({
           const targetPlans = Array.isArray(banner.targetPlans) ? banner.targetPlans : [];
           const planMatches = targetPlans.length === 0 || targetPlans.includes(userPlan);
           const targetOrganizations = Array.isArray(banner.targetOrganizations) ? banner.targetOrganizations : [];
-          const orgMatches = targetOrganizations.length === 0 || targetOrganizations.includes(organizationId);
+          const orgMatches = targetOrganizations.length === 0 || targetOrganizations.includes(organizationId2);
           return roleMatches && planMatches && orgMatches;
         });
       }
@@ -7107,14 +7107,14 @@ var init_storage = __esm({
       async getOrganizationsByPlan(plan) {
         return await db.select().from(organizations).where(eq(organizations.plan, plan));
       }
-      async getOrganizationAdmin(organizationId) {
+      async getOrganizationAdmin(organizationId2) {
         const [admin] = await db.select().from(users).where(
-          and(eq(users.organizationId, organizationId), eq(users.role, "Admin"))
+          and(eq(users.organizationId, organizationId2), eq(users.role, "Admin"))
         );
         return admin;
       }
-      async getOrganizationMemberCount(organizationId) {
-        const result = await db.select({ count: sql2`count(*)` }).from(users).where(eq(users.organizationId, organizationId));
+      async getOrganizationMemberCount(organizationId2) {
+        const result = await db.select({ count: sql2`count(*)` }).from(users).where(eq(users.organizationId, organizationId2));
         return result[0]?.count || 0;
       }
       async getOrganizationsExpiringInDays(days) {
@@ -7391,11 +7391,11 @@ var init_storage = __esm({
           throw error;
         }
       }
-      async getPulseSurveysByOrganization(organizationId) {
+      async getPulseSurveysByOrganization(organizationId2) {
         try {
           const surveys = await db.execute(sql2`
         SELECT * FROM pulse_surveys 
-        WHERE organization_id = ${organizationId}
+        WHERE organization_id = ${organizationId2}
         ORDER BY created_at DESC
       `);
           return surveys.rows;
@@ -7404,7 +7404,7 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getAvailableSurveysForUser(userId, organizationId) {
+      async getAvailableSurveysForUser(userId, organizationId2) {
         try {
           const user = await this.getUser(userId);
           if (!user) {
@@ -7413,7 +7413,7 @@ var init_storage = __esm({
           }
           const allSurveys = await db.select().from(pulseSurveys).where(
             and(
-              eq(pulseSurveys.organizationId, organizationId),
+              eq(pulseSurveys.organizationId, organizationId2),
               eq(pulseSurveys.status, "active")
             )
           );
@@ -7519,7 +7519,7 @@ var init_storage = __esm({
         }
       }
       // Enhanced methods for role-based survey management
-      async getPulseSurveysForUser(userId, userRole, organizationId, branchId, departmentId) {
+      async getPulseSurveysForUser(userId, userRole, organizationId2, branchId, departmentId) {
         try {
           const userSurveys = await db.execute(sql2`
         SELECT ps.*, 
@@ -7529,7 +7529,7 @@ var init_storage = __esm({
                END as has_responded
         FROM pulse_surveys ps
         LEFT JOIN survey_responses sr ON ps.id = sr.survey_id AND sr.respondent_id = ${userId}
-        WHERE ps.organization_id = ${organizationId}
+        WHERE ps.organization_id = ${organizationId2}
           AND ps.status = 'active'
           AND (
             ps.target_audience = 'all_employees'
@@ -7545,7 +7545,7 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getPulseSurveysForManager(userId, userRole, organizationId, branchId, departmentId) {
+      async getPulseSurveysForManager(userId, userRole, organizationId2, branchId, departmentId) {
         try {
           let visibilityFilter = "";
           if (userRole === "Admin") {
@@ -7565,7 +7565,7 @@ var init_storage = __esm({
         WHERE ${visibilityFilter}
         GROUP BY ps.id, users.name
         ORDER BY ps.created_at DESC
-      `), userRole === "Admin" ? [organizationId] : [organizationId, userId, branchId]);
+      `), userRole === "Admin" ? [organizationId2] : [organizationId2, userId, branchId]);
           return surveys.rows;
         } catch (error) {
           console.error("Error fetching manager surveys:", error);
@@ -7637,12 +7637,12 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getPulseSurveysForUser(userId, userRole, organizationId, branchId, departmentId) {
+      async getPulseSurveysForUser(userId, userRole, organizationId2, branchId, departmentId) {
         try {
           const surveys = await db.execute(sql2`
         SELECT ps.*
         FROM pulse_surveys ps
-        WHERE ps.organization_id = ${organizationId}
+        WHERE ps.organization_id = ${organizationId2}
         AND ps.status = 'active'
         AND ps.created_by != ${userId}
         AND (
@@ -7716,7 +7716,7 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getAllSurveyResponses(organizationId) {
+      async getAllSurveyResponses(organizationId2) {
         try {
           const responses = await db.execute(sql2`
         SELECT sr.*, ps.title as survey_title, ps.survey_type, ps.is_anonymous,
@@ -7724,7 +7724,7 @@ var init_storage = __esm({
         FROM survey_responses sr
         LEFT JOIN pulse_surveys ps ON sr.survey_id = ps.id
         LEFT JOIN users u ON sr.respondent_id = u.id
-        WHERE ps.organization_id = ${organizationId}
+        WHERE ps.organization_id = ${organizationId2}
         ORDER BY sr.submitted_at DESC
       `);
           return responses.rows.map((row) => ({
@@ -7751,11 +7751,11 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getPulseSurveysByCreator(creatorId) {
+      async getPulseSurveysByCreator(creatorId2) {
         try {
           const result = await db.execute(sql2`
         SELECT * FROM pulse_surveys 
-        WHERE created_by = ${creatorId}
+        WHERE created_by = ${creatorId2}
         ORDER BY created_at DESC
       `);
           return result.rows.map((row) => ({
@@ -7790,7 +7790,7 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getSurveyResponsesByCreator(creatorId) {
+      async getSurveyResponsesByCreator(creatorId2) {
         try {
           const responses = await db.execute(sql2`
         SELECT sr.*, ps.title as survey_title, ps.survey_type, ps.is_anonymous,
@@ -7798,7 +7798,7 @@ var init_storage = __esm({
         FROM survey_responses sr
         LEFT JOIN pulse_surveys ps ON sr.survey_id = ps.id
         LEFT JOIN users u ON sr.respondent_id = u.id
-        WHERE ps.created_by = ${creatorId}
+        WHERE ps.created_by = ${creatorId2}
         ORDER BY sr.submitted_at DESC
       `);
           return responses.rows.map((row) => ({
@@ -7885,9 +7885,9 @@ var init_storage = __esm({
           return null;
         }
       }
-      async getSurveyMetrics(organizationId) {
+      async getSurveyMetrics(organizationId2) {
         try {
-          const surveys = await this.getPulseSurveysByOrganization(organizationId);
+          const surveys = await this.getPulseSurveysByOrganization(organizationId2);
           const activeSurveys = surveys.filter((s) => s.status === "active");
           let totalResponses = 0;
           let completedResponses = 0;
@@ -8004,16 +8004,16 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getParticipationStats(standupId, organizationId) {
+      async getParticipationStats(standupId, organizationId2) {
         try {
           let whereClause = "";
           let params = [];
           if (standupId) {
             whereClause = "WHERE mp.standup_id = $1";
             params = [standupId];
-          } else if (organizationId) {
+          } else if (organizationId2) {
             whereClause = `WHERE ts.organization_id = $1`;
-            params = [organizationId];
+            params = [organizationId2];
           }
           const result = await db.execute(sql2.raw(`
         SELECT 
@@ -8046,7 +8046,7 @@ var init_storage = __esm({
           };
         }
       }
-      async getIndividualParticipation(organizationId) {
+      async getIndividualParticipation(organizationId2) {
         try {
           const result = await db.execute(sql2`
         SELECT 
@@ -8065,7 +8065,7 @@ var init_storage = __esm({
         LEFT JOIN meeting_participation mp ON u.id = mp.user_id
         LEFT JOIN team_standups ts ON mp.standup_id = ts.id
         LEFT JOIN standup_attendance sa ON mp.session_id = sa.session_id AND mp.user_id = sa.user_id
-        WHERE u.organization_id = ${organizationId}
+        WHERE u.organization_id = ${organizationId2}
         GROUP BY u.id, u.name, u.email, u.department_id, d.name
         ORDER BY meetings_attended DESC, u.name
       `);
@@ -8088,7 +8088,7 @@ var init_storage = __esm({
         }
       }
       // Survey Response Trends and Insights Methods
-      async getSurveyResponseTrends(organizationId) {
+      async getSurveyResponseTrends(organizationId2) {
         try {
           const result = await db.execute(sql2`
         SELECT 
@@ -8098,7 +8098,7 @@ var init_storage = __esm({
           COUNT(DISTINCT sr.user_id) as unique_respondents
         FROM survey_responses sr
         LEFT JOIN pulse_surveys ps ON sr.survey_id = ps.id
-        WHERE ps.organization_id = ${organizationId}
+        WHERE ps.organization_id = ${organizationId2}
         AND sr.submitted_at >= NOW() - INTERVAL '30 days'
         GROUP BY DATE(sr.submitted_at)
         ORDER BY date DESC
@@ -8115,9 +8115,9 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getSurveyInsights(organizationId) {
+      async getSurveyInsights(organizationId2) {
         try {
-          const surveys = await this.getPulseSurveysByOrganization(organizationId);
+          const surveys = await this.getPulseSurveysByOrganization(organizationId2);
           const insights = [];
           const surveyTypes = ["engagement", "wellbeing", "feedback", "satisfaction"];
           for (const type of surveyTypes) {
@@ -8226,9 +8226,9 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getTeamAddonInstallationsByScope(organizationId, scope, scopeId) {
+      async getTeamAddonInstallationsByScope(organizationId2, scope, scopeId) {
         let whereCondition = and(
-          eq(teamAddonInstallations.organizationId, organizationId),
+          eq(teamAddonInstallations.organizationId, organizationId2),
           eq(teamAddonInstallations.scope, scope),
           eq(teamAddonInstallations.isActive, true)
         );
@@ -8430,12 +8430,12 @@ var init_storage = __esm({
         const result = await db.insert(feedbackRequests).values(request).returning();
         return result[0];
       }
-      async getFeedbackRequestsByOrganization(organizationId) {
-        return await db.select().from(feedbackRequests).where(eq(feedbackRequests.organizationId, organizationId)).orderBy(desc(feedbackRequests.createdAt));
+      async getFeedbackRequestsByOrganization(organizationId2) {
+        return await db.select().from(feedbackRequests).where(eq(feedbackRequests.organizationId, organizationId2)).orderBy(desc(feedbackRequests.createdAt));
       }
-      async getActiveFeedbackRequests(organizationId) {
+      async getActiveFeedbackRequests(organizationId2) {
         return await db.select().from(feedbackRequests).where(and(
-          eq(feedbackRequests.organizationId, organizationId),
+          eq(feedbackRequests.organizationId, organizationId2),
           eq(feedbackRequests.isActive, true)
         )).orderBy(desc(feedbackRequests.createdAt));
       }
@@ -8483,7 +8483,7 @@ var init_storage = __esm({
       async getFeedbackSubmissionsByUser(userId) {
         return await db.select().from(feedbackSubmissions).where(eq(feedbackSubmissions.userId, userId)).orderBy(desc(feedbackSubmissions.submittedAt));
       }
-      async getFeedbackSubmissionsByOrganization(organizationId) {
+      async getFeedbackSubmissionsByOrganization(organizationId2) {
         const result = await db.select({
           id: feedbackSubmissions.id,
           requestId: feedbackSubmissions.requestId,
@@ -8492,7 +8492,7 @@ var init_storage = __esm({
           responses: feedbackSubmissions.responses,
           isLate: feedbackSubmissions.isLate,
           submittedAt: feedbackSubmissions.submittedAt
-        }).from(feedbackSubmissions).innerJoin(feedbackRequests, eq(feedbackSubmissions.requestId, feedbackRequests.id)).where(eq(feedbackRequests.organizationId, organizationId)).orderBy(desc(feedbackSubmissions.submittedAt));
+        }).from(feedbackSubmissions).innerJoin(feedbackRequests, eq(feedbackSubmissions.requestId, feedbackRequests.id)).where(eq(feedbackRequests.organizationId, organizationId2)).orderBy(desc(feedbackSubmissions.submittedAt));
         return result;
       }
       async createFeedbackNotification(notification) {
@@ -8546,23 +8546,23 @@ var init_storage = __esm({
         );
         return result[0];
       }
-      async getOrganizationAddonInstallations(organizationId) {
+      async getOrganizationAddonInstallations(organizationId2) {
         return await db.select().from(teamAddonInstallations).where(
           and(
-            eq(teamAddonInstallations.organizationId, organizationId),
+            eq(teamAddonInstallations.organizationId, organizationId2),
             eq(teamAddonInstallations.isActive, true)
           )
         ).orderBy(desc(teamAddonInstallations.createdAt));
       }
       // CRM Implementation
-      async getAllClients(organizationId) {
+      async getAllClients(organizationId2) {
         try {
           const assignedByUser = alias(users, "assignedByUser");
           const result = await db.select({
             client: clients,
             assignedUser: users,
             assignedByUser
-          }).from(clients).leftJoin(users, eq(clients.assignedUserId, users.id)).leftJoin(assignedByUser, eq(clients.assignedByUserId, assignedByUser.id)).where(eq(clients.organizationId, organizationId)).orderBy(desc(clients.createdAt));
+          }).from(clients).leftJoin(users, eq(clients.assignedUserId, users.id)).leftJoin(assignedByUser, eq(clients.assignedByUserId, assignedByUser.id)).where(eq(clients.organizationId, organizationId2)).orderBy(desc(clients.createdAt));
           return result.map((row) => ({
             ...row.client,
             assignedUserName: row.assignedUser?.name || null,
@@ -8659,7 +8659,7 @@ var init_storage = __esm({
           return [];
         }
       }
-      async getClientsByDeal(organizationId) {
+      async getClientsByDeal(organizationId2) {
         try {
           const assignedByUser = alias(users, "assignedByUser");
           const result = await db.selectDistinct({
@@ -8669,7 +8669,7 @@ var init_storage = __esm({
           }).from(clients).innerJoin(deals, and(
             eq(deals.clientId, clients.id),
             ne(deals.stage, "closed_lost")
-          )).leftJoin(users, eq(clients.assignedUserId, users.id)).leftJoin(assignedByUser, eq(clients.assignedByUserId, assignedByUser.id)).where(eq(clients.organizationId, organizationId)).orderBy(desc(clients.createdAt));
+          )).leftJoin(users, eq(clients.assignedUserId, users.id)).leftJoin(assignedByUser, eq(clients.assignedByUserId, assignedByUser.id)).where(eq(clients.organizationId, organizationId2)).orderBy(desc(clients.createdAt));
           const seen = /* @__PURE__ */ new Set();
           const unique = result.filter((row) => {
             if (seen.has(row.client.id)) return false;
@@ -8868,7 +8868,7 @@ var init_storage = __esm({
           throw error;
         }
       }
-      async getAnonymousReports(organizationId, options) {
+      async getAnonymousReports(organizationId2, options) {
         try {
           let query = db.select({
             id: anonymousReports.id,
@@ -8891,7 +8891,7 @@ var init_storage = __esm({
             submitterName: users.name,
             branchName: branches2.name,
             departmentName: departments.name
-          }).from(anonymousReports).leftJoin(users, eq(anonymousReports.reportedByUserId, users.id)).leftJoin(branches2, eq(anonymousReports.userBranch, branches2.id)).leftJoin(departments, eq(anonymousReports.userDepartment, departments.id)).where(eq(anonymousReports.organizationId, organizationId));
+          }).from(anonymousReports).leftJoin(users, eq(anonymousReports.reportedByUserId, users.id)).leftJoin(branches2, eq(anonymousReports.userBranch, branches2.id)).leftJoin(departments, eq(anonymousReports.userDepartment, departments.id)).where(eq(anonymousReports.organizationId, organizationId2));
           if (options?.status) {
             query = query.where(eq(anonymousReports.status, options.status));
           }
@@ -8972,9 +8972,9 @@ var init_storage = __esm({
           return void 0;
         }
       }
-      async getUserProfiles(organizationId) {
+      async getUserProfiles(organizationId2) {
         try {
-          const profiles = await db.select().from(userProfiles).where(eq(userProfiles.organizationId, organizationId));
+          const profiles = await db.select().from(userProfiles).where(eq(userProfiles.organizationId, organizationId2));
           return profiles;
         } catch (error) {
           console.error("Error getting user profiles:", error);
@@ -8997,8 +8997,8 @@ var init_storage = __esm({
         await db.delete(workboards).where(eq(workboards.id, id));
         return true;
       }
-      async getWorkboardsByUser(userId, organizationId) {
-        return await db.select().from(workboards).where(and(eq(workboards.userId, userId), eq(workboards.organizationId, organizationId)));
+      async getWorkboardsByUser(userId, organizationId2) {
+        return await db.select().from(workboards).where(and(eq(workboards.userId, userId), eq(workboards.organizationId, organizationId2)));
       }
       async getWorkboardByTask(taskId) {
         const result = await db.select().from(workboards).where(eq(workboards.taskId, taskId));
@@ -9836,11 +9836,11 @@ var init_subscriptionEmailService = __esm({
         }
       }
       // Send admin upgrade notifications when team reaches threshold
-      async sendAdminUpgradeNotification(organizationId, memberCount) {
-        console.log(`\u{1F4E7} Sending admin upgrade notification for org ${organizationId}, members: ${memberCount}`);
+      async sendAdminUpgradeNotification(organizationId2, memberCount) {
+        console.log(`\u{1F4E7} Sending admin upgrade notification for org ${organizationId2}, members: ${memberCount}`);
         try {
-          const organization = await storage.getOrganization(organizationId);
-          const orgAdmin = await storage.getOrganizationAdmin(organizationId);
+          const organization = await storage.getOrganization(organizationId2);
+          const orgAdmin = await storage.getOrganizationAdmin(organizationId2);
           if (!organization || !orgAdmin) return;
           let recommendedPlan = "Pro";
           let recommendedPrice = `$${memberCount * 5}`;
@@ -12256,8 +12256,8 @@ var init_cache = __esm({
       clear() {
         this.cache.clear();
       }
-      async getTeamMembers(organizationId) {
-        const cached = this.get("team", organizationId);
+      async getTeamMembers(organizationId2) {
+        const cached = this.get("team", organizationId2);
         if (cached) return cached;
         const members = await db.select({
           id: users.id,
@@ -12266,7 +12266,7 @@ var init_cache = __esm({
           role: users.role,
           branchId: users.branchId,
           departmentId: users.departmentId
-        }).from(users).where(eq2(users.organizationId, organizationId));
+        }).from(users).where(eq2(users.organizationId, organizationId2));
         const result = members.map((m) => ({
           id: m.id,
           name: m.name || "",
@@ -12275,28 +12275,28 @@ var init_cache = __esm({
           branchId: m.branchId,
           departmentId: m.departmentId
         }));
-        this.set("team", organizationId, result);
+        this.set("team", organizationId2, result);
         return result;
       }
-      async getOrganization(organizationId) {
-        const cached = this.get("org", organizationId);
+      async getOrganization(organizationId2) {
+        const cached = this.get("org", organizationId2);
         if (cached) return cached;
         const [org] = await db.select({
           id: organizations.id,
           name: organizations.name,
           timezone: organizations.timezone
-        }).from(organizations).where(eq2(organizations.id, organizationId)).limit(1);
+        }).from(organizations).where(eq2(organizations.id, organizationId2)).limit(1);
         if (!org) return null;
         const result = {
           id: org.id,
           name: org.name,
           timezone: org.timezone || "UTC"
         };
-        this.set("org", organizationId, result);
+        this.set("org", organizationId2, result);
         return result;
       }
-      async findTeamMemberByName(organizationId, name) {
-        const members = await this.getTeamMembers(organizationId);
+      async findTeamMemberByName(organizationId2, name) {
+        const members = await this.getTeamMembers(organizationId2);
         const searchName = name.toLowerCase().trim();
         let match = members.find(
           (m) => m.name.toLowerCase() === searchName
@@ -12313,8 +12313,8 @@ var init_cache = __esm({
         );
         return match || null;
       }
-      async findMultipleByName(organizationId, name) {
-        const members = await this.getTeamMembers(organizationId);
+      async findMultipleByName(organizationId2, name) {
+        const members = await this.getTeamMembers(organizationId2);
         const searchName = name.toLowerCase().trim();
         return members.filter((m) => {
           const memberName = m.name.toLowerCase();
@@ -13150,20 +13150,20 @@ import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import crypto2 from "crypto";
 import { eq as eq5, and as and5, desc as desc3, ilike as ilike2, sql as sql5 } from "drizzle-orm";
-async function getBusinessEmailConfig(organizationId, userId) {
+async function getBusinessEmailConfig(organizationId2, userId) {
   if (!userId) {
     console.warn("getBusinessEmailConfig called without userId - returning null for security");
     return null;
   }
   const configs = await db.select().from(businessEmailConfigs).where(and5(
-    eq5(businessEmailConfigs.organizationId, organizationId),
+    eq5(businessEmailConfigs.organizationId, organizationId2),
     eq5(businessEmailConfigs.userId, userId),
     eq5(businessEmailConfigs.isActive, true)
   )).limit(1);
   return configs[0] || null;
 }
-async function createBusinessEmailService(organizationId, userId) {
-  const config = await getBusinessEmailConfig(organizationId, userId);
+async function createBusinessEmailService(organizationId2, userId) {
+  const config = await getBusinessEmailConfig(organizationId2, userId);
   if (!config) return null;
   return new BusinessEmailService({
     id: config.id,
@@ -13180,16 +13180,16 @@ async function createBusinessEmailService(organizationId, userId) {
     organizationId: config.organizationId
   });
 }
-async function createUserBusinessEmailService(organizationId, userId) {
-  return createBusinessEmailService(organizationId, userId);
+async function createUserBusinessEmailService(organizationId2, userId) {
+  return createBusinessEmailService(organizationId2, userId);
 }
-async function getEmailConversationHistory(organizationId, clientEmail, limit = 20) {
+async function getEmailConversationHistory(organizationId2, clientEmail, limit = 20) {
   const messages2 = await db.select().from(emailMessages).where(and5(
-    eq5(emailMessages.organizationId, organizationId),
+    eq5(emailMessages.organizationId, organizationId2),
     ilike2(emailMessages.fromEmail, clientEmail)
   )).orderBy(desc3(emailMessages.sentAt)).limit(limit);
   const sentMessages = await db.select().from(emailMessages).where(and5(
-    eq5(emailMessages.organizationId, organizationId),
+    eq5(emailMessages.organizationId, organizationId2),
     ilike2(emailMessages.toEmail, clientEmail)
   )).orderBy(desc3(emailMessages.sentAt)).limit(limit);
   const allMessages = [...messages2, ...sentMessages].sort((a, b) => new Date(b.sentAt || 0).getTime() - new Date(a.sentAt || 0).getTime()).slice(0, limit);
@@ -13971,9 +13971,9 @@ Return ONLY valid JSON with these fields (omit fields you can't determine):
     return regexPrefs;
   }
 }
-async function findMatchingProperties(organizationId, preferences, limit = 6) {
+async function findMatchingProperties(organizationId2, preferences, limit = 6) {
   const allItems = await db.select().from(inventory).where(and6(
-    eq6(inventory.organizationId, organizationId),
+    eq6(inventory.organizationId, organizationId2),
     eq6(inventory.status, "available")
   )).limit(500);
   const scored = [];
@@ -14181,7 +14181,7 @@ var init_inventoryMatcher = __esm({
 
 // server/aria/emailContextGatherer.ts
 import { eq as eq7, and as and7, or as or3, ilike as ilike3, desc as desc4, sql as sql7 } from "drizzle-orm";
-async function gatherLeadEmailContext(organizationId, userId, leadId, leadEmail, skipImapSync = false) {
+async function gatherLeadEmailContext(organizationId2, userId, leadId, leadEmail, skipImapSync = false) {
   const context = {
     lead: { name: "", email: leadEmail },
     emailHistory: [],
@@ -14192,7 +14192,7 @@ async function gatherLeadEmailContext(organizationId, userId, leadId, leadEmail,
   };
   const [leadData, emailHistory, workboardData, imapResult] = await Promise.all([
     db.select().from(clients).where(
-      and7(eq7(clients.id, leadId), eq7(clients.organizationId, organizationId))
+      and7(eq7(clients.id, leadId), eq7(clients.organizationId, organizationId2))
     ).limit(1),
     db.select({
       direction: sql7`CASE WHEN ${emailMessages.isInbound} THEN 'from_lead' ELSE 'to_lead' END`,
@@ -14201,7 +14201,7 @@ async function gatherLeadEmailContext(organizationId, userId, leadId, leadEmail,
       sentAt: emailMessages.sentAt
     }).from(emailMessages).where(
       and7(
-        eq7(emailMessages.organizationId, organizationId),
+        eq7(emailMessages.organizationId, organizationId2),
         or3(
           ilike3(emailMessages.toEmail, leadEmail),
           ilike3(emailMessages.fromEmail, leadEmail),
@@ -14211,12 +14211,12 @@ async function gatherLeadEmailContext(organizationId, userId, leadId, leadEmail,
     ).orderBy(desc4(emailMessages.sentAt)).limit(10),
     db.select().from(workboards).where(
       and7(
-        eq7(workboards.organizationId, organizationId),
+        eq7(workboards.organizationId, organizationId2),
         eq7(workboards.crmLeadId, leadId),
         eq7(workboards.status, "active")
       )
     ).limit(3),
-    skipImapSync ? Promise.resolve(false) : syncImapForUser(organizationId, userId)
+    skipImapSync ? Promise.resolve(false) : syncImapForUser(organizationId2, userId)
   ]);
   if (leadData[0]) {
     const l = leadData[0];
@@ -14277,7 +14277,7 @@ async function gatherLeadEmailContext(organizationId, userId, leadId, leadEmail,
       preferredAreas: preferences.preferredAreas,
       confidence: preferences.confidence
     });
-    const matched = await findMatchingProperties(organizationId, preferences, 6);
+    const matched = await findMatchingProperties(organizationId2, preferences, 6);
     context.inventoryMatches = matched;
     if (matched.length > 0) {
       context.catalogueHtml = generatePropertyCatalogueHtml(matched);
@@ -14289,9 +14289,9 @@ async function gatherLeadEmailContext(organizationId, userId, leadId, leadEmail,
   context.imapSynced = imapResult;
   return context;
 }
-async function syncImapForUser(organizationId, userId) {
+async function syncImapForUser(organizationId2, userId) {
   try {
-    const emailService = await createBusinessEmailService(organizationId, userId);
+    const emailService = await createBusinessEmailService(organizationId2, userId);
     if (!emailService) return false;
     const result = await emailService.syncInbox(30);
     console.log(`[EmailContext] IMAP synced ${result.synced} new messages for user ${userId}`);
@@ -14470,9 +14470,9 @@ function generateEmailSignatureText(senderName, senderRole, config) {
   if (config.companyAddress) lines.push(config.companyAddress);
   return lines.join("\n");
 }
-async function getOrgSignatureConfig(organizationId) {
+async function getOrgSignatureConfig(organizationId2) {
   try {
-    const [org] = await db.select().from(organizations).where(eq8(organizations.id, organizationId));
+    const [org] = await db.select().from(organizations).where(eq8(organizations.id, organizationId2));
     if (!org) return null;
     return {
       companyDisplayName: org.companyDisplayName,
@@ -14493,12 +14493,12 @@ async function getOrgSignatureConfig(organizationId) {
     return null;
   }
 }
-async function getCompanyDisplayName(organizationId) {
+async function getCompanyDisplayName(organizationId2) {
   try {
     const [org] = await db.select({
       companyDisplayName: organizations.companyDisplayName,
       name: organizations.name
-    }).from(organizations).where(eq8(organizations.id, organizationId));
+    }).from(organizations).where(eq8(organizations.id, organizationId2));
     return org?.companyDisplayName || org?.name || "Al Basel Group";
   } catch (err) {
     return "Al Basel Group";
@@ -14537,14 +14537,14 @@ function getOpenAI3() {
 function stripPlaceholders(text2, senderName, companyName = "Al Basel Group") {
   return text2.replace(/\[Your Name\]/gi, senderName).replace(/\[your name\]/gi, senderName).replace(/\[Sender Name\]/gi, senderName).replace(/\[Agent Name\]/gi, senderName).replace(/\[Your Company\]/gi, companyName).replace(/\[Company Name\]/gi, companyName).replace(/\[Property Name\]/gi, "our available properties").replace(/\[Property Address\]/gi, "our available listings").replace(/\[Phone Number\]/gi, "").replace(/\[Email\]/gi, "").replace(/\[Date\]/gi, (/* @__PURE__ */ new Date()).toLocaleDateString()).replace(/\[Time\]/gi, "");
 }
-async function getConversationThreadingHeaders(organizationId, recipientEmail) {
+async function getConversationThreadingHeaders(organizationId2, recipientEmail) {
   try {
     const latestMessage = await db.select({
       messageId: emailMessages.messageId,
       references: emailMessages.references,
       subject: emailMessages.subject
     }).from(emailMessages).where(and8(
-      eq9(emailMessages.organizationId, organizationId),
+      eq9(emailMessages.organizationId, organizationId2),
       or4(
         ilike4(emailMessages.fromEmail, recipientEmail),
         ilike4(emailMessages.toEmail, recipientEmail)
@@ -14564,17 +14564,17 @@ async function getConversationThreadingHeaders(organizationId, recipientEmail) {
   }
   return {};
 }
-async function sendViaBusinessOrMailgun(organizationId, userId, senderName, to, subject, body, catalogueHtml) {
-  const sigConfig = await getOrgSignatureConfig(organizationId);
+async function sendViaBusinessOrMailgun(organizationId2, userId, senderName, to, subject, body, catalogueHtml) {
+  const sigConfig = await getOrgSignatureConfig(organizationId2);
   const [senderUser] = await db.select().from(users).where(eq9(users.id, userId)).limit(1);
   const jobTitle = senderUser?.jobTitle || "";
   const signatureHtml = sigConfig ? generateEmailSignatureHtml(senderName, jobTitle, sigConfig) : "";
   const signatureText = sigConfig ? generateEmailSignatureText(senderName, jobTitle, sigConfig) : "";
-  const companyName = await getCompanyDisplayName(organizationId);
+  const companyName = await getCompanyDisplayName(organizationId2);
   const bodyWithSig = signatureText ? body + signatureText : body;
   const bodyHtml = body.split("\n").map((line) => `<p style="margin:0 0 8px 0;font-size:15px;color:#333;line-height:1.6;">${line || "&nbsp;"}</p>`).join("");
   let htmlBody = `<div style="max-width:640px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${bodyHtml}${catalogueHtml || ""}${signatureHtml}</div>`;
-  const threading = await getConversationThreadingHeaders(organizationId, to);
+  const threading = await getConversationThreadingHeaders(organizationId2, to);
   let threadedSubject = subject;
   if (threading.existingSubject && !subject.startsWith("Re:")) {
     const baseSubject = threading.existingSubject.replace(/^(Re:\s*)+/i, "").trim();
@@ -14582,7 +14582,7 @@ async function sendViaBusinessOrMailgun(organizationId, userId, senderName, to, 
       threadedSubject = threading.existingSubject.startsWith("Re:") ? threading.existingSubject : `Re: ${threading.existingSubject}`;
     }
   }
-  const bizService = await createBusinessEmailService(organizationId, userId);
+  const bizService = await createBusinessEmailService(organizationId2, userId);
   if (bizService) {
     const result = await bizService.sendEmail({
       to,
@@ -15253,7 +15253,7 @@ function getOpenAI4() {
   }
   return openaiClient2;
 }
-async function resolvePersonByName(organizationId, name) {
+async function resolvePersonByName(organizationId2, name) {
   const results = [];
   const matchingLeads = await db.select({
     id: clients.id,
@@ -15267,7 +15267,7 @@ async function resolvePersonByName(organizationId, name) {
     lastContactedAt: clients.lastContactedAt,
     notes: clients.notes
   }).from(clients).where(and9(
-    eq10(clients.organizationId, organizationId),
+    eq10(clients.organizationId, organizationId2),
     ilike5(clients.name, `%${name}%`)
   )).limit(5);
   for (const lead of matchingLeads) {
@@ -15294,7 +15294,7 @@ async function resolvePersonByName(organizationId, name) {
     role: users.role,
     jobTitle: users.jobTitle
   }).from(users).where(and9(
-    eq10(users.organizationId, organizationId),
+    eq10(users.organizationId, organizationId2),
     ilike5(users.name, `%${name}%`)
   )).limit(5);
   for (const member of matchingMembers) {
@@ -15311,7 +15311,7 @@ async function resolvePersonByName(organizationId, name) {
   }
   return results;
 }
-async function findEmailsForPerson(organizationId, person) {
+async function findEmailsForPerson(organizationId2, person) {
   const nameLC = person.name.toLowerCase();
   const emailLC = (person.email || "").toLowerCase();
   const allEmails = await db.select({
@@ -15323,7 +15323,7 @@ async function findEmailsForPerson(organizationId, person) {
     bodyText: emailMessages.bodyText,
     sentAt: emailMessages.sentAt,
     isInbound: emailMessages.isInbound
-  }).from(emailMessages).where(eq10(emailMessages.organizationId, organizationId)).orderBy(desc6(emailMessages.sentAt)).limit(50);
+  }).from(emailMessages).where(eq10(emailMessages.organizationId, organizationId2)).orderBy(desc6(emailMessages.sentAt)).limit(50);
   return allEmails.filter((e) => {
     const fromMatch = (e.fromName || "").toLowerCase().includes(nameLC) || (e.fromEmail || "").toLowerCase().includes(nameLC) || emailLC && (e.fromEmail || "").toLowerCase().includes(emailLC);
     const toMatch = (e.toEmail || "").toLowerCase().includes(nameLC) || emailLC && (e.toEmail || "").toLowerCase().includes(emailLC);
@@ -16269,9 +16269,9 @@ var init_ariaAutonomyService = __esm({
     init_notificationEvents();
     openaiClient3 = null;
     AriaAutonomyService = class {
-      async startConversation(organizationId, employeeId, engagementType, subject, initialMessage, issueId, actionOptions, skipNotification) {
+      async startConversation(organizationId2, employeeId, engagementType, subject, initialMessage, issueId, actionOptions, skipNotification) {
         const [conversation] = await db.insert(ariaEmployeeEngagements).values({
-          organizationId,
+          organizationId: organizationId2,
           employeeId,
           engagementType,
           subject,
@@ -16725,13 +16725,13 @@ Return JSON:
         }
       }
       // Get personalized learning resources using Tavily
-      async getPersonalizedLearningResources(skillContext, organizationId, excludeUserId) {
+      async getPersonalizedLearningResources(skillContext, organizationId2, excludeUserId) {
         const searchTerm = skillContext.searchTerms[0] || skillContext.skill;
         const [youtube, book, article, mentor] = await Promise.all([
           this.searchYouTubeVideo(searchTerm, skillContext.level),
           this.searchBook(searchTerm),
           this.searchArticle(searchTerm),
-          this.findMentorForSkill(organizationId, excludeUserId, skillContext.skill)
+          this.findMentorForSkill(organizationId2, excludeUserId, skillContext.skill)
         ]);
         return { youtube, book, article, mentor };
       }
@@ -16831,14 +16831,14 @@ Return JSON:
         return null;
       }
       // Find team mentor with relevant skills
-      async findMentorForSkill(organizationId, excludeUserId, skill) {
+      async findMentorForSkill(organizationId2, excludeUserId, skill) {
         try {
           const potentialMentors = await db.select({
             user: users,
             profile: userProfiles
           }).from(users).leftJoin(userProfiles, eq12(users.id, userProfiles.userId)).where(
             and10(
-              eq12(users.organizationId, organizationId),
+              eq12(users.organizationId, organizationId2),
               not(eq12(users.id, excludeUserId)),
               inArray2(users.role, ["Employee", "Coordinator", "Branch Manager"])
             )
@@ -16983,7 +16983,7 @@ Once I know more, I can find the best resources for you!`;
         return { conversation, nextStep: "communication_options" };
       }
       // Direct execution without conversation tracking - simplest path (ONLY PENDING tasks, broadcast to all)
-      async executeImmediateRedistributionDirect(organizationId, employeeId) {
+      async executeImmediateRedistributionDirect(organizationId2, employeeId) {
         console.log("[ARIA Redistribution] Starting for employee:", employeeId);
         let employee;
         try {
@@ -17015,7 +17015,7 @@ Once I know more, I can find the best resources for you!`;
         }
         let collaborators;
         try {
-          collaborators = await this.findSuitableCollaborators(organizationId, employeeId, pendingTasks);
+          collaborators = await this.findSuitableCollaborators(organizationId2, employeeId, pendingTasks);
           console.log("[ARIA Redistribution] Found collaborators:", collaborators.length);
         } catch (err) {
           console.error("[ARIA Redistribution] Error finding collaborators:", err);
@@ -17024,7 +17024,7 @@ Once I know more, I can find the best resources for you!`;
         if (collaborators.length === 0) {
           const managers = await db.select().from(users).where(
             and10(
-              eq12(users.organizationId, organizationId),
+              eq12(users.organizationId, organizationId2),
               inArray2(users.role, ["Admin", "Manager", "Branch Manager", "Coordinator"])
             )
           ).limit(1);
@@ -17064,7 +17064,7 @@ Once I know more, I can find the best resources for you!`;
               status: "pending"
             });
             const [engagement] = await db.insert(ariaEmployeeEngagements).values({
-              organizationId,
+              organizationId: organizationId2,
               employeeId: collaborator.userId,
               engagementType: "work_assignment",
               subject: `Backup Request`,
@@ -17100,7 +17100,7 @@ First to accept gets the task!`,
           });
         }
         await db.insert(ariaWorkloadInterventions).values({
-          organizationId,
+          organizationId: organizationId2,
           interventionType: "workload_redistribution",
           employeeId,
           status: "pending",
@@ -17557,13 +17557,13 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
         await db.update(ariaEmployeeEngagements).set({ status: "active", updatedAt: /* @__PURE__ */ new Date() }).where(eq12(ariaEmployeeEngagements.id, conversation.id));
         return { conversation, nextStep: "awaiting_collaboration_responses", assignmentsSent };
       }
-      async findSuitableCollaborators(organizationId, excludeUserId, tasksToHelp) {
-        console.log("[ARIA findSuitableCollaborators] Starting for org:", organizationId);
+      async findSuitableCollaborators(organizationId2, excludeUserId, tasksToHelp) {
+        console.log("[ARIA findSuitableCollaborators] Starting for org:", organizationId2);
         let orgUsers;
         try {
           orgUsers = await db.select().from(users).where(
             and10(
-              eq12(users.organizationId, organizationId),
+              eq12(users.organizationId, organizationId2),
               not(eq12(users.id, excludeUserId)),
               inArray2(users.role, ["Employee", "Intern", "Coordinator"])
             )
@@ -18432,12 +18432,12 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
         return { conversation, nextStep: "resolved" };
       }
       // Escalate task to manager when no one accepts the work assignment
-      async escalateTaskToManager(taskId, originalAssigneeId, organizationId) {
+      async escalateTaskToManager(taskId, originalAssigneeId, organizationId2) {
         const [task] = await db.select().from(tasks).where(eq12(tasks.id, taskId)).limit(1);
         if (!task) return;
         const managers = await db.select().from(users).where(
           and10(
-            eq12(users.organizationId, organizationId),
+            eq12(users.organizationId, organizationId2),
             inArray2(users.role, ["Admin", "Organization Owner", "Branch Manager", "Coordinator"])
           )
         ).limit(1);
@@ -18451,7 +18451,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
         const { Aria360Service: Aria360Service2 } = await Promise.resolve().then(() => (init_aria360Service(), aria360Service_exports));
         const ariaService = new Aria360Service2();
         await ariaService.createApprovalRequest(
-          organizationId,
+          organizationId2,
           {
             requestType: "task_reassignment",
             title: `Task Redistribution Required: ${task.title}`,
@@ -18478,7 +18478,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           type: "approval_required"
         });
         await db.insert(ariaWorkloadInterventions).values({
-          organizationId,
+          organizationId: organizationId2,
           interventionType: "manager_escalation",
           employeeId: originalAssigneeId,
           taskId,
@@ -18495,9 +18495,9 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           updatedAt: /* @__PURE__ */ new Date()
         }).where(eq12(ariaEmployeeEngagements.id, engagementId));
       }
-      async runStabilityScan(organizationId, triggeredBy, scanType = "full") {
+      async runStabilityScan(organizationId2, triggeredBy, scanType = "full") {
         const [scan] = await db.insert(ariaStabilityScans).values({
-          organizationId,
+          organizationId: organizationId2,
           scanType,
           triggeredBy,
           status: "running",
@@ -18505,7 +18505,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
         }).returning();
         try {
           const results = [];
-          const workloadIssues = await this.scanWorkloadImbalance(organizationId);
+          const workloadIssues = await this.scanWorkloadImbalance(organizationId2);
           if (workloadIssues.length > 0) {
             results.push({
               category: "Workload",
@@ -18516,7 +18516,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
               details: workloadIssues
             });
           }
-          const overdueIssues = await this.scanOverdueTasks(organizationId);
+          const overdueIssues = await this.scanOverdueTasks(organizationId2);
           if (overdueIssues.length > 0) {
             results.push({
               category: "Tasks",
@@ -18527,7 +18527,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
               details: overdueIssues
             });
           }
-          const burnoutRisks = await this.scanBurnoutRisk(organizationId);
+          const burnoutRisks = await this.scanBurnoutRisk(organizationId2);
           if (burnoutRisks.length > 0) {
             results.push({
               category: "Wellness",
@@ -18538,13 +18538,13 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
               details: burnoutRisks
             });
           }
-          const teamHealth = await this.calculateTeamHealth(organizationId);
+          const teamHealth = await this.calculateTeamHealth(organizationId2);
           let issuesAutoResolved = 0;
           let issuesEscalated = 0;
           for (const result of results) {
             if (result.autoResolvable && result.severity !== "critical") {
               for (const detail of result.details) {
-                const handled = await this.handleIssueAutonomously(organizationId, result.issueType, detail);
+                const handled = await this.handleIssueAutonomously(organizationId2, result.issueType, detail);
                 if (handled) issuesAutoResolved++;
               }
             } else if (result.severity === "critical") {
@@ -18584,8 +18584,8 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           throw error;
         }
       }
-      async scanWorkloadImbalance(organizationId) {
-        const orgUsers = await db.select().from(users).where(eq12(users.organizationId, organizationId));
+      async scanWorkloadImbalance(organizationId2) {
+        const orgUsers = await db.select().from(users).where(eq12(users.organizationId, organizationId2));
         const workloads = [];
         for (const user of orgUsers) {
           const userTasks = await db.select({ count: sql9`count(*)::int` }).from(tasks).where(
@@ -18604,14 +18604,14 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
         const threshold = avgWorkload * 1.5;
         return workloads.filter((w) => w.taskCount > threshold);
       }
-      async scanOverdueTasks(organizationId) {
+      async scanOverdueTasks(organizationId2) {
         const now = /* @__PURE__ */ new Date();
         const overdueTasks = await db.select({
           task: tasks,
           assignee: users
         }).from(tasks).innerJoin(users, eq12(tasks.assignerId, users.id)).where(
           and10(
-            eq12(users.organizationId, organizationId),
+            eq12(users.organizationId, organizationId2),
             not(eq12(tasks.status, "completed")),
             not(isNull2(tasks.dueDate)),
             lte(tasks.dueDate, now)
@@ -18626,8 +18626,8 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           daysOverdue: task.dueDate ? Math.floor((now.getTime() - new Date(task.dueDate).getTime()) / (1e3 * 60 * 60 * 24)) : 0
         }));
       }
-      async scanBurnoutRisk(organizationId) {
-        const profiles = await db.select().from(userProfiles).innerJoin(users, eq12(users.id, userProfiles.userId)).where(eq12(users.organizationId, organizationId));
+      async scanBurnoutRisk(organizationId2) {
+        const profiles = await db.select().from(userProfiles).innerJoin(users, eq12(users.id, userProfiles.userId)).where(eq12(users.organizationId, organizationId2));
         return profiles.filter(({ user_profiles }) => {
           const burnoutRisk = user_profiles.burnoutRisk || 0;
           const workloadRisk = user_profiles.workloadRisk || 0;
@@ -18639,8 +18639,8 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           workloadRisk: profile.workloadRisk || 0
         }));
       }
-      async calculateTeamHealth(organizationId) {
-        const profiles = await db.select().from(userProfiles).innerJoin(users, eq12(users.id, userProfiles.userId)).where(eq12(users.organizationId, organizationId));
+      async calculateTeamHealth(organizationId2) {
+        const profiles = await db.select().from(userProfiles).innerJoin(users, eq12(users.id, userProfiles.userId)).where(eq12(users.organizationId, organizationId2));
         if (profiles.length === 0) {
           return { score: 100, workloadBalance: 100, burnoutRiskLevel: "low" };
         }
@@ -18657,19 +18657,19 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           burnoutRiskLevel
         };
       }
-      async handleIssueAutonomously(organizationId, issueType, issueDetail) {
+      async handleIssueAutonomously(organizationId2, issueType, issueDetail) {
         switch (issueType) {
           case "workload_imbalance":
-            return this.handleWorkloadImbalanceAutonomously(organizationId, issueDetail);
+            return this.handleWorkloadImbalanceAutonomously(organizationId2, issueDetail);
           case "overdue_tasks":
-            return this.handleOverdueTaskAutonomously(organizationId, issueDetail);
+            return this.handleOverdueTaskAutonomously(organizationId2, issueDetail);
           default:
             return false;
         }
       }
-      async handleWorkloadImbalanceAutonomously(organizationId, imbalance) {
+      async handleWorkloadImbalanceAutonomously(organizationId2, imbalance) {
         const conversation = await this.startConversation(
-          organizationId,
+          organizationId2,
           imbalance.userId,
           "workload_check",
           `Workload Check: You have ${imbalance.taskCount} active tasks`,
@@ -18683,10 +18683,10 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
         );
         return true;
       }
-      async handleOverdueTaskAutonomously(organizationId, overdueTask) {
+      async handleOverdueTaskAutonomously(organizationId2, overdueTask) {
         if (!overdueTask.assigneeId) return false;
         const conversation = await this.startConversation(
-          organizationId,
+          organizationId2,
           overdueTask.assigneeId,
           "task_help",
           `Overdue Task: ${overdueTask.taskTitle}`,
@@ -18707,8 +18707,8 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
       async getConversationMessages(engagementId) {
         return db.select().from(ariaEngagementMessages).where(eq12(ariaEngagementMessages.engagementId, engagementId)).orderBy(ariaEngagementMessages.createdAt);
       }
-      async getLatestScan(organizationId) {
-        const [scan] = await db.select().from(ariaStabilityScans).where(eq12(ariaStabilityScans.organizationId, organizationId)).orderBy(desc7(ariaStabilityScans.createdAt)).limit(1);
+      async getLatestScan(organizationId2) {
+        const [scan] = await db.select().from(ariaStabilityScans).where(eq12(ariaStabilityScans.organizationId, organizationId2)).orderBy(desc7(ariaStabilityScans.createdAt)).limit(1);
         return scan;
       }
       async getCollaborationInvitations(userId) {
@@ -18775,13 +18775,13 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
         return updatedInvitation;
       }
       // Execute a smart suggestion - either auto-executed or when manager acknowledges
-      async executeSmartSuggestion(organizationId, suggestionType, title, affectedUsers, specificActions, suggestionId) {
+      async executeSmartSuggestion(organizationId2, suggestionType, title, affectedUsers, specificActions, suggestionId) {
         const interventions = [];
         try {
           if (suggestionId) {
             const recentIntervention = await db.select().from(ariaWorkloadInterventions).where(
               and10(
-                eq12(ariaWorkloadInterventions.organizationId, organizationId),
+                eq12(ariaWorkloadInterventions.organizationId, organizationId2),
                 eq12(ariaWorkloadInterventions.suggestionId, suggestionId),
                 sql9`${ariaWorkloadInterventions.createdAt} > NOW() - INTERVAL '1 hour'`
               )
@@ -18791,7 +18791,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
               return { executed: false, message: "Already processed this suggestion recently" };
             }
           }
-          console.log(`[ARIA] Executing smart suggestion: ${suggestionType} for org ${organizationId}`);
+          console.log(`[ARIA] Executing smart suggestion: ${suggestionType} for org ${organizationId2}`);
           console.log(`[ARIA] Affected users: ${affectedUsers.length}, Actions: ${specificActions.length}`);
           switch (suggestionType) {
             case "workload_crisis":
@@ -18800,7 +18800,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
                 const searchPattern = `%${userName}%`;
                 const [user] = await db.select().from(users).where(
                   and10(
-                    eq12(users.organizationId, organizationId),
+                    eq12(users.organizationId, organizationId2),
                     ilike6(users.name, searchPattern)
                   )
                 ).limit(1);
@@ -18813,7 +18813,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
                   );
                   const taskCount = taskCountResult[0]?.count || 0;
                   await this.startConversation(
-                    organizationId,
+                    organizationId2,
                     user.id,
                     "workload_check",
                     `Workload Balancing: ${title}`,
@@ -18828,7 +18828,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
                     // Skip notification - suggestion appears in sidebar, no spam
                   );
                   const [intervention] = await db.insert(ariaWorkloadInterventions).values({
-                    organizationId,
+                    organizationId: organizationId2,
                     interventionType: "workload_conversation",
                     employeeId: user.id,
                     status: "initiated",
@@ -18844,13 +18844,13 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
                 const searchPattern2 = `%${userName}%`;
                 const [user] = await db.select().from(users).where(
                   and10(
-                    eq12(users.organizationId, organizationId),
+                    eq12(users.organizationId, organizationId2),
                     ilike6(users.name, searchPattern2)
                   )
                 ).limit(1);
                 if (user) {
                   await this.startConversation(
-                    organizationId,
+                    organizationId2,
                     user.id,
                     "burnout_check",
                     `Wellness Check`,
@@ -18866,7 +18866,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
                     // Skip notification - suggestion appears in sidebar, no spam
                   );
                   const [intervention] = await db.insert(ariaWorkloadInterventions).values({
-                    organizationId,
+                    organizationId: organizationId2,
                     interventionType: "wellness_check",
                     employeeId: user.id,
                     status: "initiated",
@@ -18882,13 +18882,13 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
                 const searchPattern3 = `%${userName}%`;
                 const [user] = await db.select().from(users).where(
                   and10(
-                    eq12(users.organizationId, organizationId),
+                    eq12(users.organizationId, organizationId2),
                     ilike6(users.name, searchPattern3)
                   )
                 ).limit(1);
                 if (user) {
                   await this.startConversation(
-                    organizationId,
+                    organizationId2,
                     user.id,
                     "task_help",
                     `Task Efficiency Check`,
@@ -18903,7 +18903,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
                     // Skip notification - suggestion appears in sidebar, no spam
                   );
                   const [intervention] = await db.insert(ariaWorkloadInterventions).values({
-                    organizationId,
+                    organizationId: organizationId2,
                     interventionType: "workload_conversation",
                     employeeId: user.id,
                     status: "initiated",
@@ -18934,7 +18934,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
         }
       }
       // Get workload intervention stats for stability graph
-      async getInterventionStats(organizationId, days = 30) {
+      async getInterventionStats(organizationId2, days = 30) {
         const startDate = /* @__PURE__ */ new Date();
         startDate.setDate(startDate.getDate() - days);
         const interventions = await db.select({
@@ -18944,7 +18944,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           count: sql9`count(*)::int`
         }).from(ariaWorkloadInterventions).where(
           and10(
-            eq12(ariaWorkloadInterventions.organizationId, organizationId),
+            eq12(ariaWorkloadInterventions.organizationId, organizationId2),
             sql9`${ariaWorkloadInterventions.createdAt} >= ${startDate}`
           )
         ).groupBy(
@@ -18959,13 +18959,13 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           declined: sql9`count(*) FILTER (WHERE status = 'declined')::int`
         }).from(ariaWorkloadInterventions).where(
           and10(
-            eq12(ariaWorkloadInterventions.organizationId, organizationId),
+            eq12(ariaWorkloadInterventions.organizationId, organizationId2),
             sql9`${ariaWorkloadInterventions.createdAt} >= ${startDate}`
           )
         );
         const activeConversations = await db.select({ count: sql9`count(*)::int` }).from(ariaEmployeeEngagements).where(
           and10(
-            eq12(ariaEmployeeEngagements.organizationId, organizationId),
+            eq12(ariaEmployeeEngagements.organizationId, organizationId2),
             eq12(ariaEmployeeEngagements.status, "active")
           )
         );
@@ -18973,7 +18973,7 @@ I'll let you know when they respond. If they're busy, I'll find someone else. \u
           pending: sql9`count(*) FILTER (WHERE ${taskCollaborators.status} = 'pending')::int`,
           accepted: sql9`count(*) FILTER (WHERE ${taskCollaborators.status} = 'accepted')::int`,
           declined: sql9`count(*) FILTER (WHERE ${taskCollaborators.status} = 'declined')::int`
-        }).from(taskCollaborators).innerJoin(tasks, eq12(tasks.id, taskCollaborators.taskId)).innerJoin(users, eq12(tasks.assignerId, users.id)).where(eq12(users.organizationId, organizationId));
+        }).from(taskCollaborators).innerJoin(tasks, eq12(tasks.id, taskCollaborators.taskId)).innerJoin(users, eq12(tasks.assignerId, users.id)).where(eq12(users.organizationId, organizationId2));
         return {
           dailyInterventions: interventions,
           summary: summary[0] || { total: 0, completed: 0, inProgress: 0, declined: 0 },
@@ -20753,8 +20753,8 @@ Team feedback and complaints are available in the Al Basel Group web app for ful
         }
         return await this.sendMessage(account.telegramChatId, message);
       }
-      async broadcastToOrg(organizationId, message) {
-        const orgUsers = await db.select({ userId: users.id }).from(users).where(eq13(users.organizationId, organizationId));
+      async broadcastToOrg(organizationId2, message) {
+        const orgUsers = await db.select({ userId: users.id }).from(users).where(eq13(users.organizationId, organizationId2));
         let sentCount = 0;
         for (const user of orgUsers) {
           const success = await this.notifyUser(user.userId, message, "announcement");
@@ -20870,9 +20870,9 @@ ${announcement.content.slice(0, 300)}${announcement.content.length > 300 ? "..."
           replyMarkup: this.getBackToMenuKeyboard()
         });
       }
-      async notifyManagersFeedback(organizationId, feedback) {
+      async notifyManagersFeedback(organizationId2, feedback) {
         const managers = await db.select().from(users).where(and11(
-          eq13(users.organizationId, organizationId),
+          eq13(users.organizationId, organizationId2),
           or7(
             eq13(users.role, "Organization Owner"),
             eq13(users.role, "Admin"),
@@ -20899,9 +20899,9 @@ From: ${feedback.isAnonymous ? "Anonymous" : feedback.submitterName || "Team Mem
         }
         return sentCount;
       }
-      async notifyManagersNewLead(organizationId, lead) {
+      async notifyManagersNewLead(organizationId2, lead) {
         const managers = await db.select().from(users).where(and11(
-          eq13(users.organizationId, organizationId),
+          eq13(users.organizationId, organizationId2),
           or7(
             eq13(users.role, "Organization Owner"),
             eq13(users.role, "Admin"),
@@ -20931,9 +20931,9 @@ Added by: ${lead.createdByName}
         }
         return sentCount;
       }
-      async notifyManagersNewComplaint(organizationId, complaint) {
+      async notifyManagersNewComplaint(organizationId2, complaint) {
         const managers = await db.select().from(users).where(and11(
-          eq13(users.organizationId, organizationId),
+          eq13(users.organizationId, organizationId2),
           or7(
             eq13(users.role, "Organization Owner"),
             eq13(users.role, "Admin"),
@@ -23494,7 +23494,7 @@ Return JSON with extracted fields. Use null for missing values:
         };
       }
       async getFullPlatformData(context) {
-        const { userId, organizationId, userRole, branchId, departmentId } = context;
+        const { userId, organizationId: organizationId2, userRole, branchId, departmentId } = context;
         const isManager2 = ["Admin", "Organization Owner", "Branch Manager", "Coordinator"].includes(userRole);
         const thirtyDaysAgo = /* @__PURE__ */ new Date();
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -23508,14 +23508,14 @@ Return JSON with extracted fields. Use null for missing values:
           behaviorData,
           productivityData
         ] = await Promise.all([
-          this.getTaskAnalytics(organizationId, userId, isManager2, thirtyDaysAgo),
-          isManager2 ? this.getTeamMembers(organizationId, branchId, departmentId) : null,
-          this.getCRMData(organizationId, thirtyDaysAgo, userId, isManager2),
-          this.getMessageStats(organizationId, userId, isManager2, thirtyDaysAgo),
-          this.getMeetingData(organizationId, userId, isManager2, thirtyDaysAgo),
-          this.getWorkboardData(organizationId, userId, isManager2),
-          isManager2 ? this.getBehaviorAnalytics(organizationId) : null,
-          this.getProductivityTrends(userId, isManager2, organizationId)
+          this.getTaskAnalytics(organizationId2, userId, isManager2, thirtyDaysAgo),
+          isManager2 ? this.getTeamMembers(organizationId2, branchId, departmentId) : null,
+          this.getCRMData(organizationId2, thirtyDaysAgo, userId, isManager2),
+          this.getMessageStats(organizationId2, userId, isManager2, thirtyDaysAgo),
+          this.getMeetingData(organizationId2, userId, isManager2, thirtyDaysAgo),
+          this.getWorkboardData(organizationId2, userId, isManager2),
+          isManager2 ? this.getBehaviorAnalytics(organizationId2) : null,
+          this.getProductivityTrends(userId, isManager2, organizationId2)
         ]);
         return {
           tasks: taskData,
@@ -23530,7 +23530,7 @@ Return JSON with extracted fields. Use null for missing values:
           isManager: isManager2
         };
       }
-      async getTaskAnalytics(organizationId, userId, isManager2, since) {
+      async getTaskAnalytics(organizationId2, userId, isManager2, since) {
         const baseQuery = db.select().from(tasks);
         const allTasks = await db.select({
           id: tasks.id,
@@ -23571,7 +23571,7 @@ Return JSON with extracted fields. Use null for missing values:
           completionRate: allTasks.length > 0 ? Math.round(completedTasks.length / allTasks.length * 100) : 0
         };
       }
-      async getTeamMembers(organizationId, branchId, departmentId) {
+      async getTeamMembers(organizationId2, branchId, departmentId) {
         const teamMembers = await db.select({
           id: users.id,
           name: users.name,
@@ -23585,7 +23585,7 @@ Return JSON with extracted fields. Use null for missing values:
           completedTasks: sql11`COALESCE((SELECT COUNT(*) FROM tasks WHERE assignee_id = ${users.id} AND status = 'Completed'), 0)`.as("completed_tasks"),
           overdueTasks: sql11`COALESCE((SELECT COUNT(*) FROM tasks WHERE assignee_id = ${users.id} AND status != 'Completed' AND due_date < NOW()), 0)`.as("overdue_tasks"),
           avgRating: sql11`COALESCE((SELECT AVG(rating) FROM tasks WHERE assignee_id = ${users.id} AND rating IS NOT NULL), 0)`.as("avg_rating")
-        }).from(users).where(eq14(users.organizationId, organizationId));
+        }).from(users).where(eq14(users.organizationId, organizationId2));
         const userIds = teamMembers.map((m) => m.id);
         let wellnessMap = /* @__PURE__ */ new Map();
         if (userIds.length > 0) {
@@ -23636,8 +23636,8 @@ Return JSON with extracted fields. Use null for missing values:
           members: enrichedMembers
         };
       }
-      async getCRMData(organizationId, since, userId, isManager2) {
-        const conditions = isManager2 === false && userId ? and12(eq14(clients.organizationId, organizationId), eq14(clients.assignedUserId, userId)) : eq14(clients.organizationId, organizationId);
+      async getCRMData(organizationId2, since, userId, isManager2) {
+        const conditions = isManager2 === false && userId ? and12(eq14(clients.organizationId, organizationId2), eq14(clients.assignedUserId, userId)) : eq14(clients.organizationId, organizationId2);
         const clientList = await db.select({
           id: clients.id,
           name: clients.name,
@@ -23706,7 +23706,7 @@ Return JSON with extracted fields. Use null for missing values:
           allClients: clientList
         };
       }
-      async getMessageStats(organizationId, userId, isManager2, since) {
+      async getMessageStats(organizationId2, userId, isManager2, since) {
         const msgCount = await db.select({ count: count2() }).from(messages).where(
           isManager2 ? gte4(messages.createdAt, since) : and12(eq14(messages.senderId, userId), gte4(messages.createdAt, since))
         );
@@ -23714,7 +23714,7 @@ Return JSON with extracted fields. Use null for missing values:
           totalMessages: msgCount[0]?.count || 0
         };
       }
-      async getMeetingData(organizationId, userId, isManager2, since) {
+      async getMeetingData(organizationId2, userId, isManager2, since) {
         const meetingList = await db.select({
           id: meetings.id,
           title: meetings.title,
@@ -23724,7 +23724,7 @@ Return JSON with extracted fields. Use null for missing values:
           type: meetings.type
         }).from(meetings).where(
           and12(
-            eq14(meetings.organizationId, organizationId),
+            eq14(meetings.organizationId, organizationId2),
             gte4(meetings.startTime, since)
           )
         ).orderBy(desc9(meetings.startTime)).limit(50);
@@ -23740,9 +23740,9 @@ Return JSON with extracted fields. Use null for missing values:
           recentMeetings: meetingList.slice(0, 5)
         };
       }
-      async getWorkboardData(organizationId, userId, isManager2) {
+      async getWorkboardData(organizationId2, userId, isManager2) {
         const workboardList = await db.select().from(workboards).where(
-          isManager2 ? eq14(workboards.organizationId, organizationId) : eq14(workboards.userId, userId)
+          isManager2 ? eq14(workboards.organizationId, organizationId2) : eq14(workboards.userId, userId)
         ).orderBy(desc9(workboards.updatedAt)).limit(20);
         return {
           total: workboardList.length,
@@ -23750,7 +23750,7 @@ Return JSON with extracted fields. Use null for missing values:
           recentWorkboards: workboardList.slice(0, 5)
         };
       }
-      async getBehaviorAnalytics(organizationId) {
+      async getBehaviorAnalytics(organizationId2) {
         const patterns = await db.select().from(behaviorPatterns).orderBy(desc9(behaviorPatterns.lastObserved)).limit(50);
         const positivePatterns = patterns.filter((p) => p.impact === "positive");
         const negativePatterns = patterns.filter((p) => p.impact === "negative");
@@ -23761,7 +23761,7 @@ Return JSON with extracted fields. Use null for missing values:
           topPatterns: patterns.slice(0, 10)
         };
       }
-      async getProductivityTrends(userId, isManager2, organizationId) {
+      async getProductivityTrends(userId, isManager2, organizationId2) {
         const trends = await db.select().from(productivityTrends).where(isManager2 ? sql11`1=1` : eq14(productivityTrends.userId, userId)).orderBy(desc9(productivityTrends.calculatedAt)).limit(30);
         return {
           totalTrends: trends.length,
@@ -24112,9 +24112,9 @@ Return JSON: {"title":"string", "description":"string", "type":"operations|sales
           return [];
         }
       }
-      async searchKnowledge(organizationId, query) {
+      async searchKnowledge(organizationId2, query) {
         const knowledge = await db.select().from(ariaKnowledgeBase).where(and12(
-          eq14(ariaKnowledgeBase.organizationId, organizationId),
+          eq14(ariaKnowledgeBase.organizationId, organizationId2),
           eq14(ariaKnowledgeBase.isActive, true)
         )).orderBy(desc9(ariaKnowledgeBase.priority), desc9(ariaKnowledgeBase.updatedAt)).limit(20);
         return knowledge;
@@ -24211,7 +24211,7 @@ Context: ${dataContext}${knowledgeContext}${leadNames}${teamNames}${emailSection
           };
         }
       }
-      async updateEmployeeProfile(userId, organizationId) {
+      async updateEmployeeProfile(userId, organizationId2) {
         const thirtyDaysAgo = /* @__PURE__ */ new Date();
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
         const userTasks = await db.select().from(tasks).where(and12(
@@ -24226,7 +24226,7 @@ Context: ${dataContext}${knowledgeContext}${leadNames}${teamNames}${emailSection
         const [existing] = await db.select().from(ariaEmployeeProfiles).where(eq14(ariaEmployeeProfiles.userId, userId));
         const profileData = {
           userId,
-          organizationId,
+          organizationId: organizationId2,
           currentWorkload: inProgressCount,
           qualityScore: String(avgRating / 5),
           averageTasksPerWeek: String(userTasks.length / 4),
@@ -28946,14 +28946,14 @@ Happy learning! Let me know if you need anything else.`;
         return null;
       }
       // Helper: Find team mentor with relevant skills
-      async findTeamMentor(organizationId, excludeUserId, skill) {
+      async findTeamMentor(organizationId2, excludeUserId, skill) {
         try {
           const potentialMentors = await db.select({
             user: users,
             profile: userProfiles
           }).from(users).leftJoin(userProfiles, eq14(users.id, userProfiles.userId)).where(
             and12(
-              eq14(users.organizationId, organizationId),
+              eq14(users.organizationId, organizationId2),
               not2(eq14(users.id, excludeUserId)),
               inArray3(users.role, ["Employee", "Coordinator", "Branch Manager"])
             )
@@ -30117,9 +30117,9 @@ Phone: ${l.phone}` : ""}${workboardInfo}`
       }
       // ============ END DATA LOOKUP HANDLERS ============
       async executeAddUser(context, slots2) {
-        const crypto5 = __require("crypto");
+        const crypto6 = __require("crypto");
         const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&*";
-        const randomBytes = crypto5.randomBytes(12);
+        const randomBytes = crypto6.randomBytes(12);
         let tempPassword = "";
         for (let i = 0; i < 12; i++) {
           tempPassword += chars.charAt(randomBytes[i] % chars.length);
@@ -32250,7 +32250,7 @@ RESPOND WITH VALID JSON ONLY.`;
       /**
        * Auto-resolution: Validates pending alerts and approvals, closing those where the issue is resolved
        */
-      async autoResolveStaleIssues(organizationId) {
+      async autoResolveStaleIssues(organizationId2) {
         let resolvedAlerts = 0;
         let resolvedApprovals = 0;
         try {
@@ -32258,13 +32258,13 @@ RESPOND WITH VALID JSON ONLY.`;
             id: users.id,
             name: users.name
           }).from(users).where(and12(
-            eq14(users.organizationId, organizationId),
+            eq14(users.organizationId, organizationId2),
             eq14(users.isActive, true)
           ));
-          const employeeProfiles = await db.select().from(ariaEmployeeProfiles).where(eq14(ariaEmployeeProfiles.organizationId, organizationId));
+          const employeeProfiles = await db.select().from(ariaEmployeeProfiles).where(eq14(ariaEmployeeProfiles.organizationId, organizationId2));
           const now = /* @__PURE__ */ new Date();
           const pendingApprovals = await db.select().from(ariaApprovalQueue).where(and12(
-            eq14(ariaApprovalQueue.organizationId, organizationId),
+            eq14(ariaApprovalQueue.organizationId, organizationId2),
             eq14(ariaApprovalQueue.status, "pending"),
             eq14(ariaApprovalQueue.requestType, "task_reassignment")
           ));
@@ -32289,7 +32289,7 @@ RESPOND WITH VALID JSON ONLY.`;
             }
           }
           const pendingAlerts = await db.select().from(ariaProactiveAlerts).where(and12(
-            eq14(ariaProactiveAlerts.organizationId, organizationId),
+            eq14(ariaProactiveAlerts.organizationId, organizationId2),
             eq14(ariaProactiveAlerts.isRead, false),
             eq14(ariaProactiveAlerts.alertType, "burnout_risk")
           ));
@@ -32310,7 +32310,7 @@ RESPOND WITH VALID JSON ONLY.`;
             }
           }
           const overdueAlerts = await db.select().from(ariaProactiveAlerts).where(and12(
-            eq14(ariaProactiveAlerts.organizationId, organizationId),
+            eq14(ariaProactiveAlerts.organizationId, organizationId2),
             eq14(ariaProactiveAlerts.isRead, false),
             eq14(ariaProactiveAlerts.alertType, "overdue_tasks")
           ));
@@ -32340,12 +32340,12 @@ RESPOND WITH VALID JSON ONLY.`;
         }
         return { resolvedAlerts, resolvedApprovals };
       }
-      async runProactiveScan(organizationId) {
+      async runProactiveScan(organizationId2) {
         const alerts = [];
         let emailsSent = 0;
         let autoResolvedResult = { resolvedAlerts: 0, resolvedApprovals: 0 };
         try {
-          autoResolvedResult = await this.autoResolveStaleIssues(organizationId);
+          autoResolvedResult = await this.autoResolveStaleIssues(organizationId2);
           const now = /* @__PURE__ */ new Date();
           const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1e3);
           const hourFromNow = new Date(now.getTime() + 60 * 60 * 1e3);
@@ -32356,10 +32356,10 @@ RESPOND WITH VALID JSON ONLY.`;
             role: users.role,
             lastLogin: users.lastLogin
           }).from(users).where(and12(
-            eq14(users.organizationId, organizationId),
+            eq14(users.organizationId, organizationId2),
             eq14(users.isActive, true)
           ));
-          const employeeProfiles = await db.select().from(ariaEmployeeProfiles).where(eq14(ariaEmployeeProfiles.organizationId, organizationId));
+          const employeeProfiles = await db.select().from(ariaEmployeeProfiles).where(eq14(ariaEmployeeProfiles.organizationId, organizationId2));
           for (const profile of employeeProfiles) {
             const user = orgUsers.find((u) => u.id === profile.userId);
             if (!user) continue;
@@ -32374,7 +32374,7 @@ RESPOND WITH VALID JSON ONLY.`;
                 targetUserId: user.id,
                 data: { workload, availability }
               });
-              const context = { userId: user.id, organizationId, userRole: user.role };
+              const context = { userId: user.id, organizationId: organizationId2, userRole: user.role };
               await this.createProactiveAlert(
                 context,
                 user.id,
@@ -32395,7 +32395,7 @@ RESPOND WITH VALID JSON ONLY.`;
             dueDate: tasks.dueDate,
             assignerId: tasks.assignerId
           }).from(tasks).innerJoin(users, eq14(tasks.assignerId, users.id)).where(and12(
-            eq14(users.organizationId, organizationId),
+            eq14(users.organizationId, organizationId2),
             eq14(tasks.status, "Pending"),
             lte4(tasks.dueDate, now)
           ));
@@ -32431,7 +32431,7 @@ RESPOND WITH VALID JSON ONLY.`;
             startTime: meetings.startTime,
             organizerId: meetings.organizerId
           }).from(meetings).where(and12(
-            eq14(meetings.organizationId, organizationId),
+            eq14(meetings.organizationId, organizationId2),
             gte4(meetings.startTime, now),
             lte4(meetings.startTime, hourFromNow)
           ));
@@ -32471,7 +32471,7 @@ RESPOND WITH VALID JSON ONLY.`;
             organizerId: meetings.organizerId,
             status: meetings.status
           }).from(meetings).where(and12(
-            eq14(meetings.organizationId, organizationId),
+            eq14(meetings.organizationId, organizationId2),
             eq14(meetings.status, "scheduled"),
             isNotNull3(meetings.endTime),
             // Guard: only process meetings with valid endTime
@@ -32487,7 +32487,7 @@ RESPOND WITH VALID JSON ONLY.`;
               if (attendee.userId) {
                 const user = orgUsers.find((u) => u.id === attendee.userId);
                 if (user) {
-                  const context = { userId: user.id, organizationId, userRole: user.role };
+                  const context = { userId: user.id, organizationId: organizationId2, userRole: user.role };
                   await this.createProactiveAlert(
                     context,
                     user.id,
@@ -32512,7 +32512,7 @@ RESPOND WITH VALID JSON ONLY.`;
             if (meeting.organizerId) {
               const organizer = orgUsers.find((u) => u.id === meeting.organizerId);
               if (organizer) {
-                const context = { userId: organizer.id, organizationId, userRole: organizer.role };
+                const context = { userId: organizer.id, organizationId: organizationId2, userRole: organizer.role };
                 await this.createProactiveAlert(
                   context,
                   organizer.id,
@@ -32534,7 +32534,7 @@ RESPOND WITH VALID JSON ONLY.`;
             assignedUserId: clients.assignedUserId,
             updatedAt: clients.updatedAt
           }).from(clients).where(and12(
-            eq14(clients.organizationId, organizationId),
+            eq14(clients.organizationId, organizationId2),
             eq14(clients.status, "active"),
             lte4(clients.updatedAt, weekAgo)
           ));
@@ -32578,7 +32578,7 @@ RESPOND WITH VALID JSON ONLY.`;
               } else {
                 await db.insert(userProfiles).values({
                   userId: inactiveUser.id,
-                  organizationId,
+                  organizationId: organizationId2,
                   preferences: updatedPrefs
                 });
               }
@@ -32586,7 +32586,7 @@ RESPOND WITH VALID JSON ONLY.`;
               console.error(`Failed to send inactivity reminder to ${inactiveUser.email}`, e);
             }
           }
-          console.log(`[ARIA Proactive Scan] Org ${organizationId}: ${alerts.length} new alerts, ${emailsSent} emails sent, auto-resolved: ${autoResolvedResult.resolvedAlerts} alerts + ${autoResolvedResult.resolvedApprovals} approvals`);
+          console.log(`[ARIA Proactive Scan] Org ${organizationId2}: ${alerts.length} new alerts, ${emailsSent} emails sent, auto-resolved: ${autoResolvedResult.resolvedAlerts} alerts + ${autoResolvedResult.resolvedApprovals} approvals`);
         } catch (error) {
           console.error("Proactive scan error:", error);
         }
@@ -32714,7 +32714,7 @@ RESPOND WITH VALID JSON ONLY.`;
        * Uses ARIA's intelligence to analyze workload, skills, past performance, and work patterns
        * to intelligently detect overload AND match tasks to the BEST person (not just anyone with capacity)
        */
-      async detectAndProposeTaskReassignment(organizationId) {
+      async detectAndProposeTaskReassignment(organizationId2) {
         let proposalsCreated = 0;
         const overloadedUsers = [];
         try {
@@ -32727,11 +32727,11 @@ RESPOND WITH VALID JSON ONLY.`;
             departmentId: users.departmentId,
             branchId: users.branchId
           }).from(users).where(and12(
-            eq14(users.organizationId, organizationId),
+            eq14(users.organizationId, organizationId2),
             eq14(users.isActive, true)
           ));
           if (orgUsers.length < 2) return { proposalsCreated: 0, overloadedUsers: [] };
-          const employeeProfiles = await db.select().from(ariaEmployeeProfiles).where(eq14(ariaEmployeeProfiles.organizationId, organizationId));
+          const employeeProfiles = await db.select().from(ariaEmployeeProfiles).where(eq14(ariaEmployeeProfiles.organizationId, organizationId2));
           const userWorkloadData = {};
           for (const user of orgUsers) {
             const userTasks = await db.select().from(tasks).where(and12(
@@ -32907,7 +32907,7 @@ Return JSON:
               const approver = managers[0];
               if (!approver) continue;
               const existingApproval = await db.select().from(ariaApprovalQueue).where(and12(
-                eq14(ariaApprovalQueue.organizationId, organizationId),
+                eq14(ariaApprovalQueue.organizationId, organizationId2),
                 eq14(ariaApprovalQueue.requestType, "task_reassignment"),
                 eq14(ariaApprovalQueue.status, "pending"),
                 sql11`${userId} = ANY(${ariaApprovalQueue.affectedUserIds})`
@@ -32917,7 +32917,7 @@ Return JSON:
                 continue;
               }
               await db.insert(ariaApprovalQueue).values({
-                organizationId,
+                organizationId: organizationId2,
                 requestedForId: approver.id,
                 requestedForRole: approver.role,
                 requestType: "task_reassignment",
@@ -32981,11 +32981,11 @@ Return JSON:
        * AUTONOMOUS ACTION 2: Launch pulse surveys when morale dips
        * Detects low team morale and automatically creates/deploys pulse surveys
        */
-      async detectAndLaunchMoraleSurvey(organizationId) {
+      async detectAndLaunchMoraleSurvey(organizationId2) {
         let surveysLaunched = 0;
         const teamsAffected = [];
         try {
-          const orgDepartments = await db.select().from(departments).where(eq14(departments.organizationId, organizationId));
+          const orgDepartments = await db.select().from(departments).where(eq14(departments.organizationId, organizationId2));
           for (const dept of orgDepartments) {
             const deptUsers = await db.select({
               id: users.id,
@@ -33000,7 +33000,7 @@ Return JSON:
             let moraleScore = 100;
             const signals = [];
             const deptProfiles = await db.select().from(ariaEmployeeProfiles).where(and12(
-              eq14(ariaEmployeeProfiles.organizationId, organizationId),
+              eq14(ariaEmployeeProfiles.organizationId, organizationId2),
               inArray3(ariaEmployeeProfiles.userId, deptUsers.map((u) => u.id))
             ));
             const burnoutCount = deptProfiles.filter(
@@ -33012,7 +33012,7 @@ Return JSON:
             }
             const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1e3);
             const recentComplaints = await db.select({ count: count2() }).from(anonymousReports).where(and12(
-              eq14(anonymousReports.organizationId, organizationId),
+              eq14(anonymousReports.organizationId, organizationId2),
               gte4(anonymousReports.createdAt, thirtyDaysAgo)
             ));
             const complaintCount = recentComplaints[0]?.count || 0;
@@ -33041,7 +33041,7 @@ Return JSON:
             if (moraleScore < 60 && signals.length >= 2) {
               teamsAffected.push(dept.name);
               const recentSurvey = await db.select().from(ariaSurveys).where(and12(
-                eq14(ariaSurveys.organizationId, organizationId),
+                eq14(ariaSurveys.organizationId, organizationId2),
                 eq14(ariaSurveys.surveyType, "pulse"),
                 gte4(ariaSurveys.createdAt, new Date(Date.now() - 14 * 24 * 60 * 60 * 1e3))
                 // 2 weeks
@@ -33080,7 +33080,7 @@ Return JSON:
                 }
               ];
               const [survey] = await db.insert(ariaSurveys).values({
-                organizationId,
+                organizationId: organizationId2,
                 title: `${dept.name} Team Wellness Check`,
                 description: "A quick 2-minute check-in to understand how the team is doing.",
                 purpose: `ARIA detected low morale signals: ${signals.join(", ")}`,
@@ -33102,7 +33102,7 @@ Return JSON:
                   console.error(`Failed to send survey email to ${user.email}:`, e);
                 }
               }
-              const context = { userId: deptUsers[0].id, organizationId, userRole: "system" };
+              const context = { userId: deptUsers[0].id, organizationId: organizationId2, userRole: "system" };
               await this.logAction(context, "survey_deployed", "surveys", `Auto-deployed wellness survey to ${dept.name}`, {
                 inputData: { moraleScore, signals },
                 outputData: { surveyId: survey.id, recipientCount: deptUsers.length },
@@ -33152,7 +33152,7 @@ Return JSON:
        * AUTONOMOUS ACTION 3: Redistribute leads when rep goes inactive
        * Detects inactive sales reps and proposes lead redistribution to managers
        */
-      async detectAndProposeLeadRedistribution(organizationId) {
+      async detectAndProposeLeadRedistribution(organizationId2) {
         let proposalsCreated = 0;
         const inactiveReps = [];
         try {
@@ -33168,11 +33168,11 @@ Return JSON:
             departmentId: users.departmentId,
             branchId: users.branchId
           }).from(users).where(and12(
-            eq14(users.organizationId, organizationId),
+            eq14(users.organizationId, organizationId2),
             eq14(users.isActive, true)
           ));
           const allLeads = await db.select().from(clients).where(and12(
-            eq14(clients.organizationId, organizationId),
+            eq14(clients.organizationId, organizationId2),
             or8(
               eq14(clients.status, "active"),
               eq14(clients.status, "prospect"),
@@ -33221,7 +33221,7 @@ Return JSON:
                 daysSinceContact: lead.updatedAt ? Math.floor((now.getTime() - new Date(lead.updatedAt).getTime()) / (24 * 60 * 60 * 1e3)) : 0
               }));
               await db.insert(ariaApprovalQueue).values({
-                organizationId,
+                organizationId: organizationId2,
                 requestedForId: approver.id,
                 requestedForRole: approver.role,
                 requestType: "lead_redistribution",
@@ -33368,11 +33368,11 @@ Return JSON:
       /**
        * Enhanced proactive scan that includes autonomous actions
        */
-      async runAutonomousManagerScan(organizationId) {
-        const baseResult = await this.runProactiveScan(organizationId);
-        const taskResult = await this.detectAndProposeTaskReassignment(organizationId);
-        const surveyResult = await this.detectAndLaunchMoraleSurvey(organizationId);
-        const leadResult = await this.detectAndProposeLeadRedistribution(organizationId);
+      async runAutonomousManagerScan(organizationId2) {
+        const baseResult = await this.runProactiveScan(organizationId2);
+        const taskResult = await this.detectAndProposeTaskReassignment(organizationId2);
+        const surveyResult = await this.detectAndLaunchMoraleSurvey(organizationId2);
+        const leadResult = await this.detectAndProposeLeadRedistribution(organizationId2);
         return {
           alerts: baseResult.alerts,
           emailsSent: baseResult.emailsSent,
@@ -33422,7 +33422,7 @@ function isOutsideBusinessHours(org) {
   const endMinutes = endH * 60 + endM;
   return currentMinutes < startMinutes || currentMinutes > endMinutes;
 }
-async function getDeepLeadContext(organizationId, fromEmail, currentEmailBody) {
+async function getDeepLeadContext(organizationId2, fromEmail, currentEmailBody) {
   const context = {
     lead: null,
     recentEmails: [],
@@ -33433,7 +33433,7 @@ async function getDeepLeadContext(organizationId, fromEmail, currentEmailBody) {
   };
   const [leadResults, recentEmails] = await Promise.all([
     db.select().from(clients).where(and13(
-      eq15(clients.organizationId, organizationId),
+      eq15(clients.organizationId, organizationId2),
       ilike8(clients.email, fromEmail)
     )).limit(1),
     db.select({
@@ -33444,7 +33444,7 @@ async function getDeepLeadContext(organizationId, fromEmail, currentEmailBody) {
       fromEmail: emailMessages.fromEmail,
       toEmail: emailMessages.toEmail
     }).from(emailMessages).where(and13(
-      eq15(emailMessages.organizationId, organizationId),
+      eq15(emailMessages.organizationId, organizationId2),
       or9(
         ilike8(emailMessages.fromEmail, fromEmail),
         ilike8(emailMessages.toEmail, fromEmail)
@@ -33459,7 +33459,7 @@ async function getDeepLeadContext(organizationId, fromEmail, currentEmailBody) {
     try {
       const workboardData = await db.select().from(workboards).where(
         and13(
-          eq15(workboards.organizationId, organizationId),
+          eq15(workboards.organizationId, organizationId2),
           eq15(workboards.crmLeadId, lead.id),
           eq15(workboards.status, "active")
         )
@@ -33498,7 +33498,7 @@ async function getDeepLeadContext(organizationId, fromEmail, currentEmailBody) {
       const preferences = await extractPreferencesWithAI(fullContext);
       const customerReplyPrefs = await analyzeCustomerReplyForPreferences(currentEmailBody, lead);
       const mergedPrefs = mergePreferences(preferences, customerReplyPrefs);
-      const matched = await findMatchingProperties(organizationId, mergedPrefs, 6);
+      const matched = await findMatchingProperties(organizationId2, mergedPrefs, 6);
       context.inventoryMatches = matched;
       if (matched.length > 0) {
         context.catalogueHtml = generatePropertyCatalogueHtml(matched);
@@ -33511,7 +33511,7 @@ async function getDeepLeadContext(organizationId, fromEmail, currentEmailBody) {
     try {
       const customerReplyPrefs = await analyzeCustomerReplyForPreferences(currentEmailBody, null);
       if (customerReplyPrefs.confidence > 0.2) {
-        const matched = await findMatchingProperties(organizationId, customerReplyPrefs, 6);
+        const matched = await findMatchingProperties(organizationId2, customerReplyPrefs, 6);
         context.inventoryMatches = matched;
         if (matched.length > 0) {
           context.catalogueHtml = generatePropertyCatalogueHtml(matched);
@@ -34202,10 +34202,10 @@ var init_emailAutomationScheduler = __esm({
         }
       }
       // Manual trigger for ARIA autonomous manager scan (for testing)
-      async triggerAriaAutonomousScan(organizationId) {
+      async triggerAriaAutonomousScan(organizationId2) {
         console.log("\u{1F527} Manually triggering ARIA autonomous manager scan...");
-        if (organizationId) {
-          return await aria360Service.runAutonomousManagerScan(organizationId);
+        if (organizationId2) {
+          return await aria360Service.runAutonomousManagerScan(organizationId2);
         } else {
           await this.runAriaProactiveScan();
           return { success: true, message: "Scan triggered for all organizations" };
@@ -34225,9 +34225,9 @@ var init_emailAutomationScheduler = __esm({
         await this.emailService.sendRenewalReminders();
       }
       // Send admin notification when team reaches upgrade threshold
-      async sendTeamUpgradeNotification(organizationId, memberCount) {
-        console.log(`\u{1F3AF} Sending team upgrade notification for org ${organizationId}`);
-        await this.emailService.sendAdminUpgradeNotification(organizationId, memberCount);
+      async sendTeamUpgradeNotification(organizationId2, memberCount) {
+        console.log(`\u{1F3AF} Sending team upgrade notification for org ${organizationId2}`);
+        await this.emailService.sendAdminUpgradeNotification(organizationId2, memberCount);
       }
       // Manual trigger CRM automation for testing
       async triggerCRMFollowUpReminders() {
@@ -34329,15 +34329,15 @@ var init_realTimeSync = __esm({
         });
       }
       // Notify organization clients about plan changes
-      notifyPlanUpdate(organizationId, planData) {
-        const orgClients = this.clients.get(organizationId);
+      notifyPlanUpdate(organizationId2, planData) {
+        const orgClients = this.clients.get(organizationId2);
         if (!orgClients || orgClients.size === 0) {
-          console.log(`\u{1F4ED} No active clients for organization ${organizationId}`);
+          console.log(`\u{1F4ED} No active clients for organization ${organizationId2}`);
           return;
         }
         const message = JSON.stringify({
           type: "plan_updated",
-          organizationId,
+          organizationId: organizationId2,
           planData,
           timestamp: (/* @__PURE__ */ new Date()).toISOString()
         });
@@ -34352,11 +34352,11 @@ var init_realTimeSync = __esm({
             }
           }
         });
-        console.log(`\u{1F4E2} Plan update notification sent to ${successCount} clients for organization ${organizationId}`);
+        console.log(`\u{1F4E2} Plan update notification sent to ${successCount} clients for organization ${organizationId2}`);
       }
       // Notify about subscription status changes
-      notifySubscriptionUpdate(organizationId, subscriptionData) {
-        this.notifyPlanUpdate(organizationId, {
+      notifySubscriptionUpdate(organizationId2, subscriptionData) {
+        this.notifyPlanUpdate(organizationId2, {
           type: "subscription_status_change",
           ...subscriptionData
         });
@@ -34370,8 +34370,8 @@ var init_realTimeSync = __esm({
         return total;
       }
       // Get organization-specific connection count
-      getOrganizationConnections(organizationId) {
-        const orgClients = this.clients.get(organizationId);
+      getOrganizationConnections(organizationId2) {
+        const orgClients = this.clients.get(organizationId2);
         return orgClients ? orgClients.size : 0;
       }
     };
@@ -35761,16 +35761,170 @@ var init_leadRoutes = __esm({
   }
 });
 
-// server/exportRoutes.ts
+// server/websiteLeadsRoutes.ts
 import { Router as Router4 } from "express";
-import { sql as sql14 } from "drizzle-orm";
-var router4, exportRoutes_default;
+import crypto4 from "crypto";
+import { and as and17, eq as eq19, sql as sql14 } from "drizzle-orm";
+function secretOk(provided) {
+  const expected = process.env.WEBSITE_LEADS_SECRET || "";
+  if (expected.length < 16) return false;
+  const a = Buffer.from(String(provided || ""));
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto4.timingSafeEqual(a, b);
+}
+async function organizationId() {
+  const [org] = await db.select({ id: organizations.id }).from(organizations).limit(1);
+  if (!org) throw new Error("No organization");
+  return org.id;
+}
+async function ensureBranch(orgId, site) {
+  const cfg = SITES[site];
+  const [found] = await db.select().from(branches2).where(and17(eq19(branches2.organizationId, orgId), sql14`lower(replace(${branches2.name}, ' ', '')) like ${"%" + cfg.match + "%"}`)).limit(1);
+  if (found) return found;
+  const [created] = await db.insert(branches2).values({
+    name: cfg.branchName,
+    organizationId: orgId,
+    industry: cfg.industry,
+    website: cfg.website,
+    companyDisplayName: cfg.branchName
+  }).returning();
+  return created;
+}
+async function defaultOwner(orgId, branchId) {
+  const [manager] = await db.select({ id: users.id }).from(users).where(and17(eq19(users.organizationId, orgId), eq19(users.branchId, branchId), eq19(users.role, "Branch Manager"))).limit(1);
+  return manager?.id ?? null;
+}
+async function creatorId(orgId) {
+  const [owner] = await db.select({ id: users.id }).from(users).where(and17(eq19(users.organizationId, orgId), sql14`${users.role} in ('Organization Owner','Admin','Super Admin')`)).limit(1);
+  if (!owner) throw new Error("No admin user to own imported contacts");
+  return owner.id;
+}
+function enquiryNote(l, when) {
+  const parts = [
+    clip(l.subject, 300) && `Wants: ${clip(l.subject, 300)}`,
+    clip(l.source, 60) && `Button: ${clip(l.source, 60)}`,
+    clip(l.interest, 100) && `Looking to: ${clip(l.interest, 100)}`,
+    clip(l.timeframe, 120) && `Dates: ${clip(l.timeframe, 120)}`,
+    clip(l.travellers, 100) && `Travellers: ${clip(l.travellers, 100)}`,
+    clip(l.budget, 100) && `Budget: ${clip(l.budget, 100)}`,
+    clip(l.notes, 2e3) && `Visitor said: ${clip(l.notes, 2e3)}`,
+    clip(l.page_url, 500) && `Page: ${clip(l.page_url, 500)}`,
+    clip(l.channel, 200) && `Came from: ${clip(l.channel, 200)}`
+  ].filter(Boolean);
+  return `[Website enquiry ${when}] ${parts.join(" | ")}`;
+}
+async function importWebsiteLead(site, l) {
+  const cfg = SITES[site];
+  if (!cfg) throw new Error("Unknown site");
+  const name = clip(l.name, 100);
+  const phone = clip(l.phone, 30);
+  const d = digits(phone);
+  if (name.length < 2 || d.length < 7) throw new Error("Name and phone required");
+  const orgId = await organizationId();
+  const branch = await ensureBranch(orgId, site);
+  const when = l.created_at ? new Date(l.created_at).toISOString().slice(0, 16).replace("T", " ") : (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ");
+  const note = enquiryNote(l, when);
+  const tail = d.slice(-9);
+  const [existing] = await db.select().from(clients).where(and17(eq19(clients.organizationId, orgId), sql14`right(regexp_replace(coalesce(${clients.phone}, ''), '\\D', '', 'g'), 9) = ${tail}`)).limit(1);
+  let clientId;
+  let created = false;
+  if (existing) {
+    clientId = existing.id;
+    if (!(existing.notes || "").includes(note)) {
+      await db.update(clients).set({
+        notes: [existing.notes, note].filter(Boolean).join("\n"),
+        email: existing.email || clip(l.email, 200) || null,
+        updatedAt: /* @__PURE__ */ new Date()
+      }).where(eq19(clients.id, existing.id));
+    }
+  } else {
+    const ownerId = await defaultOwner(orgId, branch.id);
+    const [client] = await db.insert(clients).values({
+      name,
+      company: cfg.branchName,
+      email: clip(l.email, 200) || null,
+      phone,
+      industry: cfg.industry,
+      status: "lead",
+      source: "website",
+      notes: note,
+      dealDescription: clip(l.subject, 300) || null,
+      branchId: branch.id,
+      assignedUserId: ownerId,
+      createdByUserId: await creatorId(orgId),
+      organizationId: orgId
+    }).returning();
+    clientId = client.id;
+    created = true;
+  }
+  const [lead] = await db.select({ id: leads.id }).from(leads).where(and17(eq19(leads.organizationId, orgId), eq19(leads.clientId, clientId))).limit(1);
+  let leadId = lead?.id;
+  let leadCreated = false;
+  if (!leadId) {
+    const ownerId = existing?.assignedUserId ?? await defaultOwner(orgId, branch.id);
+    const stage = STATUS_TO_STAGE[clip(l.status, 40)] || "new";
+    const [row] = await db.insert(leads).values({
+      organizationId: orgId,
+      clientId,
+      dealType: cfg.dealType,
+      stage,
+      timeline: clip(l.timeframe, 120) || null,
+      assignedUserId: ownerId,
+      source: `website:${site}`
+    }).returning({ id: leads.id });
+    leadId = row.id;
+    leadCreated = true;
+  } else if (!existing || created === false) {
+    await db.update(leads).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq19(leads.id, leadId));
+  }
+  return { branchId: branch.id, branch: branch.name, clientId, leadId, newPerson: created, newLead: leadCreated };
+}
+var SITES, STATUS_TO_STAGE, clip, digits, router4, websiteLeadsRoutes_default;
+var init_websiteLeadsRoutes = __esm({
+  "server/websiteLeadsRoutes.ts"() {
+    "use strict";
+    init_db();
+    init_schema();
+    SITES = {
+      tuwaiq: { branchName: "Tuwaiq Travel", match: "tuwaiq", industry: "travel_tour", website: "https://tuwaiq.ae", dealType: "travel" },
+      najd: { branchName: "Najd Rent a Car", match: "najd", industry: "car_rental", website: "https://najdrentacar.com", dealType: "rental" },
+      albasel: { branchName: "Al Basel Real Estate", match: "basel", industry: "real_estate", website: "https://albaselrealestate.ae", dealType: "secondary" }
+    };
+    STATUS_TO_STAGE = {
+      "New": "new",
+      "Contacted": "contacted",
+      "Follow up": "follow_up",
+      "Booked / Closed": "qualified",
+      "Not interested": "not_interested",
+      "Spam": "not_interested"
+    };
+    clip = (v, max) => String(v ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max);
+    digits = (v) => v.replace(/\D/g, "");
+    router4 = Router4();
+    router4.post("/intake", async (req, res) => {
+      if (!secretOk(req.headers["x-website-leads-secret"])) return res.status(401).json({ ok: false, error: "Unauthorized" });
+      try {
+        const body = req.body || {};
+        const result = await importWebsiteLead(String(body.site || ""), body.lead || {});
+        res.json({ ok: true, ...result });
+      } catch (e) {
+        res.status(400).json({ ok: false, error: String(e.message || e).slice(0, 200) });
+      }
+    });
+    websiteLeadsRoutes_default = router4;
+  }
+});
+
+// server/exportRoutes.ts
+import { Router as Router5 } from "express";
+import { sql as sql15 } from "drizzle-orm";
+var router5, exportRoutes_default;
 var init_exportRoutes = __esm({
   "server/exportRoutes.ts"() {
     "use strict";
     init_db();
-    router4 = Router4();
-    router4.get("/export/json", async (req, res) => {
+    router5 = Router5();
+    router5.get("/export/json", async (req, res) => {
       try {
         console.log("\u{1F4C4} Starting JSON database export...");
         const exportData = {
@@ -35778,7 +35932,7 @@ var init_exportRoutes = __esm({
           database: "postgresql-neon",
           tables: {}
         };
-        const tables = await db.execute(sql14`
+        const tables = await db.execute(sql15`
       SELECT tablename 
       FROM pg_tables 
       WHERE schemaname = 'public' 
@@ -35789,7 +35943,7 @@ var init_exportRoutes = __esm({
           const tableName = table.tablename;
           console.log(`\u{1F504} Exporting: ${tableName}`);
           try {
-            const data = await db.execute(sql14.raw(`SELECT * FROM "${tableName}"`));
+            const data = await db.execute(sql15.raw(`SELECT * FROM "${tableName}"`));
             exportData.tables[tableName] = data;
             console.log(`\u2705 ${tableName}: ${data.length} records`);
           } catch (error) {
@@ -35810,13 +35964,13 @@ var init_exportRoutes = __esm({
         });
       }
     });
-    router4.get("/export/sql", async (req, res) => {
+    router5.get("/export/sql", async (req, res) => {
       try {
         console.log("\u{1F5C4}\uFE0F  Starting SQL database export...");
         let sqlExport = "-- Database Export SQL\\n";
         sqlExport += `-- Generated on: ${(/* @__PURE__ */ new Date()).toISOString()}\\n`;
         sqlExport += `-- Database: PostgreSQL (Neon)\\n\\n`;
-        const tables = await db.execute(sql14`
+        const tables = await db.execute(sql15`
       SELECT tablename 
       FROM pg_tables 
       WHERE schemaname = 'public' 
@@ -35827,7 +35981,7 @@ var init_exportRoutes = __esm({
           const tableName = table.tablename;
           console.log(`\u{1F504} Exporting: ${tableName}`);
           try {
-            const data = await db.execute(sql14.raw(`SELECT * FROM "${tableName}"`));
+            const data = await db.execute(sql15.raw(`SELECT * FROM "${tableName}"`));
             sqlExport += `\\n-- Table: ${tableName} (${data.length} records)\\n`;
             if (data.length > 0) {
               const columns = Object.keys(data[0]);
@@ -35867,9 +36021,9 @@ var init_exportRoutes = __esm({
         });
       }
     });
-    router4.get("/stats", async (req, res) => {
+    router5.get("/stats", async (req, res) => {
       try {
-        const stats = await db.execute(sql14`
+        const stats = await db.execute(sql15`
       SELECT 
         schemaname,
         tablename,
@@ -35877,7 +36031,7 @@ var init_exportRoutes = __esm({
       FROM pg_stat_user_tables 
       ORDER BY n_live_tup DESC;
     `);
-        const sizeResult = await db.execute(sql14`
+        const sizeResult = await db.execute(sql15`
       SELECT pg_size_pretty(pg_database_size(current_database())) as database_size;
     `);
         res.json({
@@ -35893,12 +36047,12 @@ var init_exportRoutes = __esm({
         });
       }
     });
-    exportRoutes_default = router4;
+    exportRoutes_default = router5;
   }
 });
 
 // server/integrationsRoutes.ts
-import { Router as Router5 } from "express";
+import { Router as Router6 } from "express";
 import { OAuth2Client } from "google-auth-library";
 import { Client as MicrosoftClient } from "@microsoft/microsoft-graph-client";
 function getGoogleCredentials() {
@@ -36054,12 +36208,12 @@ async function handleOAuthCallback(req, res) {
     res.redirect(`/settings?error=callback_failed&provider=${provider}`);
   }
 }
-var router5, getBaseUrl, PROVIDER_CONFIG, integrationsRoutes_default;
+var router6, getBaseUrl, PROVIDER_CONFIG, integrationsRoutes_default;
 var init_integrationsRoutes = __esm({
   "server/integrationsRoutes.ts"() {
     "use strict";
     init_storage();
-    router5 = Router5();
+    router6 = Router6();
     getBaseUrl = () => {
       if (process.env.APP_URL) {
         return process.env.APP_URL.replace(/\/$/, "");
@@ -36108,7 +36262,7 @@ var init_integrationsRoutes = __esm({
         description: "Sync tasks with Asana"
       }
     };
-    router5.get("/providers", (req, res) => {
+    router6.get("/providers", (req, res) => {
       const providers = Object.entries(PROVIDER_CONFIG).map(([id, config]) => ({
         id,
         name: config.name,
@@ -36118,7 +36272,7 @@ var init_integrationsRoutes = __esm({
       }));
       res.json(providers);
     });
-    router5.get("/status", async (req, res) => {
+    router6.get("/status", async (req, res) => {
       try {
         const userId = req.user?.id;
         if (!userId) {
@@ -36146,7 +36300,7 @@ var init_integrationsRoutes = __esm({
         res.status(500).json({ message: "Failed to get integration status" });
       }
     });
-    router5.get("/connect/:provider", async (req, res) => {
+    router6.get("/connect/:provider", async (req, res) => {
       try {
         const { provider } = req.params;
         const userId = req.user?.id;
@@ -36207,7 +36361,7 @@ var init_integrationsRoutes = __esm({
         res.status(500).json({ message: "Failed to initiate connection" });
       }
     });
-    router5.get("/callback/:provider", async (req, res) => {
+    router6.get("/callback/:provider", async (req, res) => {
       try {
         const { provider } = req.params;
         const { code, state, error: oauthError } = req.query;
@@ -36319,7 +36473,7 @@ var init_integrationsRoutes = __esm({
         res.redirect(`/settings?error=callback_failed&provider=${provider}`);
       }
     });
-    router5.post("/disconnect/:provider", async (req, res) => {
+    router6.post("/disconnect/:provider", async (req, res) => {
       try {
         const { provider } = req.params;
         const userId = req.user?.id;
@@ -36337,7 +36491,7 @@ var init_integrationsRoutes = __esm({
         res.status(500).json({ message: "Failed to disconnect integration" });
       }
     });
-    router5.post("/refresh/:provider", async (req, res) => {
+    router6.post("/refresh/:provider", async (req, res) => {
       try {
         const { provider } = req.params;
         const userId = req.user?.id;
@@ -36404,7 +36558,7 @@ var init_integrationsRoutes = __esm({
         res.status(500).json({ message: "Failed to refresh token" });
       }
     });
-    integrationsRoutes_default = router5;
+    integrationsRoutes_default = router6;
   }
 });
 
@@ -36586,7 +36740,7 @@ var init_stripeService = __esm({
       }
       // Create subscription with Monday.com-style pricing
       async createSubscription(params) {
-        const { userId, email, name, organizationId, teamSize, billingCycle, trialDays = 3 } = params;
+        const { userId, email, name, organizationId: organizationId2, teamSize, billingCycle, trialDays = 3 } = params;
         const billingCycleConfig = BILLING_CYCLES.find((c) => c.id === billingCycle);
         if (!billingCycleConfig) {
           throw new Error("Invalid billing cycle");
@@ -36618,7 +36772,7 @@ var init_stripeService = __esm({
           expand: ["latest_invoice.payment_intent"],
           trial_period_days: trialDays,
           metadata: {
-            organizationId,
+            organizationId: organizationId2,
             userId,
             pricingTier: pricing.tier.id,
             teamSize: teamSize.toString(),
@@ -36904,16 +37058,16 @@ var seed_challenges_exports = {};
 __export(seed_challenges_exports, {
   seedChallenges: () => seedChallenges
 });
-async function seedChallenges(organizationId) {
+async function seedChallenges(organizationId2) {
   try {
     const challengesToInsert = challengeTemplates.map((template) => ({
       ...template,
-      organizationId,
+      organizationId: organizationId2,
       isSystemGenerated: true,
       isActive: true
     }));
     const insertedChallenges = await db.insert(challenges).values(challengesToInsert).returning();
-    console.log(`Successfully seeded ${insertedChallenges.length} challenges for organization ${organizationId}`);
+    console.log(`Successfully seeded ${insertedChallenges.length} challenges for organization ${organizationId2}`);
     return insertedChallenges;
   } catch (error) {
     console.error("Error seeding challenges:", error);
@@ -37958,7 +38112,7 @@ __export(aiService_exports, {
   aiService: () => aiService
 });
 import OpenAI9 from "openai";
-import { eq as eq19, desc as desc11, count as count3 } from "drizzle-orm";
+import { eq as eq20, desc as desc11, count as count3 } from "drizzle-orm";
 function isOpenAIAvailable() {
   return Boolean(process.env.OPENAI_API_KEY);
 }
@@ -38157,10 +38311,10 @@ ROLE HIERARCHY: Admin > Organization Owner > Branch Manager > Coordinator > Empl
       /**
        * Get company-wide performance analytics for AI coaching
        */
-      async getCompanyContext(organizationId) {
+      async getCompanyContext(organizationId2) {
         try {
-          const totalEmployees = await db.select({ count: count3() }).from(users).where(eq19(users.organizationId, organizationId));
-          const allTasks = await db.select().from(tasks).where(eq19(tasks.assignerId, organizationId)).orderBy(desc11(tasks.createdAt)).limit(1e3);
+          const totalEmployees = await db.select({ count: count3() }).from(users).where(eq20(users.organizationId, organizationId2));
+          const allTasks = await db.select().from(tasks).where(eq20(tasks.assignerId, organizationId2)).orderBy(desc11(tasks.createdAt)).limit(1e3);
           const completedTasks = allTasks.filter((t) => t.status === "Completed");
           const totalRevenue = completedTasks.reduce((sum3, task) => {
             return sum3 + parseFloat(task.salesApproved || "0");
@@ -38236,17 +38390,17 @@ ROLE HIERARCHY: Admin > Organization Owner > Branch Manager > Coordinator > Empl
        */
       async getUserContext(userId) {
         try {
-          const [user] = await db.select().from(users).where(eq19(users.id, userId));
+          const [user] = await db.select().from(users).where(eq20(users.id, userId));
           if (!user) {
             throw new Error("User not found");
           }
           const thirtyDaysAgo = /* @__PURE__ */ new Date();
           thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-          const recentTasks = await db.select().from(tasks).where(eq19(tasks.assignee, userId)).orderBy(desc11(tasks.createdAt)).limit(20);
+          const recentTasks = await db.select().from(tasks).where(eq20(tasks.assignee, userId)).orderBy(desc11(tasks.createdAt)).limit(20);
           const performance = calculatePerformanceScore(recentTasks);
-          const [wellnessData] = await db.select().from(wellnessMetrics).where(eq19(wellnessMetrics.userId, userId)).orderBy(desc11(wellnessMetrics.createdAt)).limit(1);
-          const [behaviorProfile] = await db.select().from(userBehaviorProfiles).where(eq19(userBehaviorProfiles.userId, userId)).orderBy(desc11(userBehaviorProfiles.createdAt)).limit(1);
-          const [userPoint] = await db.select().from(userPoints).where(eq19(userPoints.userId, userId)).orderBy(desc11(userPoints.createdAt)).limit(1);
+          const [wellnessData] = await db.select().from(wellnessMetrics).where(eq20(wellnessMetrics.userId, userId)).orderBy(desc11(wellnessMetrics.createdAt)).limit(1);
+          const [behaviorProfile] = await db.select().from(userBehaviorProfiles).where(eq20(userBehaviorProfiles.userId, userId)).orderBy(desc11(userBehaviorProfiles.createdAt)).limit(1);
+          const [userPoint] = await db.select().from(userPoints).where(eq20(userPoints.userId, userId)).orderBy(desc11(userPoints.createdAt)).limit(1);
           const completedTasks = recentTasks.filter((t) => t.status === "Completed").length;
           const overdueTasks = recentTasks.filter((t) => {
             if (!t.dueDate || t.status === "Completed") return false;
@@ -38667,13 +38821,13 @@ Be encouraging, show interest in their growth, acknowledge their daily efforts a
       /**
        * Get comprehensive organizational context for AI responses
        */
-      async getComprehensiveOrganizationalContext(organizationId) {
+      async getComprehensiveOrganizationalContext(organizationId2) {
         try {
           const { storage: storage2 } = await Promise.resolve().then(() => (init_storage(), storage_exports));
-          const users3 = await storage2.getUsers({ organizationId });
-          const branches5 = await storage2.getBranches(organizationId);
-          const departments4 = await storage2.getDepartments(organizationId);
-          const tasks2 = await storage2.getTasks({ organizationId });
+          const users3 = await storage2.getUsers({ organizationId: organizationId2 });
+          const branches5 = await storage2.getBranches(organizationId2);
+          const departments4 = await storage2.getDepartments(organizationId2);
+          const tasks2 = await storage2.getTasks({ organizationId: organizationId2 });
           let context = "\n\u{1F3E2} COMPLETE ORGANIZATIONAL KNOWLEDGE:\n";
           context += `
 \u{1F465} TEAM OVERVIEW:
@@ -39249,7 +39403,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       /**
        * Get organization with subscription limits
        */
-      async getOrganizationWithLimits(organizationId) {
+      async getOrganizationWithLimits(organizationId2) {
         try {
           return {
             name: "Sample Organization",
@@ -39265,9 +39419,9 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       /**
        * Get current user statistics for organization
        */
-      async getUserStats(organizationId) {
+      async getUserStats(organizationId2) {
         try {
-          const result = await db.select({ count: count3() }).from(users).where(eq19(users.organizationId, organizationId));
+          const result = await db.select({ count: count3() }).from(users).where(eq20(users.organizationId, organizationId2));
           return { totalUsers: result[0]?.count || 0 };
         } catch (error) {
           console.error("Error getting user stats:", error);
@@ -39281,11 +39435,11 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
         try {
           let availableUsers;
           if (adminUser.role === "Branch Manager" && adminUser.branchId) {
-            availableUsers = await db.select().from(users).where(eq19(users.organizationId, adminUser.organizationId)).where(eq19(users.branchId, adminUser.branchId)).limit(20);
+            availableUsers = await db.select().from(users).where(eq20(users.organizationId, adminUser.organizationId)).where(eq20(users.branchId, adminUser.branchId)).limit(20);
           } else if (adminUser.role === "Coordinator" && adminUser.departmentId) {
-            availableUsers = await db.select().from(users).where(eq19(users.organizationId, adminUser.organizationId)).where(eq19(users.departmentId, adminUser.departmentId)).limit(20);
+            availableUsers = await db.select().from(users).where(eq20(users.organizationId, adminUser.organizationId)).where(eq20(users.departmentId, adminUser.departmentId)).limit(20);
           } else {
-            availableUsers = await db.select().from(users).where(eq19(users.organizationId, adminUser.organizationId)).limit(20);
+            availableUsers = await db.select().from(users).where(eq20(users.organizationId, adminUser.organizationId)).limit(20);
           }
           return availableUsers;
         } catch (error) {
@@ -39322,7 +39476,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       /**
        * Get workload distribution for organization
        */
-      async getWorkloadDistribution(organizationId) {
+      async getWorkloadDistribution(organizationId2) {
         try {
           return "Balanced workload across team members";
         } catch (error) {
@@ -39332,7 +39486,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       /**
        * Get performance rankings for organization
        */
-      async getPerformanceRankings(organizationId) {
+      async getPerformanceRankings(organizationId2) {
         try {
           return "Performance data available for AI-powered recommendations";
         } catch (error) {
@@ -39342,10 +39496,10 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       /**
        * Get detailed team performance with real data
        */
-      async getDetailedTeamPerformance(organizationId) {
+      async getDetailedTeamPerformance(organizationId2) {
         try {
           const { storage: storage2 } = await Promise.resolve().then(() => (init_storage(), storage_exports));
-          const teamMembers = await storage2.getUsers({ organizationId });
+          const teamMembers = await storage2.getUsers({ organizationId: organizationId2 });
           const performanceData = await Promise.all(
             teamMembers.slice(0, 20).map(async (user) => {
               const userTasks = await storage2.getTasks({ assigneeId: user.id });
@@ -39367,7 +39521,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       async getDepartmentName(departmentId) {
         if (!departmentId) return "No Department";
         try {
-          const department = await db.select().from(departments).where(eq19(departments.id, departmentId)).limit(1);
+          const department = await db.select().from(departments).where(eq20(departments.id, departmentId)).limit(1);
           return department[0]?.name || "Unknown Department";
         } catch (error) {
           console.error("Error getting department name:", error);
@@ -39380,7 +39534,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       async getBranchName(branchId) {
         if (!branchId) return "No Branch";
         try {
-          const branch = await db.select().from(branches2).where(eq19(branches2.id, branchId)).limit(1);
+          const branch = await db.select().from(branches2).where(eq20(branches2.id, branchId)).limit(1);
           return branch[0]?.name || "Unknown Branch";
         } catch (error) {
           console.error("Error getting branch name:", error);
@@ -39393,7 +39547,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       async getDepartmentById(departmentId) {
         if (!departmentId) return null;
         try {
-          const department = await db.select().from(departments).where(eq19(departments.id, departmentId)).limit(1);
+          const department = await db.select().from(departments).where(eq20(departments.id, departmentId)).limit(1);
           return department[0] || null;
         } catch (error) {
           console.error("Error fetching department:", error);
@@ -39513,9 +39667,9 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
        * Generate cryptographically secure password
        */
       generateSecurePassword() {
-        const crypto5 = __require("crypto");
+        const crypto6 = __require("crypto");
         const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&*";
-        const randomBytes = crypto5.randomBytes(12);
+        const randomBytes = crypto6.randomBytes(12);
         let password = "";
         for (let i = 0; i < 12; i++) {
           password += chars.charAt(randomBytes[i] % chars.length);
@@ -39915,10 +40069,10 @@ RESPOND WITH JSON:
       /**
        * Intelligently analyze task description and create organized task data
        */
-      async analyzeTaskDescription(description, organizationId) {
+      async analyzeTaskDescription(description, organizationId2) {
         try {
           const { storage: storage2 } = await Promise.resolve().then(() => (init_storage(), storage_exports));
-          const teamMembers = await storage2.getUsersByOrganization(organizationId);
+          const teamMembers = await storage2.getUsersByOrganization(organizationId2);
           const memberNames = teamMembers.map((m) => `${m.name} (${m.role})`).join(", ");
           const prompt = `
 ANALYZE TASK DESCRIPTION: "${description}"
@@ -40746,7 +40900,7 @@ Guidelines:
        */
       async generateSmartSuggestions(data) {
         try {
-          const { tasks: tasks2, users: users3, branches: branches5, departments: departments4, clients: clients3, currentUser, organizationId, externalIssues = [] } = data;
+          const { tasks: tasks2, users: users3, branches: branches5, departments: departments4, clients: clients3, currentUser, organizationId: organizationId2, externalIssues = [] } = data;
           const now = /* @__PURE__ */ new Date();
           const activeTasks = tasks2.filter((t) => t.status !== "Completed");
           const overdueTasks = activeTasks.filter((t) => t.dueDate && new Date(t.dueDate) < now);
@@ -40977,7 +41131,7 @@ Return as JSON:
 });
 
 // server/notificationService.ts
-import { eq as eq20, and as and17, inArray as inArray6 } from "drizzle-orm";
+import { eq as eq21, and as and18, inArray as inArray6 } from "drizzle-orm";
 var FROM_EMAIL, NotificationService, notificationService;
 var init_notificationService = __esm({
   "server/notificationService.ts"() {
@@ -41000,7 +41154,7 @@ var init_notificationService = __esm({
         if (this.listenerSetup) return;
         notificationEvents.on(NOTIFICATION_EVENTS.GENERIC, async (data) => {
           try {
-            const [user] = await db.select().from(users).where(eq20(users.id, data.userId)).limit(1);
+            const [user] = await db.select().from(users).where(eq21(users.id, data.userId)).limit(1);
             if (!user || !user.organizationId) return;
             const category = this.mapTypeToCategory(data.type);
             const orgId = data.organizationId || user.organizationId;
@@ -41170,7 +41324,7 @@ var init_notificationService = __esm({
       }
       async getUserCategoryPreference(userId, category) {
         try {
-          const [pref] = await db.select().from(notificationPreferences).where(and17(eq20(notificationPreferences.userId, userId), eq20(notificationPreferences.category, category))).limit(1);
+          const [pref] = await db.select().from(notificationPreferences).where(and18(eq21(notificationPreferences.userId, userId), eq21(notificationPreferences.category, category))).limit(1);
           if (pref) return { inApp: pref.inApp, email: pref.email, telegram: pref.telegram };
         } catch {
         }
@@ -41217,17 +41371,17 @@ View: ${link}`,
         return "system";
       }
       // Notify all users in an org that have one of the given roles
-      async notifyRoleUsers(organizationId, roles, data, excludeUserId) {
+      async notifyRoleUsers(organizationId2, roles, data, excludeUserId) {
         try {
-          const roleUsers = await db.select({ id: users.id }).from(users).where(and17(
-            eq20(users.organizationId, organizationId),
+          const roleUsers = await db.select({ id: users.id }).from(users).where(and18(
+            eq21(users.organizationId, organizationId2),
             inArray6(users.role, roles)
           ));
           for (const u of roleUsers) {
             if (excludeUserId && u.id === excludeUserId) continue;
             notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
               userId: u.id,
-              organizationId,
+              organizationId: organizationId2,
               ...data
             });
           }
@@ -41236,21 +41390,21 @@ View: ${link}`,
         }
       }
       async getNotificationsForUser(userId, limit = 50) {
-        const notifications = await db.select().from(userNotifications).where(eq20(userNotifications.userId, userId)).orderBy(userNotifications.createdAt).limit(limit);
+        const notifications = await db.select().from(userNotifications).where(eq21(userNotifications.userId, userId)).orderBy(userNotifications.createdAt).limit(limit);
         return notifications.reverse();
       }
       async markAsRead(notificationId, userId) {
-        await db.update(userNotifications).set({ readAt: /* @__PURE__ */ new Date() }).where(eq20(userNotifications.id, notificationId));
+        await db.update(userNotifications).set({ readAt: /* @__PURE__ */ new Date() }).where(eq21(userNotifications.id, notificationId));
       }
       async markAllAsRead(userId) {
-        await db.update(userNotifications).set({ readAt: /* @__PURE__ */ new Date() }).where(eq20(userNotifications.userId, userId));
+        await db.update(userNotifications).set({ readAt: /* @__PURE__ */ new Date() }).where(eq21(userNotifications.userId, userId));
       }
       async deleteNotification(notificationId, userId) {
         const { eq: eqFn, and: andFn } = await import("drizzle-orm");
         await db.delete(userNotifications).where(andFn(eqFn(userNotifications.id, notificationId), eqFn(userNotifications.userId, userId)));
       }
       async getUserPreferences(userId) {
-        const existing = await db.select().from(notificationPreferences).where(eq20(notificationPreferences.userId, userId));
+        const existing = await db.select().from(notificationPreferences).where(eq21(notificationPreferences.userId, userId));
         const ALL_CATEGORIES = ["work_assignment", "task_update", "announcement", "system", "hr_alert", "finance_alert", "maintenance_alert", "lead_alert", "deal_alert", "property_alert"];
         const map = new Map(existing.map((p) => [p.category, p]));
         return ALL_CATEGORIES.map((cat) => {
@@ -41258,14 +41412,14 @@ View: ${link}`,
           return { category: cat, inApp: p ? p.inApp : true, email: p ? p.email : true, telegram: p ? p.telegram : false };
         });
       }
-      async upsertPreference(userId, organizationId, category, channels) {
-        const existing = await db.select().from(notificationPreferences).where(and17(eq20(notificationPreferences.userId, userId), eq20(notificationPreferences.category, category))).limit(1);
+      async upsertPreference(userId, organizationId2, category, channels) {
+        const existing = await db.select().from(notificationPreferences).where(and18(eq21(notificationPreferences.userId, userId), eq21(notificationPreferences.category, category))).limit(1);
         if (existing.length > 0) {
-          await db.update(notificationPreferences).set({ ...channels, updatedAt: /* @__PURE__ */ new Date() }).where(and17(eq20(notificationPreferences.userId, userId), eq20(notificationPreferences.category, category)));
+          await db.update(notificationPreferences).set({ ...channels, updatedAt: /* @__PURE__ */ new Date() }).where(and18(eq21(notificationPreferences.userId, userId), eq21(notificationPreferences.category, category)));
         } else {
           await db.insert(notificationPreferences).values({
             userId,
-            organizationId,
+            organizationId: organizationId2,
             category,
             inApp: channels.inApp ?? true,
             email: channels.email ?? true,
@@ -41963,7 +42117,7 @@ __export(fairnessEngine_exports, {
   FairnessEngine: () => FairnessEngine,
   fairnessEngine: () => fairnessEngine
 });
-import { eq as eq21, and as and18, desc as desc12, gte as gte6, lte as lte7, sql as sql15 } from "drizzle-orm";
+import { eq as eq22, and as and19, desc as desc12, gte as gte6, lte as lte7, sql as sql16 } from "drizzle-orm";
 var FairnessEngine, fairnessEngine;
 var init_fairnessEngine = __esm({
   "server/fairnessEngine.ts"() {
@@ -41985,18 +42139,18 @@ var init_fairnessEngine = __esm({
       /**
        * Gets workload metrics for all employees in an organization
        */
-      async getWorkloadMetrics(organizationId, startDate, endDate) {
-        const dateFilter = startDate && endDate ? and18(gte6(tasks.createdAt, startDate), lte7(tasks.createdAt, endDate)) : void 0;
+      async getWorkloadMetrics(organizationId2, startDate, endDate) {
+        const dateFilter = startDate && endDate ? and19(gte6(tasks.createdAt, startDate), lte7(tasks.createdAt, endDate)) : void 0;
         const workloadData = await db.select({
           userId: tasks.assigneeId,
-          taskCount: sql15`count(*)::int`,
-          avgDifficulty: sql15`avg(case when ${tasks.difficulty} = 'Simple' then 1 when ${tasks.difficulty} = 'Medium' then 2 when ${tasks.difficulty} = 'Hard' then 3 else 2 end)::decimal`,
-          totalPoints: sql15`sum(coalesce(${tasks.rating}, 0))::int`,
-          overdueTasks: sql15`count(case when ${tasks.status} != 'Completed' and ${tasks.dueDate} < now() then 1 end)::int`,
-          completionRate: sql15`(count(case when ${tasks.status} = 'Completed' then 1 end)::decimal / count(*)::decimal * 100)::decimal`,
-          avgRating: sql15`avg(coalesce(${tasks.rating}, 0))::decimal`
-        }).from(tasks).innerJoin(users, eq21(tasks.assigneeId, users.id)).where(and18(
-          eq21(users.organizationId, organizationId),
+          taskCount: sql16`count(*)::int`,
+          avgDifficulty: sql16`avg(case when ${tasks.difficulty} = 'Simple' then 1 when ${tasks.difficulty} = 'Medium' then 2 when ${tasks.difficulty} = 'Hard' then 3 else 2 end)::decimal`,
+          totalPoints: sql16`sum(coalesce(${tasks.rating}, 0))::int`,
+          overdueTasks: sql16`count(case when ${tasks.status} != 'Completed' and ${tasks.dueDate} < now() then 1 end)::int`,
+          completionRate: sql16`(count(case when ${tasks.status} = 'Completed' then 1 end)::decimal / count(*)::decimal * 100)::decimal`,
+          avgRating: sql16`avg(coalesce(${tasks.rating}, 0))::decimal`
+        }).from(tasks).innerJoin(users, eq22(tasks.assigneeId, users.id)).where(and19(
+          eq22(users.organizationId, organizationId2),
           dateFilter
         )).groupBy(tasks.assigneeId);
         return workloadData.map((data) => ({
@@ -42012,18 +42166,18 @@ var init_fairnessEngine = __esm({
       /**
        * Gets recognition metrics for all employees
        */
-      async getRecognitionMetrics(organizationId, startDate, endDate) {
-        const dateFilter = startDate && endDate ? and18(gte6(userPoints.createdAt, startDate), lte7(userPoints.createdAt, endDate)) : void 0;
+      async getRecognitionMetrics(organizationId2, startDate, endDate) {
+        const dateFilter = startDate && endDate ? and19(gte6(userPoints.createdAt, startDate), lte7(userPoints.createdAt, endDate)) : void 0;
         const recognitionData = await db.select({
           userId: userPoints.userId,
-          totalRecognitions: sql15`count(*)::int`,
-          totalPoints: sql15`sum(${userPoints.points})::int`,
-          avgRating: sql15`avg(${userPoints.points})::decimal`,
-          lastRecognition: sql15`max(${userPoints.createdAt})`,
-          recognitionSources: sql15`array_agg(distinct ${userPoints.source})`
-        }).from(userPoints).innerJoin(users, eq21(userPoints.userId, users.id)).where(and18(
-          eq21(users.organizationId, organizationId),
-          eq21(userPoints.source, "challenge"),
+          totalRecognitions: sql16`count(*)::int`,
+          totalPoints: sql16`sum(${userPoints.points})::int`,
+          avgRating: sql16`avg(${userPoints.points})::decimal`,
+          lastRecognition: sql16`max(${userPoints.createdAt})`,
+          recognitionSources: sql16`array_agg(distinct ${userPoints.source})`
+        }).from(userPoints).innerJoin(users, eq22(userPoints.userId, users.id)).where(and19(
+          eq22(users.organizationId, organizationId2),
+          eq22(userPoints.source, "challenge"),
           dateFilter
         )).groupBy(userPoints.userId);
         return recognitionData.map((data) => ({
@@ -42038,15 +42192,15 @@ var init_fairnessEngine = __esm({
       /**
        * Gets promotion and career progression metrics
        */
-      async getPromotionMetrics(organizationId) {
+      async getPromotionMetrics(organizationId2) {
         const promotionData = await db.select({
           userId: fairnessRecords.employeeId,
-          promotionCount: sql15`count(*)::int`,
-          lastPromotion: sql15`max(${fairnessRecords.effectiveDate})`,
-          roleChanges: sql15`count(distinct ${fairnessRecords.details})::int`
-        }).from(fairnessRecords).where(and18(
-          eq21(fairnessRecords.organizationId, organizationId),
-          eq21(fairnessRecords.recordType, "promotion")
+          promotionCount: sql16`count(*)::int`,
+          lastPromotion: sql16`max(${fairnessRecords.effectiveDate})`,
+          roleChanges: sql16`count(distinct ${fairnessRecords.details})::int`
+        }).from(fairnessRecords).where(and19(
+          eq22(fairnessRecords.organizationId, organizationId2),
+          eq22(fairnessRecords.recordType, "promotion")
         )).groupBy(fairnessRecords.employeeId);
         return promotionData.map((data) => ({
           userId: data.userId,
@@ -42060,18 +42214,18 @@ var init_fairnessEngine = __esm({
       /**
        * Performs comprehensive AI analysis of organizational fairness
        */
-      async analyzeOrganizationalFairness(organizationId) {
+      async analyzeOrganizationalFairness(organizationId2) {
         try {
-          const employees = await db.select().from(users).where(eq21(users.organizationId, organizationId));
+          const employees = await db.select().from(users).where(eq22(users.organizationId, organizationId2));
           const endDate = /* @__PURE__ */ new Date();
           const startDate = new Date(Date.now() - 90 * 24 * 60 * 60 * 1e3);
           const [workloadMetrics, recognitionMetrics, promotionMetrics] = await Promise.all([
-            this.getWorkloadMetrics(organizationId, startDate, endDate),
-            this.getRecognitionMetrics(organizationId, startDate, endDate),
-            this.getPromotionMetrics(organizationId)
+            this.getWorkloadMetrics(organizationId2, startDate, endDate),
+            this.getRecognitionMetrics(organizationId2, startDate, endDate),
+            this.getPromotionMetrics(organizationId2)
           ]);
-          const recentRecords = await db.select().from(fairnessRecords).where(and18(
-            eq21(fairnessRecords.organizationId, organizationId),
+          const recentRecords = await db.select().from(fairnessRecords).where(and19(
+            eq22(fairnessRecords.organizationId, organizationId2),
             gte6(fairnessRecords.createdAt, startDate)
           )).orderBy(desc12(fairnessRecords.createdAt));
           const fairnessData = {
@@ -42091,7 +42245,7 @@ var init_fairnessEngine = __esm({
           };
           const aiAnalysis = await aiService.analyzeFairness(fairnessData);
           const alerts = aiAnalysis.imbalances.map((imbalance) => ({
-            organizationId,
+            organizationId: organizationId2,
             alertType: imbalance.type,
             severity: imbalance.severity,
             title: `${imbalance.type.replace("_", " ").toUpperCase()} Alert`,
@@ -42127,12 +42281,12 @@ var init_fairnessEngine = __esm({
       /**
        * Gets current fairness alerts for an organization
        */
-      async getFairnessAlerts(organizationId, status) {
-        const whereConditions = [eq21(fairnessAlerts.organizationId, organizationId)];
+      async getFairnessAlerts(organizationId2, status) {
+        const whereConditions = [eq22(fairnessAlerts.organizationId, organizationId2)];
         if (status) {
-          whereConditions.push(eq21(fairnessAlerts.status, status));
+          whereConditions.push(eq22(fairnessAlerts.status, status));
         }
-        return await db.select().from(fairnessAlerts).where(and18(...whereConditions)).orderBy(desc12(fairnessAlerts.createdAt));
+        return await db.select().from(fairnessAlerts).where(and19(...whereConditions)).orderBy(desc12(fairnessAlerts.createdAt));
       }
       /**
        * Updates fairness alert status
@@ -42152,16 +42306,16 @@ var init_fairnessEngine = __esm({
             updateData.resolutionNotes = notes;
           }
         }
-        const [updated] = await db.update(fairnessAlerts).set(updateData).where(eq21(fairnessAlerts.id, alertId)).returning();
+        const [updated] = await db.update(fairnessAlerts).set(updateData).where(eq22(fairnessAlerts.id, alertId)).returning();
         return updated;
       }
       /**
        * Records a workload assignment for fairness tracking
        */
-      async recordWorkloadAssignment(employeeId, assignerId, organizationId, taskDetails, impact = "neutral") {
+      async recordWorkloadAssignment(employeeId, assignerId, organizationId2, taskDetails, impact = "neutral") {
         return await this.recordFairnessEvent({
           employeeId,
-          organizationId,
+          organizationId: organizationId2,
           recordType: "workload_assignment",
           details: {
             taskId: taskDetails.id,
@@ -42181,10 +42335,10 @@ var init_fairnessEngine = __esm({
       /**
        * Records recognition for fairness tracking
        */
-      async recordRecognition(employeeId, initiatedBy, organizationId, recognitionDetails, value) {
+      async recordRecognition(employeeId, initiatedBy, organizationId2, recognitionDetails, value) {
         return await this.recordFairnessEvent({
           employeeId,
-          organizationId,
+          organizationId: organizationId2,
           recordType: "recognition",
           details: {
             type: recognitionDetails.type,
@@ -42204,15 +42358,15 @@ var init_fairnessEngine = __esm({
        * Gets fairness insights for a specific employee
        */
       async getEmployeeFairnessInsights(employeeId) {
-        const employee = await db.select().from(users).where(eq21(users.id, employeeId)).limit(1);
+        const employee = await db.select().from(users).where(eq22(users.id, employeeId)).limit(1);
         if (!employee.length) {
           throw new Error("Employee not found");
         }
-        const organizationId = employee[0].organizationId;
-        const records = await db.select().from(fairnessRecords).where(eq21(fairnessRecords.employeeId, employeeId)).orderBy(desc12(fairnessRecords.createdAt)).limit(50);
+        const organizationId2 = employee[0].organizationId;
+        const records = await db.select().from(fairnessRecords).where(eq22(fairnessRecords.employeeId, employeeId)).orderBy(desc12(fairnessRecords.createdAt)).limit(50);
         const [workloadMetrics, recognitionMetrics] = await Promise.all([
-          this.getWorkloadMetrics(organizationId),
-          this.getRecognitionMetrics(organizationId)
+          this.getWorkloadMetrics(organizationId2),
+          this.getRecognitionMetrics(organizationId2)
         ]);
         const employeeWorkload = workloadMetrics.find((m) => m.userId === employeeId);
         const employeeRecognition = recognitionMetrics.find((m) => m.userId === employeeId);
@@ -42251,7 +42405,7 @@ __export(ariaExternalCrawler_exports, {
   AriaExternalCrawler: () => AriaExternalCrawler,
   ariaExternalCrawler: () => ariaExternalCrawler
 });
-import { eq as eq22, and as and19, or as or11 } from "drizzle-orm";
+import { eq as eq23, and as and20, or as or11 } from "drizzle-orm";
 import { google as google2 } from "googleapis";
 import asana from "asana";
 import { Client as MicrosoftClient2 } from "@microsoft/microsoft-graph-client";
@@ -42262,17 +42416,17 @@ var init_ariaExternalCrawler = __esm({
     init_db();
     init_schema();
     AriaExternalCrawler = class {
-      async crawlAllIntegrationsForOrg(organizationId) {
-        const integrations = await db.select().from(userIntegrations).innerJoin(users, eq22(users.id, userIntegrations.userId)).where(
-          and19(
-            eq22(users.organizationId, organizationId),
-            eq22(userIntegrations.isConnected, true)
+      async crawlAllIntegrationsForOrg(organizationId2) {
+        const integrations = await db.select().from(userIntegrations).innerJoin(users, eq23(users.id, userIntegrations.userId)).where(
+          and20(
+            eq23(users.organizationId, organizationId2),
+            eq23(userIntegrations.isConnected, true)
           )
         );
         const results = [];
         for (const { user_integrations: integration, users: user } of integrations) {
           try {
-            const issues = await this.crawlIntegration(integration, user, organizationId);
+            const issues = await this.crawlIntegration(integration, user, organizationId2);
             results.push(...issues);
           } catch (error) {
             console.error(`Error crawling ${integration.provider} for user ${user.id}:`, error);
@@ -42280,19 +42434,19 @@ var init_ariaExternalCrawler = __esm({
         }
         return results;
       }
-      async crawlIntegration(integration, user, organizationId) {
+      async crawlIntegration(integration, user, organizationId2) {
         switch (integration.provider) {
           case "asana":
-            return this.crawlAsana(integration, user, organizationId);
+            return this.crawlAsana(integration, user, organizationId2);
           case "google-calendar":
-            return this.crawlGoogleCalendar(integration, user, organizationId);
+            return this.crawlGoogleCalendar(integration, user, organizationId2);
           case "outlook":
-            return this.crawlOutlook(integration, user, organizationId);
+            return this.crawlOutlook(integration, user, organizationId2);
           default:
             return [];
         }
       }
-      async crawlAsana(integration, user, organizationId) {
+      async crawlAsana(integration, user, organizationId2) {
         const issues = [];
         try {
           const client = asana.Client.create().useAccessToken(integration.accessToken);
@@ -42373,7 +42527,7 @@ var init_ariaExternalCrawler = __esm({
         }
         return issues;
       }
-      async crawlGoogleCalendar(integration, user, organizationId) {
+      async crawlGoogleCalendar(integration, user, organizationId2) {
         const issues = [];
         try {
           const oauth2Client = new google2.auth.OAuth2(
@@ -42475,7 +42629,7 @@ var init_ariaExternalCrawler = __esm({
         }
         return issues;
       }
-      async crawlOutlook(integration, user, organizationId) {
+      async crawlOutlook(integration, user, organizationId2) {
         const issues = [];
         try {
           const client = MicrosoftClient2.init({
@@ -42562,20 +42716,20 @@ var init_ariaExternalCrawler = __esm({
         }
         return issues;
       }
-      async saveIssuesToDatabase(issues, organizationId, ownerUserId) {
+      async saveIssuesToDatabase(issues, organizationId2, ownerUserId) {
         const savedIssues = [];
         for (const issue of issues) {
           const existing = await db.select().from(ariaUnifiedIssues).where(
-            and19(
-              eq22(ariaUnifiedIssues.source, issue.source),
-              eq22(ariaUnifiedIssues.externalId, issue.externalId),
-              eq22(ariaUnifiedIssues.organizationId, organizationId),
-              eq22(ariaUnifiedIssues.ownerUserId, ownerUserId)
+            and20(
+              eq23(ariaUnifiedIssues.source, issue.source),
+              eq23(ariaUnifiedIssues.externalId, issue.externalId),
+              eq23(ariaUnifiedIssues.organizationId, organizationId2),
+              eq23(ariaUnifiedIssues.ownerUserId, ownerUserId)
             )
           ).limit(1);
           if (existing.length === 0) {
             const [saved] = await db.insert(ariaUnifiedIssues).values({
-              organizationId,
+              organizationId: organizationId2,
               ownerUserId,
               // Owner is the user who connected the external tool
               source: issue.source,
@@ -42598,35 +42752,35 @@ var init_ariaExternalCrawler = __esm({
         }
         return savedIssues;
       }
-      async crawlForUser(userId, organizationId) {
+      async crawlForUser(userId, organizationId2) {
         const integrations = await db.select().from(userIntegrations).where(
-          and19(
-            eq22(userIntegrations.userId, userId),
-            eq22(userIntegrations.isConnected, true)
+          and20(
+            eq23(userIntegrations.userId, userId),
+            eq23(userIntegrations.isConnected, true)
           )
         );
-        const user = await db.select().from(users).where(eq22(users.id, userId)).limit(1);
+        const user = await db.select().from(users).where(eq23(users.id, userId)).limit(1);
         if (!user[0]) return [];
         const allIssues = [];
         for (const integration of integrations) {
           try {
-            const issues = await this.crawlIntegration(integration, user[0], organizationId);
+            const issues = await this.crawlIntegration(integration, user[0], organizationId2);
             allIssues.push(...issues);
           } catch (error) {
             console.error(`Error crawling ${integration.provider}:`, error);
           }
         }
-        const savedIssues = await this.saveIssuesToDatabase(allIssues, organizationId, userId);
+        const savedIssues = await this.saveIssuesToDatabase(allIssues, organizationId2, userId);
         return savedIssues;
       }
-      async getUnifiedIssuesForOrg(organizationId) {
+      async getUnifiedIssuesForOrg(organizationId2) {
         const issues = await db.select().from(ariaUnifiedIssues).where(
-          and19(
-            eq22(ariaUnifiedIssues.organizationId, organizationId),
+          and20(
+            eq23(ariaUnifiedIssues.organizationId, organizationId2),
             or11(
-              eq22(ariaUnifiedIssues.status, "detected"),
-              eq22(ariaUnifiedIssues.status, "acknowledged"),
-              eq22(ariaUnifiedIssues.status, "in_progress")
+              eq23(ariaUnifiedIssues.status, "detected"),
+              eq23(ariaUnifiedIssues.status, "acknowledged"),
+              eq23(ariaUnifiedIssues.status, "in_progress")
             )
           )
         ).orderBy(ariaUnifiedIssues.detectedAt);
@@ -42643,7 +42797,7 @@ __export(ariaResolutionExecutor_exports, {
   AriaResolutionExecutor: () => AriaResolutionExecutor,
   ariaResolutionExecutor: () => ariaResolutionExecutor
 });
-import { eq as eq23, and as and20, not as not3, sql as sql16 } from "drizzle-orm";
+import { eq as eq24, and as and21, not as not3, sql as sql17 } from "drizzle-orm";
 var AriaResolutionExecutor, ariaResolutionExecutor;
 var init_ariaResolutionExecutor = __esm({
   "server/ariaResolutionExecutor.ts"() {
@@ -42658,7 +42812,7 @@ var init_ariaResolutionExecutor = __esm({
           acknowledgedBy: userId,
           acknowledgedAt: /* @__PURE__ */ new Date(),
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq23(ariaUnifiedIssues.id, issueId)).returning();
+        }).where(eq24(ariaUnifiedIssues.id, issueId)).returning();
         if (!issue) return null;
         if (autoExecute && issue.autoExecutable && issue.recommendedActions) {
           const actions = issue.recommendedActions;
@@ -42710,7 +42864,7 @@ var init_ariaResolutionExecutor = __esm({
             executedAt: /* @__PURE__ */ new Date(),
             result,
             errorMessage: result.success ? null : result.message
-          }).where(eq23(ariaIssueActions.id, actionLog.id));
+          }).where(eq24(ariaIssueActions.id, actionLog.id));
           if (result.success) {
             await db.update(ariaUnifiedIssues).set({
               status: "auto_resolved",
@@ -42718,7 +42872,7 @@ var init_ariaResolutionExecutor = __esm({
               resolutionAction: JSON.stringify({ actionType, result }),
               resolvedAt: /* @__PURE__ */ new Date(),
               updatedAt: /* @__PURE__ */ new Date()
-            }).where(eq23(ariaUnifiedIssues.id, issueId));
+            }).where(eq24(ariaUnifiedIssues.id, issueId));
           }
           return result;
         } catch (error) {
@@ -42726,28 +42880,28 @@ var init_ariaResolutionExecutor = __esm({
             status: "failed",
             executedAt: /* @__PURE__ */ new Date(),
             errorMessage: error.message
-          }).where(eq23(ariaIssueActions.id, actionLog.id));
+          }).where(eq24(ariaIssueActions.id, actionLog.id));
           return { success: false, message: error.message };
         }
       }
-      async getResourceWorkloadProfiles(organizationId) {
+      async getResourceWorkloadProfiles(organizationId2) {
         const orgUsers = await db.select({
           user: users,
           profile: userProfiles
-        }).from(users).leftJoin(userProfiles, eq23(users.id, userProfiles.userId)).where(eq23(users.organizationId, organizationId));
+        }).from(users).leftJoin(userProfiles, eq24(users.id, userProfiles.userId)).where(eq24(users.organizationId, organizationId2));
         const profiles = [];
         for (const { user, profile } of orgUsers) {
-          const taskCountResult = await db.select({ count: sql16`count(*)::int` }).from(tasks).where(
-            and20(
-              eq23(tasks.assigneeId, user.id),
-              not3(eq23(tasks.status, "completed"))
+          const taskCountResult = await db.select({ count: sql17`count(*)::int` }).from(tasks).where(
+            and21(
+              eq24(tasks.assigneeId, user.id),
+              not3(eq24(tasks.status, "completed"))
             )
           );
-          const clientCountResult = await db.select({ count: sql16`count(*)::int` }).from(clients).where(
-            and20(
-              eq23(clients.assignedUserId, user.id),
-              not3(eq23(clients.status, "active")),
-              not3(eq23(clients.status, "inactive"))
+          const clientCountResult = await db.select({ count: sql17`count(*)::int` }).from(clients).where(
+            and21(
+              eq24(clients.assignedUserId, user.id),
+              not3(eq24(clients.status, "active")),
+              not3(eq24(clients.status, "inactive"))
             )
           );
           const taskCount = taskCountResult[0]?.count || 0;
@@ -42766,8 +42920,8 @@ var init_ariaResolutionExecutor = __esm({
         }
         return profiles.sort((a, b) => a.totalWorkload - b.totalWorkload);
       }
-      async findBestAssignee(organizationId, taskContext) {
-        const profiles = await this.getResourceWorkloadProfiles(organizationId);
+      async findBestAssignee(organizationId2, taskContext) {
+        const profiles = await this.getResourceWorkloadProfiles(organizationId2);
         if (profiles.length === 0) return null;
         const avgWorkload = profiles.reduce((sum3, p) => sum3 + p.totalWorkload, 0) / profiles.length;
         const candidates = profiles.filter((p) => p.totalWorkload < avgWorkload * 1.2);
@@ -42780,7 +42934,7 @@ var init_ariaResolutionExecutor = __esm({
         const context = issue.contextJson || {};
         if (issue.source === "internal" && issue.affectedEntityType === "task") {
           const taskId = issue.affectedEntityId;
-          const [task] = await db.select().from(tasks).where(eq23(tasks.id, taskId)).limit(1);
+          const [task] = await db.select().from(tasks).where(eq24(tasks.id, taskId)).limit(1);
           if (!task) {
             return { success: false, message: "Task not found" };
           }
@@ -42791,8 +42945,8 @@ var init_ariaResolutionExecutor = __esm({
           await db.update(tasks).set({
             assigneeId: newAssignee,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq23(tasks.id, taskId));
-          const [newUser] = await db.select().from(users).where(eq23(users.id, newAssignee)).limit(1);
+          }).where(eq24(tasks.id, taskId));
+          const [newUser] = await db.select().from(users).where(eq24(users.id, newAssignee)).limit(1);
           notificationEvents.emit("taskAssigned", {
             task: { ...task, assigneeId: newAssignee },
             assignee: newUser
@@ -42810,7 +42964,7 @@ var init_ariaResolutionExecutor = __esm({
           return { success: false, message: "Not a lead/client issue" };
         }
         const clientId = issue.affectedEntityId;
-        const [client] = await db.select().from(clients).where(eq23(clients.id, clientId)).limit(1);
+        const [client] = await db.select().from(clients).where(eq24(clients.id, clientId)).limit(1);
         if (!client) {
           return { success: false, message: "Client not found" };
         }
@@ -42826,8 +42980,8 @@ var init_ariaResolutionExecutor = __esm({
         await db.update(clients).set({
           assignedUserId: bestCandidate.userId,
           assignedAt: /* @__PURE__ */ new Date()
-        }).where(eq23(clients.id, clientId));
-        const [newUser] = await db.select().from(users).where(eq23(users.id, bestCandidate.userId)).limit(1);
+        }).where(eq24(clients.id, clientId));
+        const [newUser] = await db.select().from(users).where(eq24(users.id, bestCandidate.userId)).limit(1);
         return {
           success: true,
           message: `Client reassigned to ${newUser?.name || newUser?.email}`,
@@ -42837,7 +42991,7 @@ var init_ariaResolutionExecutor = __esm({
       async executeSendReminder(issue) {
         const context = issue.contextJson || {};
         if (issue.affectedUserId) {
-          const [user] = await db.select().from(users).where(eq23(users.id, issue.affectedUserId)).limit(1);
+          const [user] = await db.select().from(users).where(eq24(users.id, issue.affectedUserId)).limit(1);
           if (user) {
             notificationEvents.emit("genericNotification", {
               userId: user.id,
@@ -42854,7 +43008,7 @@ var init_ariaResolutionExecutor = __esm({
         const context = issue.contextJson || {};
         if (issue.source === "internal" && issue.affectedEntityType === "task") {
           const taskId = issue.affectedEntityId;
-          const [task] = await db.select().from(tasks).where(eq23(tasks.id, taskId)).limit(1);
+          const [task] = await db.select().from(tasks).where(eq24(tasks.id, taskId)).limit(1);
           if (!task || !task.dueDate) {
             return { success: false, message: "Task not found or has no due date" };
           }
@@ -42863,9 +43017,9 @@ var init_ariaResolutionExecutor = __esm({
           await db.update(tasks).set({
             dueDate: newDueDate,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq23(tasks.id, taskId));
+          }).where(eq24(tasks.id, taskId));
           if (task.assigneeId) {
-            const [assignee] = await db.select().from(users).where(eq23(users.id, task.assigneeId)).limit(1);
+            const [assignee] = await db.select().from(users).where(eq24(users.id, task.assigneeId)).limit(1);
             if (assignee) {
               notificationEvents.emit("genericNotification", {
                 userId: assignee.id,
@@ -42892,7 +43046,7 @@ var init_ariaResolutionExecutor = __esm({
       }
       async executeSendStatusCheck(issue) {
         if (issue.affectedUserId) {
-          const [user] = await db.select().from(users).where(eq23(users.id, issue.affectedUserId)).limit(1);
+          const [user] = await db.select().from(users).where(eq24(users.id, issue.affectedUserId)).limit(1);
           if (user) {
             notificationEvents.emit("genericNotification", {
               userId: user.id,
@@ -42918,7 +43072,7 @@ var init_ariaResolutionExecutor = __esm({
           resolutionType: "dismissed",
           resolvedAt: /* @__PURE__ */ new Date(),
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq23(ariaUnifiedIssues.id, issueId)).returning();
+        }).where(eq24(ariaUnifiedIssues.id, issueId)).returning();
         return issue;
       }
       async manuallyResolve(issueId, userId, resolution) {
@@ -42928,7 +43082,7 @@ var init_ariaResolutionExecutor = __esm({
           resolutionAction: resolution,
           resolvedAt: /* @__PURE__ */ new Date(),
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq23(ariaUnifiedIssues.id, issueId)).returning();
+        }).where(eq24(ariaUnifiedIssues.id, issueId)).returning();
         return issue;
       }
     };
@@ -42944,7 +43098,7 @@ __export(metaService_exports, {
   parseMetaLeadFields: () => parseMetaLeadFields,
   upsertMetaLead: () => upsertMetaLead
 });
-import { eq as eq24, and as and21 } from "drizzle-orm";
+import { eq as eq25, and as and22 } from "drizzle-orm";
 async function fetchMetaLeadData(leadgenId, accessToken) {
   const url = `https://graph.facebook.com/v18.0/${leadgenId}?access_token=${accessToken}&fields=field_data,created_time,ad_id,ad_name,form_id`;
   const res = await fetch(url);
@@ -42973,23 +43127,23 @@ function parseMetaLeadFields(fieldData) {
     message: get(["message", "comments", "notes", "inquiry", "description"])
   };
 }
-async function upsertMetaLead(organizationId, data, defaultAssigneeId) {
-  const [admin] = await db.select({ id: users.id }).from(users).where(and21(
-    eq24(users.organizationId, organizationId),
-    eq24(users.role, "Admin")
+async function upsertMetaLead(organizationId2, data, defaultAssigneeId) {
+  const [admin] = await db.select({ id: users.id }).from(users).where(and22(
+    eq25(users.organizationId, organizationId2),
+    eq25(users.role, "Admin")
   )).limit(1);
-  const creatorId = admin?.id;
-  if (!creatorId) throw new Error(`No Admin user found for org ${organizationId}`);
+  const creatorId2 = admin?.id;
+  if (!creatorId2) throw new Error(`No Admin user found for org ${organizationId2}`);
   let clientId;
   const phone = data.phone?.trim() || null;
-  const existingClients = phone ? await db.select().from(clients).where(and21(
-    eq24(clients.organizationId, organizationId),
-    eq24(clients.phone, phone)
+  const existingClients = phone ? await db.select().from(clients).where(and22(
+    eq25(clients.organizationId, organizationId2),
+    eq25(clients.phone, phone)
   )).limit(1) : [];
   if (existingClients.length > 0) {
     clientId = existingClients[0].id;
     if (data.email && !existingClients[0].email) {
-      await db.update(clients).set({ email: data.email, updatedAt: /* @__PURE__ */ new Date() }).where(eq24(clients.id, clientId));
+      await db.update(clients).set({ email: data.email, updatedAt: /* @__PURE__ */ new Date() }).where(eq25(clients.id, clientId));
     }
   } else {
     const notes = [
@@ -43002,8 +43156,8 @@ async function upsertMetaLead(organizationId, data, defaultAssigneeId) {
       company: "Individual",
       email: data.email || null,
       phone: phone || null,
-      organizationId,
-      createdByUserId: creatorId,
+      organizationId: organizationId2,
+      createdByUserId: creatorId2,
       assignedUserId: defaultAssigneeId || null,
       status: "lead",
       source: "user_created",
@@ -43013,15 +43167,15 @@ async function upsertMetaLead(organizationId, data, defaultAssigneeId) {
     }).returning({ id: clients.id });
     clientId = newClient.id;
   }
-  const existingLeads = await db.select({ id: leads.id }).from(leads).where(and21(
-    eq24(leads.organizationId, organizationId),
-    eq24(leads.clientId, clientId)
+  const existingLeads = await db.select({ id: leads.id }).from(leads).where(and22(
+    eq25(leads.organizationId, organizationId2),
+    eq25(leads.clientId, clientId)
   )).limit(1);
   if (existingLeads.length > 0) {
     return { clientId, leadId: existingLeads[0].id, isDuplicate: true };
   }
   const [newLead] = await db.insert(leads).values({
-    organizationId,
+    organizationId: organizationId2,
     clientId,
     dealType: "buy",
     stage: "new",
@@ -43031,7 +43185,7 @@ async function upsertMetaLead(organizationId, data, defaultAssigneeId) {
   }).returning({ id: leads.id });
   return { clientId, leadId: newLead.id, isDuplicate: false };
 }
-async function getMetaSettings(organizationId) {
+async function getMetaSettings(organizationId2) {
   const [org] = await db.select({
     metaPageAccessToken: organizations.metaPageAccessToken,
     metaWebhookVerifyToken: organizations.metaWebhookVerifyToken,
@@ -43040,7 +43194,7 @@ async function getMetaSettings(organizationId) {
     metaDefaultAssigneeId: organizations.metaDefaultAssigneeId,
     metaLeadgenEnabled: organizations.metaLeadgenEnabled,
     metaWhatsappEnabled: organizations.metaWhatsappEnabled
-  }).from(organizations).where(eq24(organizations.id, organizationId));
+  }).from(organizations).where(eq25(organizations.id, organizationId2));
   return org || null;
 }
 var init_metaService = __esm({
@@ -43057,7 +43211,7 @@ __export(whatsappService_exports, {
   WhatsAppService: () => WhatsAppService,
   whatsappService: () => whatsappService
 });
-import { eq as eq25, and as and22, desc as desc14, or as or13 } from "drizzle-orm";
+import { eq as eq26, and as and23, desc as desc14, or as or13 } from "drizzle-orm";
 import OpenAI10 from "openai";
 function getOpenAI5() {
   if (!process.env.OPENAI_API_KEY) return null;
@@ -43089,14 +43243,14 @@ var init_whatsappService = __esm({
         return _WhatsAppService.instance;
       }
       // ── Get org credentials ─────────────────────────────────────────────────────
-      async getOrgCredentials(organizationId) {
+      async getOrgCredentials(organizationId2) {
         const [org] = await db.select({
           phoneNumberId: organizations.metaWhatsappPhoneNumberId,
           accessToken: organizations.metaPageAccessToken,
           orgName: organizations.name,
           defaultAssigneeId: organizations.metaDefaultAssigneeId,
           whatsappEnabled: organizations.metaWhatsappEnabled
-        }).from(organizations).where(eq25(organizations.id, organizationId));
+        }).from(organizations).where(eq26(organizations.id, organizationId2));
         return org || null;
       }
       // ── Core send (Meta Cloud API) ──────────────────────────────────────────────
@@ -43132,14 +43286,14 @@ var init_whatsappService = __esm({
         }
       }
       // ── Send to a staff user by their Al Basel Group userId ───────────────────────────────
-      async sendToUser(userId, text2, organizationId) {
+      async sendToUser(userId, text2, organizationId2) {
         try {
           const [u] = await db.select({
             whatsappPhone: users.whatsappPhone,
             organizationId: users.organizationId
-          }).from(users).where(eq25(users.id, userId));
+          }).from(users).where(eq26(users.id, userId));
           if (!u?.whatsappPhone) return false;
-          const orgId = organizationId || u.organizationId;
+          const orgId = organizationId2 || u.organizationId;
           if (!orgId) return false;
           const creds = await this.getOrgCredentials(orgId);
           if (!creds?.phoneNumberId || !creds?.accessToken) return false;
@@ -43150,14 +43304,14 @@ var init_whatsappService = __esm({
         }
       }
       // ── Manual send to a client phone number (from Al Basel Group UI) ─────────────────────
-      async sendToClient(phone, text2, organizationId, senderUserId) {
-        const creds = await this.getOrgCredentials(organizationId);
+      async sendToClient(phone, text2, organizationId2, senderUserId) {
+        const creds = await this.getOrgCredentials(organizationId2);
         if (!creds?.phoneNumberId || !creds?.accessToken) return false;
         const sent = await this.sendMessage(phone, text2, creds.phoneNumberId, creds.accessToken);
         if (!sent) return false;
         const normalizedPhone = phone.replace(/^\+/, "");
         await db.insert(whatsappMessages).values({
-          organizationId,
+          organizationId: organizationId2,
           contactPhone: normalizedPhone,
           direction: "outbound",
           messageText: text2,
@@ -43168,7 +43322,7 @@ var init_whatsappService = __esm({
         return true;
       }
       // ── Route an incoming WhatsApp message (webhook calls this) ─────────────────
-      async handleIncoming(waId, name, messageText, organizationId, waMessageId) {
+      async handleIncoming(waId, name, messageText, organizationId2, waMessageId) {
         if (waMessageId && this.notifiedItems.has(`wa-msg-${waMessageId}`)) return;
         if (waMessageId) {
           this.notifiedItems.add(`wa-msg-${waMessageId}`);
@@ -43176,17 +43330,17 @@ var init_whatsappService = __esm({
         }
         const normalizedWaId = waId.replace(/^\+/, "");
         const [staffUser] = await db.select().from(users).where(
-          and22(
-            eq25(users.organizationId, organizationId),
-            eq25(users.whatsappPhone, normalizedWaId)
+          and23(
+            eq26(users.organizationId, organizationId2),
+            eq26(users.whatsappPhone, normalizedWaId)
           )
         ).limit(1);
-        const creds = await this.getOrgCredentials(organizationId);
+        const creds = await this.getOrgCredentials(organizationId2);
         if (!creds?.phoneNumberId || !creds?.accessToken) return;
         if (staffUser) {
           await this.handleStaffMessage(staffUser, normalizedWaId, messageText, creds);
         } else {
-          await this.handleCustomerMessage(normalizedWaId, name, messageText, organizationId, creds);
+          await this.handleCustomerMessage(normalizedWaId, name, messageText, organizationId2, creds);
         }
       }
       // ── Staff ↔ ARIA bot ─────────────────────────────────────────────────────────
@@ -43194,7 +43348,7 @@ var init_whatsappService = __esm({
         try {
           let userTimezone = "Asia/Dubai";
           try {
-            const [profile] = await db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq25(userProfiles.userId, staffUser.id));
+            const [profile] = await db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq26(userProfiles.userId, staffUser.id));
             const prefs = profile?.preferences;
             if (prefs?.timezone) userTimezone = prefs.timezone;
           } catch {
@@ -43224,9 +43378,9 @@ var init_whatsappService = __esm({
         }
       }
       // ── Customer auto-reply via ARIA ─────────────────────────────────────────────
-      async handleCustomerMessage(waId, name, text2, organizationId, creds) {
+      async handleCustomerMessage(waId, name, text2, organizationId2, creds) {
         await db.insert(whatsappMessages).values({
-          organizationId,
+          organizationId: organizationId2,
           contactPhone: waId,
           contactName: name || null,
           direction: "inbound",
@@ -43234,7 +43388,7 @@ var init_whatsappService = __esm({
           isAriaReply: false,
           sentAt: /* @__PURE__ */ new Date()
         }).catch((e) => console.warn("[WhatsApp] Failed to store inbound:", e));
-        await upsertMetaLead(organizationId, {
+        await upsertMetaLead(organizationId2, {
           name,
           phone: `+${waId}`,
           message: text2,
@@ -43247,16 +43401,16 @@ var init_whatsappService = __esm({
             direction: whatsappMessages.direction,
             messageText: whatsappMessages.messageText,
             sentAt: whatsappMessages.sentAt
-          }).from(whatsappMessages).where(and22(
-            eq25(whatsappMessages.organizationId, organizationId),
-            eq25(whatsappMessages.contactPhone, waId)
+          }).from(whatsappMessages).where(and23(
+            eq26(whatsappMessages.organizationId, organizationId2),
+            eq26(whatsappMessages.contactPhone, waId)
           )).orderBy(desc14(whatsappMessages.sentAt)).limit(10);
           const [crmClient] = await db.select().from(clients).where(
-            and22(
-              eq25(clients.organizationId, organizationId),
+            and23(
+              eq26(clients.organizationId, organizationId2),
               or13(
-                eq25(clients.phone, `+${waId}`),
-                eq25(clients.phone, waId)
+                eq26(clients.phone, `+${waId}`),
+                eq26(clients.phone, waId)
               )
             )
           ).limit(1);
@@ -43264,7 +43418,7 @@ var init_whatsappService = __esm({
             (m) => `${m.direction === "inbound" ? "Customer" : "Us"}: ${m.messageText}`
           ).join("\n");
           const crmContext = crmClient ? `CRM: ${crmClient.name}, status: ${crmClient.status}, temp: ${crmClient.leadTemperature}` + (crmClient.notes ? `, notes: ${crmClient.notes.substring(0, 200)}` : "") : "New contact \u2014 not in CRM yet";
-          const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq25(organizations.id, organizationId)).limit(1);
+          const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq26(organizations.id, organizationId2)).limit(1);
           const response = await openai5.chat.completions.create({
             model: "gpt-4o-mini",
             temperature: 0.7,
@@ -43288,7 +43442,7 @@ ${historyText}` }] : [],
           if (!reply) return;
           await this.sendMessage(`+${waId}`, reply, creds.phoneNumberId, creds.accessToken);
           await db.insert(whatsappMessages).values({
-            organizationId,
+            organizationId: organizationId2,
             contactPhone: waId,
             contactName: name || null,
             direction: "outbound",
@@ -43430,10 +43584,10 @@ ${data.message.substring(0, 300)}`).catch((e) => console.error("[WhatsApp] Gener
         });
       }
       // ── Broadcast to all managers in an org ──────────────────────────────────────
-      async notifyManagers(organizationId, text2) {
-        const managers = await db.select({ id: users.id, role: users.role }).from(users).where(and22(
-          eq25(users.organizationId, organizationId),
-          eq25(users.isActive, true)
+      async notifyManagers(organizationId2, text2) {
+        const managers = await db.select({ id: users.id, role: users.role }).from(users).where(and23(
+          eq26(users.organizationId, organizationId2),
+          eq26(users.isActive, true)
         ));
         const MANAGER_ROLES2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"];
         for (const u of managers.filter((m) => MANAGER_ROLES2.includes(m.role))) {
@@ -43455,17 +43609,17 @@ __export(routes_exports, {
 });
 import { createServer } from "http";
 import path2 from "path";
-import crypto4 from "crypto";
+import crypto5 from "crypto";
 import fs2 from "fs";
 import bcrypt2 from "bcrypt";
 import jwt from "jsonwebtoken";
 import Stripe2 from "stripe";
 import OpenAI11 from "openai";
-import { sql as sql17, eq as eq26, and as and23, desc as desc15, asc, gte as gte7, inArray as inArray7 } from "drizzle-orm";
+import { sql as sql18, eq as eq27, and as and24, desc as desc15, asc, gte as gte7, inArray as inArray7 } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 async function getBranchScopedUserIds(user) {
   if (BRANCH_FULL_ACCESS.includes(user.role)) return null;
-  const orgUsers = await db.select({ id: users.id, branchId: users.branchId, departmentId: users.departmentId }).from(users).where(eq26(users.organizationId, user.organizationId));
+  const orgUsers = await db.select({ id: users.id, branchId: users.branchId, departmentId: users.departmentId }).from(users).where(eq27(users.organizationId, user.organizationId));
   if (user.role === "Branch Manager")
     return orgUsers.filter((u) => u.branchId === user.branchId).map((u) => u.id);
   if (user.role === "Coordinator")
@@ -43474,7 +43628,7 @@ async function getBranchScopedUserIds(user) {
 }
 function generateSecurePassword() {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&*";
-  const randomBytes = crypto4.randomBytes(12);
+  const randomBytes = crypto5.randomBytes(12);
   let password = "";
   for (let i = 0; i < 12; i++) {
     password += chars.charAt(randomBytes[i] % chars.length);
@@ -43501,13 +43655,13 @@ function extractPersonalDataFromMessage(message) {
   return personalData;
 }
 function generateApiKey() {
-  return "tk_" + crypto4.randomBytes(24).toString("base64url");
+  return "tk_" + crypto5.randomBytes(24).toString("base64url");
 }
 function generateResetToken() {
-  return crypto4.randomBytes(32).toString("hex");
+  return crypto5.randomBytes(32).toString("hex");
 }
 function hashResetToken(token) {
-  return crypto4.createHash("sha256").update(token).digest("hex");
+  return crypto5.createHash("sha256").update(token).digest("hex");
 }
 async function checkPasswordResetPermission(resetterUser, targetUser) {
   if (resetterUser.role === "Admin" || resetterUser.role === "Administrator") {
@@ -44734,7 +44888,7 @@ Reply to: ${email}
         return res.status(403).json({ message: "Access denied" });
       }
       const rows = await db.execute(
-        sql17`SELECT id, name, logo, primary_color, website, phone, address, industry,
+        sql18`SELECT id, name, logo, primary_color, website, phone, address, industry,
                    company_display_name, email_signature_enabled,
                    social_linkedin, social_instagram, social_facebook, social_twitter, social_youtube,
                    aria_auto_reply_enabled, aria_auto_reply_after_minutes,
@@ -44837,7 +44991,7 @@ Reply to: ${email}
       if (req.user.role === "Branch Manager" && req.user.branchId !== id) {
         return res.status(403).json({ message: "You can only view your own branch schedule" });
       }
-      const [branch] = await db.select({ workSchedule: branches.workSchedule, name: branches.name }).from(branches).where(and23(eq26(branches.id, id), eq26(branches.organizationId, req.user.organizationId)));
+      const [branch] = await db.select({ workSchedule: branches.workSchedule, name: branches.name }).from(branches).where(and24(eq27(branches.id, id), eq27(branches.organizationId, req.user.organizationId)));
       if (!branch) {
         return res.status(404).json({ message: "Branch not found" });
       }
@@ -44858,7 +45012,7 @@ Reply to: ${email}
       if (req.user.role === "Branch Manager" && req.user.branchId !== id) {
         return res.status(403).json({ message: "You can only update the schedule for your own branch" });
       }
-      const [updated] = await db.update(branches).set({ workSchedule: schedule2, updatedAt: /* @__PURE__ */ new Date() }).where(and23(eq26(branches.id, id), eq26(branches.organizationId, req.user.organizationId))).returning();
+      const [updated] = await db.update(branches).set({ workSchedule: schedule2, updatedAt: /* @__PURE__ */ new Date() }).where(and24(eq27(branches.id, id), eq27(branches.organizationId, req.user.organizationId))).returning();
       if (!updated) {
         return res.status(404).json({ message: "Branch not found" });
       }
@@ -45861,15 +46015,15 @@ Reply to: ${email}
   });
   app2.get("/api/aria/context", authenticateToken, async (req, res) => {
     try {
-      const organizationId = req.user.organizationId;
+      const organizationId2 = req.user.organizationId;
       const userRole = req.user.role;
       const userId = req.user.id;
       const [organization, allUsers, allTasks, branches5, departments4] = await Promise.all([
-        storage.getOrganization(organizationId),
-        storage.getUsersByOrganization(organizationId),
-        storage.getTasksByOrganization(organizationId),
-        storage.getBranchesByOrganization(organizationId),
-        storage.getDepartmentsByOrganization(organizationId)
+        storage.getOrganization(organizationId2),
+        storage.getUsersByOrganization(organizationId2),
+        storage.getTasksByOrganization(organizationId2),
+        storage.getBranchesByOrganization(organizationId2),
+        storage.getDepartmentsByOrganization(organizationId2)
       ]);
       if (!organization) {
         return res.status(404).json({ message: "Organization not found" });
@@ -46185,21 +46339,21 @@ They'll be notified and can accept the tasks.`;
         status: ariaEmployeeEngagements3.status,
         createdAt: ariaEmployeeEngagements3.createdAt
       }).from(ariaEmployeeEngagements3).where(
-        and23(
-          eq26(ariaEmployeeEngagements3.employeeId, req.user.id),
-          eq26(ariaEmployeeEngagements3.engagementType, "work_assignment"),
-          eq26(ariaEmployeeEngagements3.status, "active")
+        and24(
+          eq27(ariaEmployeeEngagements3.employeeId, req.user.id),
+          eq27(ariaEmployeeEngagements3.engagementType, "work_assignment"),
+          eq27(ariaEmployeeEngagements3.status, "active")
         )
       ).orderBy(desc15(ariaEmployeeEngagements3.createdAt)).limit(10);
       const seenTaskIds = /* @__PURE__ */ new Set();
       const enrichedAssignments = (await Promise.all(assignments.map(async (assignment) => {
-        const messages2 = await db.select().from(ariaEngagementMessages3).where(eq26(ariaEngagementMessages3.engagementId, assignment.id)).orderBy(desc15(ariaEngagementMessages3.createdAt)).limit(1);
+        const messages2 = await db.select().from(ariaEngagementMessages3).where(eq27(ariaEngagementMessages3.engagementId, assignment.id)).orderBy(desc15(ariaEngagementMessages3.createdAt)).limit(1);
         const latestMessage = messages2[0];
         const taskId = latestMessage?.metadata?.taskId;
         const leadId = latestMessage?.metadata?.leadId;
         const uniqueKey = taskId || leadId;
         if (uniqueKey && seenTaskIds.has(uniqueKey)) {
-          await db.update(ariaEmployeeEngagements3).set({ status: "resolved" }).where(eq26(ariaEmployeeEngagements3.id, assignment.id));
+          await db.update(ariaEmployeeEngagements3).set({ status: "resolved" }).where(eq27(ariaEmployeeEngagements3.id, assignment.id));
           return null;
         }
         if (uniqueKey) {
@@ -46207,9 +46361,9 @@ They'll be notified and can accept the tasks.`;
         }
         let taskInfo = null;
         if (taskId) {
-          const [task] = await db.select().from(tasks).where(eq26(tasks.id, taskId)).limit(1);
+          const [task] = await db.select().from(tasks).where(eq27(tasks.id, taskId)).limit(1);
           if (task && task.status === "completed") {
-            await db.update(ariaEmployeeEngagements3).set({ status: "resolved" }).where(eq26(ariaEmployeeEngagements3.id, assignment.id));
+            await db.update(ariaEmployeeEngagements3).set({ status: "resolved" }).where(eq27(ariaEmployeeEngagements3.id, assignment.id));
             return null;
           }
           if (task) {
@@ -46244,11 +46398,11 @@ They'll be notified and can accept the tasks.`;
         return res.status(400).json({ message: "Valid response (accept/occupied) is required" });
       }
       const [assignment] = await db.select().from(ariaEmployeeEngagements3).where(
-        and23(
-          eq26(ariaEmployeeEngagements3.id, req.params.assignmentId),
-          eq26(ariaEmployeeEngagements3.employeeId, req.user.id),
-          eq26(ariaEmployeeEngagements3.engagementType, "work_assignment"),
-          eq26(ariaEmployeeEngagements3.status, "active")
+        and24(
+          eq27(ariaEmployeeEngagements3.id, req.params.assignmentId),
+          eq27(ariaEmployeeEngagements3.employeeId, req.user.id),
+          eq27(ariaEmployeeEngagements3.engagementType, "work_assignment"),
+          eq27(ariaEmployeeEngagements3.status, "active")
         )
       ).limit(1);
       if (!assignment) {
@@ -46384,13 +46538,13 @@ They'll be notified and can accept the tasks.`;
         status: ariaActionLogs.status,
         outcome: ariaActionLogs.outcome,
         createdAt: ariaActionLogs.createdAt
-      }).from(ariaActionLogs).where(and23(
-        eq26(ariaActionLogs.organizationId, req.user.organizationId),
+      }).from(ariaActionLogs).where(and24(
+        eq27(ariaActionLogs.organizationId, req.user.organizationId),
         or15(
-          eq26(ariaActionLogs.initiatedBy, employeeId),
-          eq26(ariaActionLogs.targetUserId, employeeId)
+          eq27(ariaActionLogs.initiatedBy, employeeId),
+          eq27(ariaActionLogs.targetUserId, employeeId)
         ),
-        sql17`${ariaActionLogs.createdAt} > NOW() - INTERVAL '${sql17.raw(String(days))} days'`
+        sql18`${ariaActionLogs.createdAt} > NOW() - INTERVAL '${sql18.raw(String(days))} days'`
       )).orderBy(desc15(ariaActionLogs.createdAt)).limit(100);
       const summary = {
         totalActions: logs.length,
@@ -46435,9 +46589,9 @@ They'll be notified and can accept the tasks.`;
   });
   app2.get("/api/aria360/reminders", authenticateToken, async (req, res) => {
     try {
-      const reminders = await db.select().from(ariaReminders).where(and23(
-        eq26(ariaReminders.userId, req.user.id),
-        eq26(ariaReminders.status, "pending")
+      const reminders = await db.select().from(ariaReminders).where(and24(
+        eq27(ariaReminders.userId, req.user.id),
+        eq27(ariaReminders.status, "pending")
       )).orderBy(asc(ariaReminders.remindAt)).limit(50);
       res.json(reminders);
     } catch (error) {
@@ -46447,9 +46601,9 @@ They'll be notified and can accept the tasks.`;
   });
   app2.delete("/api/aria360/reminders/:id", authenticateToken, async (req, res) => {
     try {
-      await db.update(ariaReminders).set({ status: "cancelled" }).where(and23(
-        eq26(ariaReminders.id, req.params.id),
-        eq26(ariaReminders.userId, req.user.id)
+      await db.update(ariaReminders).set({ status: "cancelled" }).where(and24(
+        eq27(ariaReminders.id, req.params.id),
+        eq27(ariaReminders.userId, req.user.id)
       ));
       res.json({ success: true });
     } catch (error) {
@@ -46919,15 +47073,15 @@ Waiting for acceptance confirmations.`;
       if (!org || !["pro", "business", "enterprise"].includes(org.plan?.toLowerCase() || "")) {
         return res.status(403).json({ message: "PRO subscription required for ARIA email crafting" });
       }
-      const clientsData = await db.select().from(clients).where(and23(
-        eq26(clients.organizationId, req.user.organizationId),
+      const clientsData = await db.select().from(clients).where(and24(
+        eq27(clients.organizationId, req.user.organizationId),
         inArray7(clients.id, limitedClientIds)
       ));
       if (clientsData.length === 0) {
         return res.status(404).json({ message: "No clients found" });
       }
-      const workboardsData = limitedClientIds.length > 0 ? await db.select().from(workboards).where(and23(
-        eq26(workboards.organizationId, req.user.organizationId),
+      const workboardsData = limitedClientIds.length > 0 ? await db.select().from(workboards).where(and24(
+        eq27(workboards.organizationId, req.user.organizationId),
         inArray7(workboards.crmLeadId, limitedClientIds)
       )) : [];
       const senderUser = await storage.getUser(req.user.id);
@@ -47413,11 +47567,11 @@ ${analysis.suggestedActions.map((action) => `\u2022 ${action}`).join("\n")}
       let externalIssues = [];
       try {
         const existingIssues = await db.select().from(ariaUnifiedIssues3).where(
-          and23(
-            eq26(ariaUnifiedIssues3.organizationId, user.organizationId),
-            eq26(ariaUnifiedIssues3.ownerUserId, user.id),
+          and24(
+            eq27(ariaUnifiedIssues3.organizationId, user.organizationId),
+            eq27(ariaUnifiedIssues3.ownerUserId, user.id),
             // User sees their own issues only
-            eq26(ariaUnifiedIssues3.status, "detected")
+            eq27(ariaUnifiedIssues3.status, "detected")
             // Only open/detected issues
           )
         ).orderBy(desc15(ariaUnifiedIssues3.createdAt)).limit(10);
@@ -47501,10 +47655,10 @@ ${analysis.suggestedActions.map((action) => `\u2022 ${action}`).join("\n")}
         read: messages.read,
         senderName: users.name,
         senderRole: users.role
-      }).from(messages).leftJoin(users, eq26(messages.senderId, users.id)).where(
-        and23(
-          eq26(messages.receiverId, user.id),
-          eq26(messages.messageType, "broadcast"),
+      }).from(messages).leftJoin(users, eq27(messages.senderId, users.id)).where(
+        and24(
+          eq27(messages.receiverId, user.id),
+          eq27(messages.messageType, "broadcast"),
           gte7(messages.createdAt, sevenDaysAgo)
         )
       ).orderBy(desc15(messages.createdAt)).limit(10);
@@ -47519,9 +47673,9 @@ ${analysis.suggestedActions.map((action) => `\u2022 ${action}`).join("\n")}
       const { id } = req.params;
       const user = req.user;
       const result = await db.update(messages).set({ read: true }).where(
-        and23(
-          eq26(messages.id, id),
-          eq26(messages.receiverId, user.id)
+        and24(
+          eq27(messages.id, id),
+          eq27(messages.receiverId, user.id)
         )
       );
       res.json({ success: true });
@@ -47544,9 +47698,9 @@ ${analysis.suggestedActions.map((action) => `\u2022 ${action}`).join("\n")}
       if (isEmployee) {
         console.log(`[ARIA] Employee self-acknowledgment - starting direct conversation with ${user.name}`);
         const employeeTasks = await db.select().from(tasks).where(
-          and23(
-            eq26(tasks.assigneeId, user.id),
-            or15(eq26(tasks.status, "In Progress"), eq26(tasks.status, "Pending"))
+          and24(
+            eq27(tasks.assigneeId, user.id),
+            or15(eq27(tasks.status, "In Progress"), eq27(tasks.status, "Pending"))
           )
         ).limit(5);
         const hasTasks = employeeTasks.length > 0;
@@ -49369,7 +49523,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         return res.status(400).json({ message: "Image exceeds 10MB limit" });
       }
       const ext = fileName.split(".").pop()?.toLowerCase() || contentType.split("/")[1] || "png";
-      const imageId = crypto4.randomUUID();
+      const imageId = crypto5.randomUUID();
       const savedName = `${imageId}.${ext}`;
       const saveDir = path2.join(process.cwd(), "client", "public", "email-images");
       if (!fs2.existsSync(saveDir)) fs2.mkdirSync(saveDir, { recursive: true });
@@ -49401,7 +49555,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     });
     res.end(gif);
     try {
-      await db.execute(sql17`
+      await db.execute(sql18`
         UPDATE email_tracking
         SET open_count    = open_count + 1,
             last_opened_at  = NOW(),
@@ -49427,7 +49581,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         return res.status(400).json({ message: "Image exceeds 15MB limit" });
       }
       const ext = fileName.split(".").pop()?.toLowerCase() || contentType.split("/")[1] || "jpg";
-      const imageId = crypto4.randomUUID();
+      const imageId = crypto5.randomUUID();
       const savedName = `${imageId}.${ext}`;
       const saveDir = path2.join(process.cwd(), "client", "public", "inventory-images");
       if (!fs2.existsSync(saveDir)) fs2.mkdirSync(saveDir, { recursive: true });
@@ -49471,7 +49625,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         return res.status(400).json({ message: "File exceeds 25MB limit" });
       }
       const ext = fileName.split(".").pop()?.toLowerCase() || "pdf";
-      const fileId = crypto4.randomUUID();
+      const fileId = crypto5.randomUUID();
       const savedName = `${fileId}.${ext}`;
       const saveDir = path2.join(process.cwd(), "client", "public", "deal-contracts");
       if (!fs2.existsSync(saveDir)) fs2.mkdirSync(saveDir, { recursive: true });
@@ -49499,7 +49653,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       const orgId = req.user.organizationId;
       const [campaignsResult, trackingOverview, trackingByName, dailyVolumeResult] = await Promise.all([
         // Bulk campaigns — source of truth for sent counts
-        db.execute(sql17`
+        db.execute(sql18`
           SELECT
             id,
             COALESCE(campaign_name, subject)  AS campaign_name,
@@ -49514,12 +49668,12 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             updated_at
           FROM crm_email_campaigns
           WHERE organization_id = ${orgId}
-            AND created_at >= NOW() - INTERVAL '${sql17.raw(String(days))} days'
+            AND created_at >= NOW() - INTERVAL '${sql18.raw(String(days))} days'
           ORDER BY created_at DESC
           LIMIT 100
         `),
         // Overall open/bounce totals from email_tracking (all tracked emails)
-        db.execute(sql17`
+        db.execute(sql18`
           SELECT
             COUNT(*)::int                                AS tracked_sent,
             COALESCE(SUM(open_count), 0)::int            AS total_opens,
@@ -49527,10 +49681,10 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             COUNT(*) FILTER (WHERE bounced = TRUE)::int  AS bounced_count
           FROM email_tracking
           WHERE organization_id = ${orgId}
-            AND created_at >= NOW() - INTERVAL '${sql17.raw(String(days))} days'
+            AND created_at >= NOW() - INTERVAL '${sql18.raw(String(days))} days'
         `),
         // Tracking opens/bounces grouped by campaign name (for campaigns that have tracking)
-        db.execute(sql17`
+        db.execute(sql18`
           SELECT
             campaign_name,
             COUNT(*) FILTER (WHERE open_count > 0)::int AS opened,
@@ -49542,7 +49696,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           GROUP BY campaign_name
         `),
         // Daily send volume from crm_email_campaigns
-        db.execute(sql17`
+        db.execute(sql18`
           SELECT
             TO_CHAR(DATE(created_at), 'Mon DD') AS date,
             DATE(created_at)                    AS sort_date,
@@ -49607,7 +49761,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.get("/api/crm/email-tracking/:clientEmail", authenticateToken, async (req, res) => {
     try {
       const { clientEmail } = req.params;
-      const stats = await db.execute(sql17`
+      const stats = await db.execute(sql18`
         SELECT
           COUNT(*)::int                                          AS total_sent,
           COALESCE(SUM(open_count), 0)::int                     AS total_opens,
@@ -50045,11 +50199,11 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.get("/api/wellness/team/:organizationId", authenticateToken, async (req, res) => {
     try {
-      const { organizationId } = req.params;
+      const { organizationId: organizationId2 } = req.params;
       if (!["Admin", "Branch Manager", "Coordinator"].includes(req.user.role)) {
         return res.status(403).json({ message: "Insufficient permissions to view team wellness data" });
       }
-      if (req.user.organizationId !== organizationId) {
+      if (req.user.organizationId !== organizationId2) {
         return res.status(403).json({ message: "Access denied" });
       }
       const teamWellness3 = {
@@ -50621,9 +50775,9 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.get("/api/subscription", authenticateToken, async (req, res) => {
     try {
-      const organizationId = req.user.organizationId;
-      const organization = await storage.getOrganization(organizationId);
-      const orgUsers = await storage.getUsersByOrganization(organizationId);
+      const organizationId2 = req.user.organizationId;
+      const organization = await storage.getOrganization(organizationId2);
+      const orgUsers = await storage.getUsersByOrganization(organizationId2);
       const actualUserCount = orgUsers.length;
       const planLimits = {
         free: 5,
@@ -50648,7 +50802,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.post("/api/subscription/upgrade", authenticateToken, async (req, res) => {
     try {
       const { plan, billingCycle, paymentMethodId } = req.body;
-      const organizationId = req.user.organizationId;
+      const organizationId2 = req.user.organizationId;
       const validPlans = ["free", "pro", "business", "enterprise"];
       const validCycles = ["monthly", "quarterly", "yearly"];
       if (!validPlans.includes(plan)) {
@@ -50657,7 +50811,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (!validCycles.includes(billingCycle)) {
         return res.status(400).json({ message: "Invalid billing cycle" });
       }
-      await storage.updateOrganizationSubscription(organizationId, {
+      await storage.updateOrganizationSubscription(organizationId2, {
         plan,
         billingCycle,
         subscriptionStatus: "active",
@@ -50676,7 +50830,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.post("/api/subscription/downgrade", authenticateToken, async (req, res) => {
     try {
       const { newPlan, billingCycle } = req.body;
-      const organizationId = req.user.organizationId;
+      const organizationId2 = req.user.organizationId;
       const validPlans = ["free", "pro", "business", "enterprise"];
       const validCycles = ["monthly", "quarterly", "annually"];
       if (!validPlans.includes(newPlan)) {
@@ -50685,7 +50839,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (billingCycle && !validCycles.includes(billingCycle)) {
         return res.status(400).json({ message: "Invalid billing cycle" });
       }
-      await storage.updateOrganizationSubscription(organizationId, {
+      await storage.updateOrganizationSubscription(organizationId2, {
         plan: newPlan,
         status: "active"
       });
@@ -50780,8 +50934,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.get("/api/pulse-surveys", authenticateToken, async (req, res) => {
     try {
-      const organizationId = req.user.organizationId;
-      const surveys = await storage.getPulseSurveysByOrganization(organizationId);
+      const organizationId2 = req.user.organizationId;
+      const surveys = await storage.getPulseSurveysByOrganization(organizationId2);
       res.json(surveys);
     } catch (error) {
       console.error("Get pulse surveys error:", error);
@@ -50810,8 +50964,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.get("/api/pulse-surveys/available", authenticateToken, async (req, res) => {
     try {
       const userId = req.user.id;
-      const organizationId = req.user.organizationId;
-      const surveys = await storage.getAvailableSurveysForUser(userId, organizationId);
+      const organizationId2 = req.user.organizationId;
+      const surveys = await storage.getAvailableSurveysForUser(userId, organizationId2);
       res.json(surveys);
     } catch (error) {
       console.error("Get available surveys error:", error);
@@ -50841,8 +50995,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         if (!["Admin", "Manager", "Branch Manager", "Coordinator"].includes(req.user.role)) {
           return res.status(403).json({ message: "Insufficient permissions to view all responses" });
         }
-        const organizationId = req.user.organizationId;
-        const surveys = await storage.getPulseSurveysByOrganization(organizationId);
+        const organizationId2 = req.user.organizationId;
+        const surveys = await storage.getPulseSurveysByOrganization(organizationId2);
         const allResponses = [];
         for (const survey of surveys) {
           const responses = await storage.getSurveyResponses(survey.id);
@@ -50880,8 +51034,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.get("/api/survey-metrics", authenticateToken, async (req, res) => {
     try {
-      const organizationId = req.user.organizationId;
-      const metrics = await storage.getSurveyMetrics(organizationId);
+      const organizationId2 = req.user.organizationId;
+      const metrics = await storage.getSurveyMetrics(organizationId2);
       res.json(metrics);
     } catch (error) {
       console.error("Get survey metrics error:", error);
@@ -50890,8 +51044,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.get("/api/survey-insights", authenticateToken, async (req, res) => {
     try {
-      const organizationId = req.user.organizationId;
-      const insights = await storage.getSurveyInsights(organizationId);
+      const organizationId2 = req.user.organizationId;
+      const insights = await storage.getSurveyInsights(organizationId2);
       res.json(insights);
     } catch (error) {
       console.error("Get survey insights error:", error);
@@ -50900,8 +51054,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.get("/api/survey-response-trends", authenticateToken, async (req, res) => {
     try {
-      const organizationId = req.user.organizationId;
-      const trends = await storage.getSurveyResponseTrends(organizationId);
+      const organizationId2 = req.user.organizationId;
+      const trends = await storage.getSurveyResponseTrends(organizationId2);
       res.json(trends);
     } catch (error) {
       console.error("Get survey response trends error:", error);
@@ -50926,14 +51080,14 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.get("/api/debug/survey-stats", async (req, res) => {
     try {
-      const organizationId = "2479e3c9-7159-436f-97d6-9808a5a1c5c8";
+      const organizationId2 = "2479e3c9-7159-436f-97d6-9808a5a1c5c8";
       const userId = "04103276-f926-4c2d-9708-22bde98b0be0";
       const testToken = jwt.sign({ userId }, JWT_SECRET, { expiresIn: "1h" });
-      const surveys = await storage.getPulseSurveysByOrganization(organizationId);
-      const metrics = await storage.getSurveyMetrics(organizationId);
+      const surveys = await storage.getPulseSurveysByOrganization(organizationId2);
+      const metrics = await storage.getSurveyMetrics(organizationId2);
       res.json({
         testToken,
-        organizationId,
+        organizationId: organizationId2,
         surveys,
         metrics,
         surveyCount: surveys.length
@@ -50948,17 +51102,17 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (req.user.role !== "Admin") {
         return res.status(403).json({ message: "Only Admin can seed challenges" });
       }
-      const organizationId = req.user.organizationId;
-      if (!organizationId) {
+      const organizationId2 = req.user.organizationId;
+      if (!organizationId2) {
         return res.status(400).json({ message: "Organization ID required" });
       }
-      const existingChallenges = await storage.getChallengesByOrganization(organizationId);
+      const existingChallenges = await storage.getChallengesByOrganization(organizationId2);
       if (existingChallenges.length > 0) {
         return res.status(400).json({
           message: `Organization already has ${existingChallenges.length} challenges. Use challenge management to add more.`
         });
       }
-      const seededChallenges = await seedChallenges(organizationId);
+      const seededChallenges = await seedChallenges(organizationId2);
       res.json({
         message: `Successfully seeded ${seededChallenges.length} challenges for your organization`,
         challenges: seededChallenges.length
@@ -51703,8 +51857,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.post("/api/subscriptions/simulate-success", authenticateToken, async (req, res) => {
     try {
-      const { plan, billingCycle, organizationId } = req.body;
-      console.log(`\u{1F9EA} TEST MODE: Simulating successful payment for ${plan} plan (${billingCycle}) for organization ${organizationId}`);
+      const { plan, billingCycle, organizationId: organizationId2 } = req.body;
+      console.log(`\u{1F9EA} TEST MODE: Simulating successful payment for ${plan} plan (${billingCycle}) for organization ${organizationId2}`);
       res.json({
         success: true,
         message: "Payment simulation completed successfully",
@@ -51722,8 +51876,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   });
   app2.get("/api/subscriptions/status/:organizationId", authenticateToken, async (req, res) => {
     try {
-      const { organizationId } = req.params;
-      const organization = await storage.getOrganization(organizationId);
+      const { organizationId: organizationId2 } = req.params;
+      const organization = await storage.getOrganization(organizationId2);
       if (!organization) {
         return res.status(404).json({ error: "Organization not found" });
       }
@@ -52271,13 +52425,14 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.use(subscriptionRoutes_default);
   app2.use("/api/crm", authenticateToken, router2);
   app2.use("/api/leads", authenticateToken, leadRoutes_default);
+  app2.use("/api/website-leads", websiteLeadsRoutes_default);
   app2.get("/api/integrations/callback/:provider", handleOAuthCallback);
   app2.use("/api/integrations", authenticateToken, integrationsRoutes_default);
   app2.post("/api/telegram/webhook", async (req, res) => {
     try {
       const botToken = process.env.TELEGRAM_BOT_TOKEN;
       if (botToken) {
-        const expectedSecret = crypto4.createHash("sha256").update(botToken + "_webhook_secret").digest("hex").slice(0, 32);
+        const expectedSecret = crypto5.createHash("sha256").update(botToken + "_webhook_secret").digest("hex").slice(0, 32);
         const receivedSecret = req.headers["x-telegram-bot-api-secret-token"];
         if (receivedSecret !== expectedSecret) {
           console.warn("Telegram webhook: Invalid secret token");
@@ -52348,7 +52503,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (!account) {
         return res.status(404).json({ message: "Telegram not connected" });
       }
-      await db.update(telegramAccounts).set({ notificationPrefs: validatedPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq26(telegramAccounts.id, account.id));
+      await db.update(telegramAccounts).set({ notificationPrefs: validatedPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq27(telegramAccounts.id, account.id));
       res.json({ success: true });
     } catch (error) {
       console.error("Update Telegram preferences error:", error);
@@ -52358,7 +52513,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.get("/api/notification-preferences", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const profile = await db.select().from(userProfiles).where(eq26(userProfiles.userId, user.id)).limit(1);
+      const profile = await db.select().from(userProfiles).where(eq27(userProfiles.userId, user.id)).limit(1);
       const preferences = profile[0]?.preferences || {};
       res.json({
         deliveryChannel: preferences.notificationDeliveryChannel || "email",
@@ -52379,7 +52534,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (deliveryChannel && !validChannels.includes(deliveryChannel)) {
         return res.status(400).json({ message: "Invalid delivery channel" });
       }
-      const profile = await db.select().from(userProfiles).where(eq26(userProfiles.userId, user.id)).limit(1);
+      const profile = await db.select().from(userProfiles).where(eq27(userProfiles.userId, user.id)).limit(1);
       const currentPrefs = profile[0]?.preferences || {};
       const updatedPrefs = {
         ...currentPrefs,
@@ -52388,7 +52543,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         ...telegramEnabled !== void 0 && { telegramNotificationsEnabled: telegramEnabled }
       };
       if (profile[0]) {
-        await db.update(userProfiles).set({ preferences: updatedPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq26(userProfiles.userId, user.id));
+        await db.update(userProfiles).set({ preferences: updatedPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq27(userProfiles.userId, user.id));
       } else {
         await db.insert(userProfiles).values({
           userId: user.id,
@@ -52409,7 +52564,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (!account) {
         return res.status(404).json({ message: "Telegram not connected" });
       }
-      await db.update(telegramAccounts).set({ status: "disabled", updatedAt: /* @__PURE__ */ new Date() }).where(eq26(telegramAccounts.id, account.id));
+      await db.update(telegramAccounts).set({ status: "disabled", updatedAt: /* @__PURE__ */ new Date() }).where(eq27(telegramAccounts.id, account.id));
       res.json({ success: true });
     } catch (error) {
       console.error("Disconnect Telegram error:", error);
@@ -52465,7 +52620,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/pulse-surveys", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const surveys = await db.select().from(pulseSurveys).where(eq26(pulseSurveys.organizationId, user.organizationId)).orderBy(desc15(pulseSurveys.createdAt));
+      const surveys = await db.select().from(pulseSurveys).where(eq27(pulseSurveys.organizationId, user.organizationId)).orderBy(desc15(pulseSurveys.createdAt));
       res.json(surveys);
     } catch (error) {
       console.error("Get pulse surveys error:", error);
@@ -52498,9 +52653,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (!["Admin", "Branch Manager", "Coordinator"].includes(user.role)) {
         return res.status(403).json({ message: "Insufficient permissions" });
       }
-      const [updatedSurvey] = await db.update(pulseSurveys).set({ ...req.body, updatedAt: /* @__PURE__ */ new Date() }).where(and23(
-        eq26(pulseSurveys.id, id),
-        eq26(pulseSurveys.organizationId, user.organizationId)
+      const [updatedSurvey] = await db.update(pulseSurveys).set({ ...req.body, updatedAt: /* @__PURE__ */ new Date() }).where(and24(
+        eq27(pulseSurveys.id, id),
+        eq27(pulseSurveys.organizationId, user.organizationId)
       )).returning();
       if (!updatedSurvey) {
         return res.status(404).json({ message: "Survey not found" });
@@ -52518,9 +52673,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (!["Admin", "Branch Manager", "Coordinator"].includes(user.role)) {
         return res.status(403).json({ message: "Insufficient permissions" });
       }
-      await db.delete(pulseSurveys).where(and23(
-        eq26(pulseSurveys.id, id),
-        eq26(pulseSurveys.organizationId, user.organizationId)
+      await db.delete(pulseSurveys).where(and24(
+        eq27(pulseSurveys.id, id),
+        eq27(pulseSurveys.organizationId, user.organizationId)
       ));
       res.json({ message: "Survey deleted successfully" });
     } catch (error) {
@@ -52535,7 +52690,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (!["Admin", "Branch Manager", "Coordinator"].includes(user.role)) {
         return res.status(403).json({ message: "Insufficient permissions" });
       }
-      const responses = await db.select().from(surveyResponses).where(eq26(surveyResponses.surveyId, id)).orderBy(desc15(surveyResponses.submittedAt));
+      const responses = await db.select().from(surveyResponses).where(eq27(surveyResponses.surveyId, id)).orderBy(desc15(surveyResponses.submittedAt));
       res.json(responses);
     } catch (error) {
       console.error("Get survey responses error:", error);
@@ -52574,7 +52729,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           name: users.name,
           email: users.email
         }
-      }).from(shoutouts).leftJoin(users, eq26(shoutouts.recipientId, users.id)).where(eq26(shoutouts.organizationId, user.organizationId)).orderBy(desc15(shoutouts.createdAt)).limit(100);
+      }).from(shoutouts).leftJoin(users, eq27(shoutouts.recipientId, users.id)).where(eq27(shoutouts.organizationId, user.organizationId)).orderBy(desc15(shoutouts.createdAt)).limit(100);
       res.json(allShoutouts);
     } catch (error) {
       console.error("Get shoutouts error:", error);
@@ -52605,9 +52760,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { id } = req.params;
-      await db.delete(shoutouts).where(and23(
-        eq26(shoutouts.id, id),
-        eq26(shoutouts.organizationId, user.organizationId)
+      await db.delete(shoutouts).where(and24(
+        eq27(shoutouts.id, id),
+        eq27(shoutouts.organizationId, user.organizationId)
       ));
       res.json({ message: "Shoutout deleted successfully" });
     } catch (error) {
@@ -52624,7 +52779,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           id: users.id,
           name: users.name
         }
-      }).from(scheduledCelebrations).leftJoin(users, eq26(scheduledCelebrations.recipientId, users.id)).where(eq26(scheduledCelebrations.organizationId, user.organizationId)).orderBy(asc(scheduledCelebrations.scheduledDateTime));
+      }).from(scheduledCelebrations).leftJoin(users, eq27(scheduledCelebrations.recipientId, users.id)).where(eq27(scheduledCelebrations.organizationId, user.organizationId)).orderBy(asc(scheduledCelebrations.scheduledDateTime));
       res.json(celebrations);
     } catch (error) {
       console.error("Get scheduled celebrations error:", error);
@@ -52653,9 +52808,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { id } = req.params;
-      await db.delete(scheduledCelebrations).where(and23(
-        eq26(scheduledCelebrations.id, id),
-        eq26(scheduledCelebrations.organizationId, user.organizationId)
+      await db.delete(scheduledCelebrations).where(and24(
+        eq27(scheduledCelebrations.id, id),
+        eq27(scheduledCelebrations.organizationId, user.organizationId)
       ));
       res.json({ message: "Scheduled celebration deleted successfully" });
     } catch (error) {
@@ -52914,23 +53069,23 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   const { ariaResolutionExecutor: ariaResolutionExecutor2 } = await Promise.resolve().then(() => (init_ariaResolutionExecutor(), ariaResolutionExecutor_exports));
   const { ariaAutonomyService: ariaAutonomyService2 } = await Promise.resolve().then(() => (init_ariaAutonomyService(), ariaAutonomyService_exports));
   const { ariaUnifiedIssues: ariaUnifiedIssues3, ariaIssueActions: ariaIssueActions3, ariaExternalSyncStatus: ariaExternalSyncStatus3, ariaEmployeeEngagements: ariaEmployeeEngagements3, ariaEngagementMessages: ariaEngagementMessages3, ariaStabilityScans: ariaStabilityScans2, taskCollaborators: taskCollaborators2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-  const { or: or15, isNull: isNull7 } = await import("drizzle-orm");
+  const { or: or15, isNull: isNull8 } = await import("drizzle-orm");
   app2.get("/api/aria/unified-issues", authenticateToken, async (req, res) => {
     try {
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const issues = await db.select().from(ariaUnifiedIssues3).where(
-        and23(
-          eq26(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and24(
+          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq26(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
             // User's own external issues
-            isManager2 ? isNull7(ariaUnifiedIssues3.ownerUserId) : sql17`false`
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
             // Managers see internal issues (NULL ownerUserId)
           ),
           or15(
-            eq26(ariaUnifiedIssues3.status, "detected"),
-            eq26(ariaUnifiedIssues3.status, "acknowledged"),
-            eq26(ariaUnifiedIssues3.status, "in_progress")
+            eq27(ariaUnifiedIssues3.status, "detected"),
+            eq27(ariaUnifiedIssues3.status, "acknowledged"),
+            eq27(ariaUnifiedIssues3.status, "in_progress")
           )
         )
       ).orderBy(desc15(ariaUnifiedIssues3.detectedAt));
@@ -52962,12 +53117,12 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { autoExecute = true } = req.body;
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const [existingIssue] = await db.select().from(ariaUnifiedIssues3).where(
-        and23(
-          eq26(ariaUnifiedIssues3.id, id),
-          eq26(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and24(
+          eq27(ariaUnifiedIssues3.id, id),
+          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq26(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull7(ariaUnifiedIssues3.ownerUserId) : sql17`false`
+            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
           )
         )
       ).limit(1);
@@ -53018,12 +53173,12 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { actionType } = req.body;
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const [issue] = await db.select().from(ariaUnifiedIssues3).where(
-        and23(
-          eq26(ariaUnifiedIssues3.id, id),
-          eq26(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and24(
+          eq27(ariaUnifiedIssues3.id, id),
+          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq26(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull7(ariaUnifiedIssues3.ownerUserId) : sql17`false`
+            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
           )
         )
       ).limit(1);
@@ -53042,12 +53197,12 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { id } = req.params;
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const [existingIssue] = await db.select().from(ariaUnifiedIssues3).where(
-        and23(
-          eq26(ariaUnifiedIssues3.id, id),
-          eq26(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and24(
+          eq27(ariaUnifiedIssues3.id, id),
+          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq26(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull7(ariaUnifiedIssues3.ownerUserId) : sql17`false`
+            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
           )
         )
       ).limit(1);
@@ -53067,12 +53222,12 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { resolution } = req.body;
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const [existingIssue] = await db.select().from(ariaUnifiedIssues3).where(
-        and23(
-          eq26(ariaUnifiedIssues3.id, id),
-          eq26(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and24(
+          eq27(ariaUnifiedIssues3.id, id),
+          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq26(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull7(ariaUnifiedIssues3.ownerUserId) : sql17`false`
+            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
           )
         )
       ).limit(1);
@@ -53120,7 +53275,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   });
   app2.get("/api/aria/stability/history", authenticateToken, async (req, res) => {
     try {
-      const scans = await db.select().from(ariaStabilityScans2).where(eq26(ariaStabilityScans2.organizationId, req.user.organizationId)).orderBy(desc15(ariaStabilityScans2.createdAt)).limit(20);
+      const scans = await db.select().from(ariaStabilityScans2).where(eq27(ariaStabilityScans2.organizationId, req.user.organizationId)).orderBy(desc15(ariaStabilityScans2.createdAt)).limit(20);
       res.json(scans);
     } catch (error) {
       console.error("Failed to fetch scan history:", error);
@@ -53177,9 +53332,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/aria/engagements/active", authenticateToken, async (req, res) => {
     try {
       const engagements = await db.select().from(ariaEmployeeEngagements3).where(
-        and23(
-          eq26(ariaEmployeeEngagements3.organizationId, req.user.organizationId),
-          eq26(ariaEmployeeEngagements3.status, "active")
+        and24(
+          eq27(ariaEmployeeEngagements3.organizationId, req.user.organizationId),
+          eq27(ariaEmployeeEngagements3.status, "active")
         )
       ).orderBy(desc15(ariaEmployeeEngagements3.updatedAt));
       res.json(engagements);
@@ -53200,7 +53355,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/aria/engagements/:id", authenticateToken, async (req, res) => {
     try {
       const { id } = req.params;
-      const [engagement] = await db.select().from(ariaEmployeeEngagements3).where(eq26(ariaEmployeeEngagements3.id, id)).limit(1);
+      const [engagement] = await db.select().from(ariaEmployeeEngagements3).where(eq27(ariaEmployeeEngagements3.id, id)).limit(1);
       if (!engagement) {
         return res.status(404).json({ message: "Engagement not found" });
       }
@@ -53305,9 +53460,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   });
   app2.get("/api/business-email/config", authenticateToken, async (req, res) => {
     try {
-      const config = await db.select().from(businessEmailConfigs).where(and23(
-        eq26(businessEmailConfigs.organizationId, req.user.organizationId),
-        eq26(businessEmailConfigs.userId, req.user.id)
+      const config = await db.select().from(businessEmailConfigs).where(and24(
+        eq27(businessEmailConfigs.organizationId, req.user.organizationId),
+        eq27(businessEmailConfigs.userId, req.user.id)
       )).limit(1);
       if (!config.length) {
         return res.json(null);
@@ -53325,9 +53480,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (!emailAddress || !imapHost || !smtpHost || !username || !password) {
         return res.status(400).json({ message: "Missing required fields" });
       }
-      const existing = await db.select().from(businessEmailConfigs).where(and23(
-        eq26(businessEmailConfigs.organizationId, req.user.organizationId),
-        eq26(businessEmailConfigs.userId, req.user.id)
+      const existing = await db.select().from(businessEmailConfigs).where(and24(
+        eq27(businessEmailConfigs.organizationId, req.user.organizationId),
+        eq27(businessEmailConfigs.userId, req.user.id)
       )).limit(1);
       const parsedSmtpPort = smtpPort || 587;
       if (existing.length > 0) {
@@ -53343,7 +53498,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           username,
           password,
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq26(businessEmailConfigs.id, existing[0].id));
+        }).where(eq27(businessEmailConfigs.id, existing[0].id));
         res.json({ message: "Email configuration updated" });
       } else {
         await db.insert(businessEmailConfigs).values({
@@ -53423,7 +53578,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         return res.status(404).json({ message: "No email configuration found" });
       }
       const result = await emailService.syncInbox(req.body.maxMessages || 50);
-      await db.update(businessEmailConfigs).set({ lastSyncAt: /* @__PURE__ */ new Date(), syncStatus: result.error ? "error" : "synced" }).where(eq26(businessEmailConfigs.organizationId, req.user.organizationId));
+      await db.update(businessEmailConfigs).set({ lastSyncAt: /* @__PURE__ */ new Date(), syncStatus: result.error ? "error" : "synced" }).where(eq27(businessEmailConfigs.organizationId, req.user.organizationId));
       res.json(result);
     } catch (error) {
       console.error("Sync inbox error:", error);
@@ -53441,7 +53596,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         );
         return res.json(messages3);
       }
-      const messages2 = await db.select().from(emailMessages).where(eq26(emailMessages.organizationId, req.user.organizationId)).orderBy(desc15(emailMessages.sentAt)).limit(parseInt(limit) || 50);
+      const messages2 = await db.select().from(emailMessages).where(eq27(emailMessages.organizationId, req.user.organizationId)).orderBy(desc15(emailMessages.sentAt)).limit(parseInt(limit) || 50);
       res.json(messages2);
     } catch (error) {
       console.error("Get email messages error:", error);
@@ -53473,11 +53628,11 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const { category } = req.query;
       const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(req.user.role);
-      const branchCondition = isBranchRestricted && req.user.branchId ? or15(isNull7(ariaKnowledgeBase.branchId), eq26(ariaKnowledgeBase.branchId, req.user.branchId)) : void 0;
-      const baseWhere = and23(
-        eq26(ariaKnowledgeBase.organizationId, req.user.organizationId),
+      const branchCondition = isBranchRestricted && req.user.branchId ? or15(isNull8(ariaKnowledgeBase.branchId), eq27(ariaKnowledgeBase.branchId, req.user.branchId)) : void 0;
+      const baseWhere = and24(
+        eq27(ariaKnowledgeBase.organizationId, req.user.organizationId),
         branchCondition,
-        category && category !== "all" ? eq26(ariaKnowledgeBase.category, category) : void 0
+        category && category !== "all" ? eq27(ariaKnowledgeBase.category, category) : void 0
       );
       const items = await db.select().from(ariaKnowledgeBase).where(baseWhere).orderBy(desc15(ariaKnowledgeBase.createdAt));
       res.json(items);
@@ -53533,9 +53688,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         keywords,
         branchId: BRANCH_FULL_ACCESS.includes(req.user.role) ? branchId || null : req.user.branchId,
         updatedAt: /* @__PURE__ */ new Date()
-      }).where(and23(
-        eq26(ariaKnowledgeBase.id, id),
-        eq26(ariaKnowledgeBase.organizationId, req.user.organizationId)
+      }).where(and24(
+        eq27(ariaKnowledgeBase.id, id),
+        eq27(ariaKnowledgeBase.organizationId, req.user.organizationId)
       )).returning();
       if (!item) {
         return res.status(404).json({ message: "Knowledge base item not found" });
@@ -53552,9 +53707,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         return res.status(403).json({ message: "Only admins can delete knowledge base items" });
       }
       const { id } = req.params;
-      await db.delete(ariaKnowledgeBase).where(and23(
-        eq26(ariaKnowledgeBase.id, id),
-        eq26(ariaKnowledgeBase.organizationId, req.user.organizationId)
+      await db.delete(ariaKnowledgeBase).where(and24(
+        eq27(ariaKnowledgeBase.id, id),
+        eq27(ariaKnowledgeBase.organizationId, req.user.organizationId)
       ));
       res.json({ message: "Knowledge base item deleted" });
     } catch (error) {
@@ -53566,17 +53721,17 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { dealType, stage, assignedUserId, industry } = req.query;
-      let conditions = [eq26(deals.organizationId, user.organizationId)];
-      if (dealType) conditions.push(eq26(deals.dealType, dealType));
-      if (stage) conditions.push(eq26(deals.stage, stage));
-      if (assignedUserId) conditions.push(eq26(deals.assignedUserId, assignedUserId));
-      if (industry) conditions.push(sql17`deals.industry = ${industry}`);
+      let conditions = [eq27(deals.organizationId, user.organizationId)];
+      if (dealType) conditions.push(eq27(deals.dealType, dealType));
+      if (stage) conditions.push(eq27(deals.stage, stage));
+      if (assignedUserId) conditions.push(eq27(deals.assignedUserId, assignedUserId));
+      if (industry) conditions.push(sql18`deals.industry = ${industry}`);
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null) {
         if (scopedIds.length === 0) return res.json([]);
         conditions.push(inArray7(deals.assignedUserId, scopedIds));
       }
-      const items = await db.select().from(deals).where(and23(...conditions)).orderBy(desc15(deals.createdAt));
+      const items = await db.select().from(deals).where(and24(...conditions)).orderBy(desc15(deals.createdAt));
       res.json(items);
     } catch (error) {
       console.error("Get deals error:", error);
@@ -53586,7 +53741,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/deals/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.select().from(deals).where(and23(eq26(deals.id, req.params.id), eq26(deals.organizationId, user.organizationId)));
+      const [deal] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
       if (!deal) return res.status(404).json({ message: "Deal not found" });
       res.json(deal);
     } catch (error) {
@@ -53641,7 +53796,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.put("/api/deals/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [existing] = await db.select().from(deals).where(and23(eq26(deals.id, req.params.id), eq26(deals.organizationId, user.organizationId)));
+      const [existing] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
       if (!existing) return res.status(404).json({ message: "Deal not found" });
       const { stage, lostReason, lostNotes, ...updateData } = req.body;
       const updates = { ...updateData, updatedAt: /* @__PURE__ */ new Date() };
@@ -53696,7 +53851,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           notes: lostReason ? `${lostReason}${lostNotes ? ": " + lostNotes : ""}` : null
         });
       }
-      const [deal] = await db.update(deals).set(updates).where(eq26(deals.id, req.params.id)).returning();
+      const [deal] = await db.update(deals).set(updates).where(eq27(deals.id, req.params.id)).returning();
       if (updates.stage && updates.stage !== existing.stage) {
         try {
           const changerName = user.name || user.email || "Someone";
@@ -53736,7 +53891,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/deals/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.delete(deals).where(and23(eq26(deals.id, req.params.id), eq26(deals.organizationId, user.organizationId))).returning();
+      const [deal] = await db.delete(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId))).returning();
       if (!deal) return res.status(404).json({ message: "Deal not found" });
       res.json({ message: "Deal deleted" });
     } catch (error) {
@@ -53747,13 +53902,13 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/deals/:id/car-rental-balance", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.select().from(deals).where(and23(eq26(deals.id, req.params.id), eq26(deals.organizationId, user.organizationId)));
+      const [deal] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
       if (!deal) return res.status(404).json({ message: "Deal not found" });
       if (!deal.vehicleId) return res.status(400).json({ message: "Deal has no linked vehicle" });
-      const [vehicle] = await db.select().from(vehicles).where(and23(eq26(vehicles.id, deal.vehicleId), eq26(vehicles.organizationId, user.organizationId)));
+      const [vehicle] = await db.select().from(vehicles).where(and24(eq27(vehicles.id, deal.vehicleId), eq27(vehicles.organizationId, user.organizationId)));
       if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
-      const fines = await db.select().from(vehicleFines).where(and23(eq26(vehicleFines.vehicleId, deal.vehicleId), eq26(vehicleFines.organizationId, user.organizationId))).orderBy(desc15(vehicleFines.createdAt));
-      const payments = await db.select().from(rentalPayments).where(and23(eq26(rentalPayments.dealId, req.params.id), eq26(rentalPayments.organizationId, user.organizationId))).orderBy(desc15(rentalPayments.createdAt));
+      const fines = await db.select().from(vehicleFines).where(and24(eq27(vehicleFines.vehicleId, deal.vehicleId), eq27(vehicleFines.organizationId, user.organizationId))).orderBy(desc15(vehicleFines.createdAt));
+      const payments = await db.select().from(rentalPayments).where(and24(eq27(rentalPayments.dealId, req.params.id), eq27(rentalPayments.organizationId, user.organizationId))).orderBy(desc15(rentalPayments.createdAt));
       res.json({ vehicle, fines, payments });
     } catch (error) {
       console.error("Car rental balance error:", error);
@@ -53763,9 +53918,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/deals/:id/history", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.select().from(deals).where(and23(eq26(deals.id, req.params.id), eq26(deals.organizationId, user.organizationId)));
+      const [deal] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
       if (!deal) return res.status(404).json({ message: "Deal not found" });
-      const history = await db.select().from(dealStageHistory).where(eq26(dealStageHistory.dealId, req.params.id)).orderBy(desc15(dealStageHistory.createdAt));
+      const history = await db.select().from(dealStageHistory).where(eq27(dealStageHistory.dealId, req.params.id)).orderBy(desc15(dealStageHistory.createdAt));
       res.json(history);
     } catch (error) {
       console.error("Get deal history error:", error);
@@ -53775,16 +53930,16 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/commissions", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      let commConditions = [eq26(commissions.organizationId, user.organizationId)];
+      let commConditions = [eq27(commissions.organizationId, user.organizationId)];
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null) {
         if (scopedIds.length === 0) return res.json([]);
-        const scopedDeals = await db.select({ id: deals.id }).from(deals).where(and23(eq26(deals.organizationId, user.organizationId), inArray7(deals.assignedUserId, scopedIds)));
+        const scopedDeals = await db.select({ id: deals.id }).from(deals).where(and24(eq27(deals.organizationId, user.organizationId), inArray7(deals.assignedUserId, scopedIds)));
         const scopedDealIds = scopedDeals.map((d) => d.id);
         if (scopedDealIds.length === 0) return res.json([]);
         commConditions.push(inArray7(commissions.dealId, scopedDealIds));
       }
-      const items = await db.select().from(commissions).where(and23(...commConditions)).orderBy(desc15(commissions.createdAt));
+      const items = await db.select().from(commissions).where(and24(...commConditions)).orderBy(desc15(commissions.createdAt));
       res.json(items);
     } catch (error) {
       console.error("Get commissions error:", error);
@@ -53837,7 +53992,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/external-agents", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const items = await db.select().from(externalAgents).where(eq26(externalAgents.organizationId, user.organizationId)).orderBy(asc(externalAgents.name));
+      const items = await db.select().from(externalAgents).where(eq27(externalAgents.organizationId, user.organizationId)).orderBy(asc(externalAgents.name));
       res.json(items);
     } catch (error) {
       console.error("Get external agents error:", error);
@@ -53869,7 +54024,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { id: _id, organizationId: _org, createdAt: _c, ...data } = req.body;
       if (data.name !== void 0 && !data.name?.trim()) return res.status(400).json({ message: "Name is required" });
       data.updatedAt = /* @__PURE__ */ new Date();
-      const [agent] = await db.update(externalAgents).set(data).where(and23(eq26(externalAgents.id, req.params.id), eq26(externalAgents.organizationId, user.organizationId))).returning();
+      const [agent] = await db.update(externalAgents).set(data).where(and24(eq27(externalAgents.id, req.params.id), eq27(externalAgents.organizationId, user.organizationId))).returning();
       if (!agent) return res.status(404).json({ message: "External agent not found" });
       res.json(agent);
     } catch (error) {
@@ -53880,7 +54035,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/external-agents/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.delete(externalAgents).where(and23(eq26(externalAgents.id, req.params.id), eq26(externalAgents.organizationId, user.organizationId)));
+      await db.delete(externalAgents).where(and24(eq27(externalAgents.id, req.params.id), eq27(externalAgents.organizationId, user.organizationId)));
       res.json({ success: true });
     } catch (error) {
       console.error("Delete external agent error:", error);
@@ -53908,7 +54063,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         updateData.paymentDate = null;
       }
       updateData.updatedAt = /* @__PURE__ */ new Date();
-      const [commission] = await db.update(commissions).set(updateData).where(and23(eq26(commissions.id, req.params.id), eq26(commissions.organizationId, user.organizationId))).returning();
+      const [commission] = await db.update(commissions).set(updateData).where(and24(eq27(commissions.id, req.params.id), eq27(commissions.organizationId, user.organizationId))).returning();
       if (!commission) return res.status(404).json({ message: "Commission not found" });
       res.json(commission);
     } catch (error) {
@@ -53919,16 +54074,16 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/commissions/summary", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      let summaryConditions = [eq26(commissions.organizationId, user.organizationId)];
+      let summaryConditions = [eq27(commissions.organizationId, user.organizationId)];
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null && scopedIds.length > 0) {
-        const scopedDeals = await db.select({ id: deals.id }).from(deals).where(and23(eq26(deals.organizationId, user.organizationId), inArray7(deals.assignedUserId, scopedIds)));
+        const scopedDeals = await db.select({ id: deals.id }).from(deals).where(and24(eq27(deals.organizationId, user.organizationId), inArray7(deals.assignedUserId, scopedIds)));
         const scopedDealIds = scopedDeals.map((d) => d.id);
         if (scopedDealIds.length > 0) summaryConditions.push(inArray7(commissions.dealId, scopedDealIds));
       } else if (scopedIds !== null && scopedIds.length === 0) {
         return res.json({ totalExpected: 0, totalInvoiced: 0, totalPaid: 0, count: 0 });
       }
-      const allCommissions = await db.select().from(commissions).where(and23(...summaryConditions));
+      const allCommissions = await db.select().from(commissions).where(and24(...summaryConditions));
       const summary = {
         totalExpected: 0,
         totalInvoiced: 0,
@@ -53950,10 +54105,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/leads/:id/matches", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [lead] = await db.select().from(leads).where(and23(eq26(leads.id, req.params.id), eq26(leads.organizationId, user.organizationId)));
+      const [lead] = await db.select().from(leads).where(and24(eq27(leads.id, req.params.id), eq27(leads.organizationId, user.organizationId)));
       if (!lead) return res.status(404).json({ message: "Lead not found" });
-      const [client] = await db.select().from(clients).where(eq26(clients.id, lead.clientId));
-      const properties = await db.select().from(inventory).where(eq26(inventory.organizationId, user.organizationId));
+      const [client] = await db.select().from(clients).where(eq27(clients.id, lead.clientId));
+      const properties = await db.select().from(inventory).where(eq27(inventory.organizationId, user.organizationId));
       const budget = parseFloat(lead.budget || client?.value || "0");
       const area = lead.areaPreference || "";
       const beds = lead.bedsRequired;
@@ -53985,15 +54140,15 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/deals/:id/matches", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.select().from(deals).where(and23(eq26(deals.id, req.params.id), eq26(deals.organizationId, user.organizationId)));
+      const [deal] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
       if (!deal) return res.status(404).json({ message: "Deal not found" });
       let lead = null;
       if (deal.leadId) {
-        const [l] = await db.select().from(leads).where(eq26(leads.id, deal.leadId));
+        const [l] = await db.select().from(leads).where(eq27(leads.id, deal.leadId));
         lead = l;
       }
-      const [client] = await db.select().from(clients).where(eq26(clients.id, deal.clientId));
-      const properties = await db.select().from(inventory).where(eq26(inventory.organizationId, user.organizationId));
+      const [client] = await db.select().from(clients).where(eq27(clients.id, deal.clientId));
+      const properties = await db.select().from(inventory).where(eq27(inventory.organizationId, user.organizationId));
       const budget = parseFloat(deal.dealValue || lead?.budget || client?.value || "0");
       const area = lead?.areaPreference || "";
       const beds = lead?.bedsRequired;
@@ -54034,7 +54189,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/inventory-sources", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const sources = await db.select().from(inventorySources).where(eq26(inventorySources.organizationId, user.organizationId)).orderBy(desc15(inventorySources.createdAt));
+      const sources = await db.select().from(inventorySources).where(eq27(inventorySources.organizationId, user.organizationId)).orderBy(desc15(inventorySources.createdAt));
       res.json(sources);
     } catch (error) {
       console.error("Get inventory sources error:", error);
@@ -54066,9 +54221,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { name, url, type, logoUrl, scrapeConfig, scrapeIntervalHours, isActive } = req.body;
-      const [source] = await db.update(inventorySources).set({ name, url, type, logoUrl, scrapeConfig, scrapeIntervalHours, isActive, updatedAt: /* @__PURE__ */ new Date() }).where(and23(
-        eq26(inventorySources.id, req.params.id),
-        eq26(inventorySources.organizationId, user.organizationId)
+      const [source] = await db.update(inventorySources).set({ name, url, type, logoUrl, scrapeConfig, scrapeIntervalHours, isActive, updatedAt: /* @__PURE__ */ new Date() }).where(and24(
+        eq27(inventorySources.id, req.params.id),
+        eq27(inventorySources.organizationId, user.organizationId)
       )).returning();
       if (!source) return res.status(404).json({ message: "Source not found" });
       res.json(source);
@@ -54080,13 +54235,13 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/inventory-sources/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.update(inventory).set({ sourceId: null }).where(and23(
-        eq26(inventory.organizationId, user.organizationId),
-        eq26(inventory.sourceId, req.params.id)
+      await db.update(inventory).set({ sourceId: null }).where(and24(
+        eq27(inventory.organizationId, user.organizationId),
+        eq27(inventory.sourceId, req.params.id)
       ));
-      const [source] = await db.delete(inventorySources).where(and23(
-        eq26(inventorySources.id, req.params.id),
-        eq26(inventorySources.organizationId, user.organizationId)
+      const [source] = await db.delete(inventorySources).where(and24(
+        eq27(inventorySources.id, req.params.id),
+        eq27(inventorySources.organizationId, user.organizationId)
       )).returning();
       if (!source) return res.status(404).json({ message: "Source not found" });
       res.json({ message: "Source deleted" });
@@ -54098,9 +54253,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.post("/api/inventory-sources/:id/scrape", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [source] = await db.select().from(inventorySources).where(and23(
-        eq26(inventorySources.id, req.params.id),
-        eq26(inventorySources.organizationId, user.organizationId)
+      const [source] = await db.select().from(inventorySources).where(and24(
+        eq27(inventorySources.id, req.params.id),
+        eq27(inventorySources.organizationId, user.organizationId)
       ));
       if (!source) return res.status(404).json({ message: "Source not found" });
       let scraperResult;
@@ -54121,17 +54276,17 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         return res.status(503).json({ message: "Scraper service is unavailable" });
       }
       if (!scraperResult?.success || !scraperResult?.listings?.length) {
-        await db.update(inventorySources).set({ lastError: scraperResult?.errors?.join("; ") || "No listings found", updatedAt: /* @__PURE__ */ new Date() }).where(eq26(inventorySources.id, source.id));
+        await db.update(inventorySources).set({ lastError: scraperResult?.errors?.join("; ") || "No listings found", updatedAt: /* @__PURE__ */ new Date() }).where(eq27(inventorySources.id, source.id));
         return res.json({ message: "Scrape completed but no listings found", listings: 0 });
       }
       let upsertCount = 0;
       for (const listing of scraperResult.listings) {
-        const existingCheck = listing.external_id ? await db.select({ id: inventory.id }).from(inventory).where(and23(
-          eq26(inventory.organizationId, user.organizationId),
-          eq26(inventory.externalId, listing.external_id)
-        )).limit(1) : listing.source_url ? await db.select({ id: inventory.id }).from(inventory).where(and23(
-          eq26(inventory.organizationId, user.organizationId),
-          eq26(inventory.sourceUrl, listing.source_url)
+        const existingCheck = listing.external_id ? await db.select({ id: inventory.id }).from(inventory).where(and24(
+          eq27(inventory.organizationId, user.organizationId),
+          eq27(inventory.externalId, listing.external_id)
+        )).limit(1) : listing.source_url ? await db.select({ id: inventory.id }).from(inventory).where(and24(
+          eq27(inventory.organizationId, user.organizationId),
+          eq27(inventory.sourceUrl, listing.source_url)
         )).limit(1) : [];
         const propertyData = {
           title: listing.title || "Untitled Property",
@@ -54160,7 +54315,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           updatedAt: /* @__PURE__ */ new Date()
         };
         if (existingCheck.length > 0) {
-          await db.update(inventory).set(propertyData).where(eq26(inventory.id, existingCheck[0].id));
+          await db.update(inventory).set(propertyData).where(eq27(inventory.id, existingCheck[0].id));
         } else {
           propertyData.createdByUserId = user.id;
           await db.insert(inventory).values(propertyData);
@@ -54172,7 +54327,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         scrapedCount: upsertCount,
         lastError: null,
         updatedAt: /* @__PURE__ */ new Date()
-      }).where(eq26(inventorySources.id, source.id));
+      }).where(eq27(inventorySources.id, source.id));
       res.json({ message: `Scraped ${upsertCount} listings from ${source.name}`, listings: upsertCount });
     } catch (error) {
       console.error("Inventory scrape error:", error);
@@ -54183,7 +54338,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(user.role);
-      const branchCond = isBranchRestricted && user.branchId ? or15(isNull7(inventory.branchId), eq26(inventory.branchId, user.branchId)) : void 0;
+      const branchCond = isBranchRestricted && user.branchId ? or15(isNull8(inventory.branchId), eq27(inventory.branchId, user.branchId)) : void 0;
       const items = await db.select({
         id: inventory.id,
         organizationId: inventory.organizationId,
@@ -54227,7 +54382,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         clientPhone: clients.phone,
         salesRepName: users.name,
         salesRepEmail: users.email
-      }).from(inventory).leftJoin(clients, eq26(inventory.clientId, clients.id)).leftJoin(users, eq26(inventory.assignedUserId, users.id)).where(and23(eq26(inventory.organizationId, user.organizationId), branchCond)).orderBy(desc15(inventory.createdAt));
+      }).from(inventory).leftJoin(clients, eq27(inventory.clientId, clients.id)).leftJoin(users, eq27(inventory.assignedUserId, users.id)).where(and24(eq27(inventory.organizationId, user.organizationId), branchCond)).orderBy(desc15(inventory.createdAt));
       res.json(items);
     } catch (error) {
       console.error("Get inventory error:", error);
@@ -54237,9 +54392,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/inventory/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.select().from(inventory).where(and23(
-        eq26(inventory.id, req.params.id),
-        eq26(inventory.organizationId, user.organizationId)
+      const [item] = await db.select().from(inventory).where(and24(
+        eq27(inventory.id, req.params.id),
+        eq27(inventory.organizationId, user.organizationId)
       ));
       if (!item) return res.status(404).json({ message: "Property not found" });
       res.json(item);
@@ -54265,10 +54420,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.put("/api/inventory/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const { id, organizationId, createdAt, ...updateData } = req.body;
-      const [item] = await db.update(inventory).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and23(
-        eq26(inventory.id, req.params.id),
-        eq26(inventory.organizationId, user.organizationId)
+      const { id, organizationId: organizationId2, createdAt, ...updateData } = req.body;
+      const [item] = await db.update(inventory).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and24(
+        eq27(inventory.id, req.params.id),
+        eq27(inventory.organizationId, user.organizationId)
       )).returning();
       if (!item) return res.status(404).json({ message: "Property not found" });
       const resolvedClientId = item.clientId;
@@ -54282,10 +54437,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           };
           const dealType = dealTypeMap[listingCat] || "rental";
           const activeStage = dealType === "rental" ? "tenancy_contract_signed" : "offer_made";
-          const existingPropertyDeals = await db.select({ id: deals.id, stage: deals.stage }).from(deals).where(and23(
-            eq26(deals.organizationId, user.organizationId),
-            eq26(deals.propertyId, item.id),
-            sql17`deals.industry = 'real_estate'`
+          const existingPropertyDeals = await db.select({ id: deals.id, stage: deals.stage }).from(deals).where(and24(
+            eq27(deals.organizationId, user.organizationId),
+            eq27(deals.propertyId, item.id),
+            sql18`deals.industry = 'real_estate'`
           ));
           const hasDuplicate = existingPropertyDeals.some(
             (d) => !["closed_won", "closed_lost", "closed"].includes(d.stage)
@@ -54355,7 +54510,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         vehiclePlate: vehicles.plateNumber,
         propertyTitle: inventory.title,
         propertyArea: inventory.area
-      }).from(maintenanceTickets).leftJoin(clients, eq26(maintenanceTickets.clientId, clients.id)).leftJoin(users, eq26(maintenanceTickets.assignedUserId, users.id)).leftJoin(vehicles, eq26(maintenanceTickets.vehicleId, vehicles.id)).leftJoin(inventory, eq26(maintenanceTickets.propertyId, inventory.id)).where(eq26(maintenanceTickets.organizationId, user.organizationId)).orderBy(desc15(maintenanceTickets.createdAt));
+      }).from(maintenanceTickets).leftJoin(clients, eq27(maintenanceTickets.clientId, clients.id)).leftJoin(users, eq27(maintenanceTickets.assignedUserId, users.id)).leftJoin(vehicles, eq27(maintenanceTickets.vehicleId, vehicles.id)).leftJoin(inventory, eq27(maintenanceTickets.propertyId, inventory.id)).where(eq27(maintenanceTickets.organizationId, user.organizationId)).orderBy(desc15(maintenanceTickets.createdAt));
       res.json(tickets);
     } catch (error) {
       console.error("Get maintenance tickets error:", error);
@@ -54371,9 +54526,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         createdByUserId: user.id
       }).returning();
       try {
-        const branchManagers = await db.select({ id: users.id, branchId: users.branchId }).from(users).where(and23(
-          eq26(users.organizationId, user.organizationId),
-          eq26(users.role, "Branch Manager")
+        const branchManagers = await db.select({ id: users.id, branchId: users.branchId }).from(users).where(and24(
+          eq27(users.organizationId, user.organizationId),
+          eq27(users.role, "Branch Manager")
         ));
         for (const manager of branchManagers) {
           notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
@@ -54398,9 +54553,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.put("/api/maintenance-tickets/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const { id, organizationId, createdAt, ...updateData } = req.body;
-      const [existing] = await db.select().from(maintenanceTickets).where(and23(eq26(maintenanceTickets.id, req.params.id), eq26(maintenanceTickets.organizationId, user.organizationId)));
-      const [ticket] = await db.update(maintenanceTickets).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and23(eq26(maintenanceTickets.id, req.params.id), eq26(maintenanceTickets.organizationId, user.organizationId))).returning();
+      const { id, organizationId: organizationId2, createdAt, ...updateData } = req.body;
+      const [existing] = await db.select().from(maintenanceTickets).where(and24(eq27(maintenanceTickets.id, req.params.id), eq27(maintenanceTickets.organizationId, user.organizationId)));
+      const [ticket] = await db.update(maintenanceTickets).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and24(eq27(maintenanceTickets.id, req.params.id), eq27(maintenanceTickets.organizationId, user.organizationId))).returning();
       if (!ticket) return res.status(404).json({ message: "Ticket not found" });
       try {
         const newAssigned = updateData.assignedUserId;
@@ -54436,7 +54591,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/maintenance-tickets/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.delete(maintenanceTickets).where(and23(eq26(maintenanceTickets.id, req.params.id), eq26(maintenanceTickets.organizationId, user.organizationId)));
+      await db.delete(maintenanceTickets).where(and24(eq27(maintenanceTickets.id, req.params.id), eq27(maintenanceTickets.organizationId, user.organizationId)));
       res.json({ message: "Ticket deleted" });
     } catch (error) {
       console.error("Delete maintenance ticket error:", error);
@@ -54447,9 +54602,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { dealId, vehicleId: qVehicleId } = req.query;
-      const conditions = [eq26(rentalPayments.organizationId, user.organizationId)];
-      if (dealId) conditions.push(eq26(rentalPayments.dealId, dealId));
-      if (qVehicleId) conditions.push(eq26(rentalPayments.vehicleId, qVehicleId));
+      const conditions = [eq27(rentalPayments.organizationId, user.organizationId)];
+      if (dealId) conditions.push(eq27(rentalPayments.dealId, dealId));
+      if (qVehicleId) conditions.push(eq27(rentalPayments.vehicleId, qVehicleId));
       const rows = await db.select({
         id: rentalPayments.id,
         vehicleId: rentalPayments.vehicleId,
@@ -54469,7 +54624,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         vehiclePlate: vehicles.plateNumber,
         clientName: clients.name,
         clientPhone: clients.phone
-      }).from(rentalPayments).leftJoin(vehicles, eq26(rentalPayments.vehicleId, vehicles.id)).leftJoin(clients, eq26(rentalPayments.clientId, clients.id)).where(and23(...conditions)).orderBy(desc15(rentalPayments.dueDate));
+      }).from(rentalPayments).leftJoin(vehicles, eq27(rentalPayments.vehicleId, vehicles.id)).leftJoin(clients, eq27(rentalPayments.clientId, clients.id)).where(and24(...conditions)).orderBy(desc15(rentalPayments.dueDate));
       res.json(rows);
     } catch (error) {
       console.error("Fetch rental payments error:", error);
@@ -54492,8 +54647,8 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.put("/api/rental-payments/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const { id, organizationId, createdAt, ...updateData } = req.body;
-      const [payment] = await db.update(rentalPayments).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and23(eq26(rentalPayments.id, req.params.id), eq26(rentalPayments.organizationId, user.organizationId))).returning();
+      const { id, organizationId: organizationId2, createdAt, ...updateData } = req.body;
+      const [payment] = await db.update(rentalPayments).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and24(eq27(rentalPayments.id, req.params.id), eq27(rentalPayments.organizationId, user.organizationId))).returning();
       if (!payment) return res.status(404).json({ message: "Payment not found" });
       res.json(payment);
     } catch (error) {
@@ -54504,7 +54659,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/rental-payments/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.delete(rentalPayments).where(and23(eq26(rentalPayments.id, req.params.id), eq26(rentalPayments.organizationId, user.organizationId)));
+      await db.delete(rentalPayments).where(and24(eq27(rentalPayments.id, req.params.id), eq27(rentalPayments.organizationId, user.organizationId)));
       res.json({ message: "Payment deleted" });
     } catch (error) {
       console.error("Delete rental payment error:", error);
@@ -54514,9 +54669,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/inventory/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.delete(inventory).where(and23(
-        eq26(inventory.id, req.params.id),
-        eq26(inventory.organizationId, user.organizationId)
+      const [item] = await db.delete(inventory).where(and24(
+        eq27(inventory.id, req.params.id),
+        eq27(inventory.organizationId, user.organizationId)
       )).returning();
       if (!item) return res.status(404).json({ message: "Property not found" });
       res.json({ message: "Property deleted" });
@@ -54528,17 +54683,17 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/expenses", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      let expConditions = [eq26(expenses.organizationId, user.organizationId)];
+      let expConditions = [eq27(expenses.organizationId, user.organizationId)];
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null) {
         if (scopedIds.length === 0) return res.json([]);
         if (user.role === "Branch Manager" && user.branchId) {
-          expConditions.push(eq26(expenses.branchId, user.branchId));
+          expConditions.push(eq27(expenses.branchId, user.branchId));
         } else {
           expConditions.push(inArray7(expenses.createdByUserId, scopedIds));
         }
       }
-      const items = await db.select().from(expenses).where(and23(...expConditions)).orderBy(desc15(expenses.date));
+      const items = await db.select().from(expenses).where(and24(...expConditions)).orderBy(desc15(expenses.date));
       res.json(items);
     } catch (error) {
       console.error("Get expenses error:", error);
@@ -54585,7 +54740,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (receiptUrl !== void 0) updateData.receiptUrl = receiptUrl;
       if (notes !== void 0) updateData.notes = notes;
       if (branchId !== void 0) updateData.branchId = branchId;
-      const [item] = await db.update(expenses).set(updateData).where(and23(eq26(expenses.id, req.params.id), eq26(expenses.organizationId, user.organizationId))).returning();
+      const [item] = await db.update(expenses).set(updateData).where(and24(eq27(expenses.id, req.params.id), eq27(expenses.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Expense not found" });
       res.json(item);
     } catch (error) {
@@ -54596,7 +54751,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/expenses/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.delete(expenses).where(and23(eq26(expenses.id, req.params.id), eq26(expenses.organizationId, user.organizationId))).returning();
+      const [item] = await db.delete(expenses).where(and24(eq27(expenses.id, req.params.id), eq27(expenses.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Expense not found" });
       res.json({ message: "Expense deleted" });
     } catch (error) {
@@ -54630,7 +54785,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         createdByUserId: documents.createdByUserId,
         createdAt: documents.createdAt,
         updatedAt: documents.updatedAt
-      }).from(documents).where(eq26(documents.organizationId, user.organizationId)).orderBy(desc15(documents.createdAt));
+      }).from(documents).where(eq27(documents.organizationId, user.organizationId)).orderBy(desc15(documents.createdAt));
       res.json(rows);
     } catch (err) {
       console.error("GET /api/documents error:", err);
@@ -54644,9 +54799,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const prefix = docType === "quotation" ? "QUO" : docType === "invoice" ? "INV" : "MAIN";
       const year = (/* @__PURE__ */ new Date()).getFullYear();
       const existing = await db.select({ documentNumber: documents.documentNumber }).from(documents).where(
-        and23(
-          eq26(documents.organizationId, user.organizationId),
-          eq26(documents.documentType, docType)
+        and24(
+          eq27(documents.organizationId, user.organizationId),
+          eq27(documents.documentType, docType)
         )
       );
       const nums = existing.map((r) => {
@@ -54663,7 +54818,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/documents/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [doc] = await db.select().from(documents).where(and23(eq26(documents.id, req.params.id), eq26(documents.organizationId, user.organizationId)));
+      const [doc] = await db.select().from(documents).where(and24(eq27(documents.id, req.params.id), eq27(documents.organizationId, user.organizationId)));
       if (!doc) return res.status(404).json({ message: "Document not found" });
       res.json(doc);
     } catch (err) {
@@ -54692,14 +54847,14 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.put("/api/documents/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const { id, organizationId, createdByUserId, createdAt, ...body } = req.body;
+      const { id, organizationId: organizationId2, createdByUserId, createdAt, ...body } = req.body;
       const data = {
         ...body,
         updatedAt: /* @__PURE__ */ new Date(),
         validUntil: body.validUntil ? new Date(body.validUntil) : null,
         dueDate: body.dueDate ? new Date(body.dueDate) : null
       };
-      const [doc] = await db.update(documents).set(data).where(and23(eq26(documents.id, req.params.id), eq26(documents.organizationId, user.organizationId))).returning();
+      const [doc] = await db.update(documents).set(data).where(and24(eq27(documents.id, req.params.id), eq27(documents.organizationId, user.organizationId))).returning();
       if (!doc) return res.status(404).json({ message: "Document not found" });
       res.json(doc);
     } catch (err) {
@@ -54710,7 +54865,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/documents/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.delete(documents).where(and23(eq26(documents.id, req.params.id), eq26(documents.organizationId, user.organizationId)));
+      await db.delete(documents).where(and24(eq27(documents.id, req.params.id), eq27(documents.organizationId, user.organizationId)));
       res.json({ message: "Document deleted" });
     } catch (err) {
       console.error("DELETE /api/documents/:id error:", err);
@@ -54720,7 +54875,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.post("/api/documents/:id/send", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [doc] = await db.select().from(documents).where(and23(eq26(documents.id, req.params.id), eq26(documents.organizationId, user.organizationId)));
+      const [doc] = await db.select().from(documents).where(and24(eq27(documents.id, req.params.id), eq27(documents.organizationId, user.organizationId)));
       if (!doc) return res.status(404).json({ message: "Document not found" });
       const { toEmail, toName, emailBody, htmlContent } = req.body;
       if (!toEmail) return res.status(400).json({ message: "Recipient email is required" });
@@ -54742,7 +54897,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         html
       });
       if (!sent) return res.status(500).json({ message: "Failed to send email \u2014 check Mailgun config" });
-      await db.update(documents).set({ status: "sent", sentAt: /* @__PURE__ */ new Date(), updatedAt: /* @__PURE__ */ new Date() }).where(eq26(documents.id, doc.id));
+      await db.update(documents).set({ status: "sent", sentAt: /* @__PURE__ */ new Date(), updatedAt: /* @__PURE__ */ new Date() }).where(eq27(documents.id, doc.id));
       res.json({ message: "Document sent successfully" });
     } catch (err) {
       console.error("POST /api/documents/:id/send error:", err);
@@ -54753,7 +54908,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(user.role);
-      const vehicleBranchCond = isBranchRestricted && user.branchId ? or15(isNull7(vehicles.branchId), eq26(vehicles.branchId, user.branchId)) : void 0;
+      const vehicleBranchCond = isBranchRestricted && user.branchId ? or15(isNull8(vehicles.branchId), eq27(vehicles.branchId, user.branchId)) : void 0;
       const items = await db.select({
         id: vehicles.id,
         organizationId: vehicles.organizationId,
@@ -54790,7 +54945,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         clientPhone: clients.phone,
         salesRepName: users.name,
         salesRepEmail: users.email
-      }).from(vehicles).leftJoin(clients, eq26(vehicles.clientId, clients.id)).leftJoin(users, eq26(vehicles.assignedUserId, users.id)).where(and23(eq26(vehicles.organizationId, user.organizationId), vehicleBranchCond)).orderBy(asc(vehicles.make), asc(vehicles.model));
+      }).from(vehicles).leftJoin(clients, eq27(vehicles.clientId, clients.id)).leftJoin(users, eq27(vehicles.assignedUserId, users.id)).where(and24(eq27(vehicles.organizationId, user.organizationId), vehicleBranchCond)).orderBy(asc(vehicles.make), asc(vehicles.model));
       res.json(items);
     } catch (error) {
       console.error("Get vehicles error:", error);
@@ -54800,7 +54955,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/vehicles/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.select().from(vehicles).where(and23(eq26(vehicles.id, req.params.id), eq26(vehicles.organizationId, user.organizationId)));
+      const [item] = await db.select().from(vehicles).where(and24(eq27(vehicles.id, req.params.id), eq27(vehicles.organizationId, user.organizationId)));
       if (!item) return res.status(404).json({ message: "Vehicle not found" });
       res.json(item);
     } catch (error) {
@@ -54852,7 +55007,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate, clientId, assignedUserId, securityDeposit, rentalAmount, rentalType, mileageLimit, mileageStart, mileageReturn } = req.body;
-      const [existing] = await db.select().from(vehicles).where(and23(eq26(vehicles.id, req.params.id), eq26(vehicles.organizationId, user.organizationId)));
+      const [existing] = await db.select().from(vehicles).where(and24(eq27(vehicles.id, req.params.id), eq27(vehicles.organizationId, user.organizationId)));
       const updates = { updatedAt: /* @__PURE__ */ new Date() };
       if (make !== void 0) updates.make = make;
       if (model !== void 0) updates.model = model;
@@ -54886,7 +55041,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (mileageLimit !== void 0) updates.mileageLimit = mileageLimit ? parseInt(mileageLimit) : null;
       if (mileageStart !== void 0) updates.mileageStart = mileageStart ? parseInt(mileageStart) : null;
       if (mileageReturn !== void 0) updates.mileageReturn = mileageReturn ? parseInt(mileageReturn) : null;
-      const [item] = await db.update(vehicles).set(updates).where(and23(eq26(vehicles.id, req.params.id), eq26(vehicles.organizationId, user.organizationId))).returning();
+      const [item] = await db.update(vehicles).set(updates).where(and24(eq27(vehicles.id, req.params.id), eq27(vehicles.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Vehicle not found" });
       let autoDealId = null;
       if (item.status === "rented") {
@@ -54899,10 +55054,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           const dealTitle = resolvedClientIdForDeal ? `${vehicleName} \u2014 ${rentalTypeLabel}` : renterName ? `${vehicleName} \u2014 ${rentalTypeLabel} (${renterName})` : `${vehicleName} \u2014 ${rentalTypeLabel}`;
           const activeStage = resolvedRentalType === "long_term_lease" ? "active_lease" : "active_rental";
           const activeDealTypes = ["daily_rental", "monthly_rental", "long_term_lease"];
-          const existingVehicleDeals = await db.select({ id: deals.id, title: deals.title, stage: deals.stage }).from(deals).where(and23(
-            eq26(deals.organizationId, user.organizationId),
+          const existingVehicleDeals = await db.select({ id: deals.id, title: deals.title, stage: deals.stage }).from(deals).where(and24(
+            eq27(deals.organizationId, user.organizationId),
             inArray7(deals.dealType, activeDealTypes),
-            sql17`deals.industry = 'car_rental'`
+            sql18`deals.industry = 'car_rental'`
           ));
           const existingDeal = existingVehicleDeals.find(
             (d) => d.title?.includes(item.plateNumber) && !["closed_won", "closed_lost"].includes(d.stage)
@@ -54939,7 +55094,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/vehicles/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.delete(vehicles).where(and23(eq26(vehicles.id, req.params.id), eq26(vehicles.organizationId, user.organizationId))).returning();
+      const [item] = await db.delete(vehicles).where(and24(eq27(vehicles.id, req.params.id), eq27(vehicles.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Vehicle not found" });
       res.json({ message: "Vehicle deleted" });
     } catch (error) {
@@ -54950,7 +55105,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/vehicles/:id/fines", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const items = await db.select().from(vehicleFines).where(and23(eq26(vehicleFines.vehicleId, req.params.id), eq26(vehicleFines.organizationId, user.organizationId))).orderBy(desc15(vehicleFines.createdAt));
+      const items = await db.select().from(vehicleFines).where(and24(eq27(vehicleFines.vehicleId, req.params.id), eq27(vehicleFines.organizationId, user.organizationId))).orderBy(desc15(vehicleFines.createdAt));
       res.json(items);
     } catch (error) {
       console.error("Get vehicle fines error:", error);
@@ -54986,7 +55141,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (status !== void 0) updates.status = status;
       if (paidDate !== void 0) updates.paidDate = paidDate ? new Date(paidDate) : null;
       if (notes !== void 0) updates.notes = notes;
-      const [item] = await db.update(vehicleFines).set(updates).where(and23(eq26(vehicleFines.id, req.params.id), eq26(vehicleFines.organizationId, user.organizationId))).returning();
+      const [item] = await db.update(vehicleFines).set(updates).where(and24(eq27(vehicleFines.id, req.params.id), eq27(vehicleFines.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Fine not found" });
       res.json(item);
     } catch (error) {
@@ -55013,8 +55168,8 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const role = user.role;
-      const allOrgRequests = await db.select().from(timeOffRequests).where(eq26(timeOffRequests.organizationId, user.organizationId)).orderBy(desc15(timeOffRequests.createdAt));
-      const orgUsers = await db.select({ id: users.id, role: users.role }).from(users).where(eq26(users.organizationId, user.organizationId));
+      const allOrgRequests = await db.select().from(timeOffRequests).where(eq27(timeOffRequests.organizationId, user.organizationId)).orderBy(desc15(timeOffRequests.createdAt));
+      const orgUsers = await db.select({ id: users.id, role: users.role }).from(users).where(eq27(users.organizationId, user.organizationId));
       const userRoleMap = {};
       orgUsers.forEach((u) => {
         userRoleMap[u.id] = u.role;
@@ -55054,10 +55209,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       try {
         const approverRole = getLeaveApproverRole(user.role);
         const approvers = await db.select().from(users).where(
-          and23(
-            eq26(users.organizationId, user.organizationId),
-            eq26(users.role, approverRole),
-            eq26(users.isActive, true)
+          and24(
+            eq27(users.organizationId, user.organizationId),
+            eq27(users.role, approverRole),
+            eq27(users.isActive, true)
           )
         );
         const leaveTypeLabel = type.charAt(0).toUpperCase() + type.slice(1);
@@ -55087,9 +55242,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const approver = req.user;
       const { status, rejectionReason } = req.body;
       if (!["approved", "rejected", "cancelled"].includes(status)) return res.status(400).json({ message: "Invalid status" });
-      const [existing] = await db.select().from(timeOffRequests).where(and23(eq26(timeOffRequests.id, req.params.id), eq26(timeOffRequests.organizationId, approver.organizationId)));
+      const [existing] = await db.select().from(timeOffRequests).where(and24(eq27(timeOffRequests.id, req.params.id), eq27(timeOffRequests.organizationId, approver.organizationId)));
       if (!existing) return res.status(404).json({ message: "Leave request not found" });
-      const [requester] = await db.select().from(users).where(eq26(users.id, existing.userId));
+      const [requester] = await db.select().from(users).where(eq27(users.id, existing.userId));
       if (!canApproveLeave(approver, existing, requester)) {
         return res.status(403).json({ message: "You are not authorised to approve this leave request" });
       }
@@ -55099,7 +55254,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         updateData.approvedAt = /* @__PURE__ */ new Date();
       }
       if (status === "rejected" && rejectionReason) updateData.rejectionReason = rejectionReason;
-      const [item] = await db.update(timeOffRequests).set(updateData).where(eq26(timeOffRequests.id, req.params.id)).returning();
+      const [item] = await db.update(timeOffRequests).set(updateData).where(eq27(timeOffRequests.id, req.params.id)).returning();
       try {
         const outcome = status === "approved" ? "approved \u2705" : status === "rejected" ? "rejected \u274C" : "cancelled";
         notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
@@ -55123,7 +55278,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/time-off-requests/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.delete(timeOffRequests).where(and23(eq26(timeOffRequests.id, req.params.id), eq26(timeOffRequests.organizationId, user.organizationId))).returning();
+      const [item] = await db.delete(timeOffRequests).where(and24(eq27(timeOffRequests.id, req.params.id), eq27(timeOffRequests.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Leave request not found" });
       res.json({ message: "Leave request deleted" });
     } catch (error) {
@@ -55177,7 +55332,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (metaPageAccessToken && !metaPageAccessToken.startsWith("\u2022\u2022")) {
         updates.metaPageAccessToken = metaPageAccessToken;
       }
-      await db.update(organizations3).set(updates).where(eq26(organizations3.id, user.organizationId));
+      await db.update(organizations3).set(updates).where(eq27(organizations3.id, user.organizationId));
       res.json({ message: "Meta settings saved" });
     } catch (e) {
       console.error("Meta settings PUT error:", e);
@@ -55269,7 +55424,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/whatsapp/conversations", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const rows = await db.execute(sql17`
+      const rows = await db.execute(sql18`
         SELECT DISTINCT ON (contact_phone)
           contact_phone, contact_name, message_text, direction, is_aria_reply, sent_at
         FROM whatsapp_messages
@@ -55287,9 +55442,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const user = req.user;
       const phone = decodeURIComponent(req.params.phone).replace(/^\+/, "");
       const msgs = await db.select().from(waMessagesTable).where(
-        and23(
-          eq26(waMessagesTable.organizationId, user.organizationId),
-          eq26(waMessagesTable.contactPhone, phone)
+        and24(
+          eq27(waMessagesTable.organizationId, user.organizationId),
+          eq27(waMessagesTable.contactPhone, phone)
         )
       ).orderBy(asc(waMessagesTable.sentAt)).limit(200);
       res.json(msgs);
@@ -55303,7 +55458,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const user = req.user;
       const { whatsappPhone } = req.body;
       const normalized = whatsappPhone ? whatsappPhone.replace(/^\+/, "").replace(/\s/g, "") : null;
-      await db.update(users).set({ whatsappPhone: normalized, updatedAt: /* @__PURE__ */ new Date() }).where(eq26(users.id, user.id));
+      await db.update(users).set({ whatsappPhone: normalized, updatedAt: /* @__PURE__ */ new Date() }).where(eq27(users.id, user.id));
       res.json({ message: "WhatsApp phone saved", whatsappPhone: normalized });
     } catch (e) {
       console.error("WhatsApp phone save error:", e);
@@ -55314,8 +55469,8 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const [[u], [profile]] = await Promise.all([
-        db.select({ whatsappPhone: users.whatsappPhone }).from(users).where(eq26(users.id, user.id)),
-        db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq26(userProfiles.userId, user.id))
+        db.select({ whatsappPhone: users.whatsappPhone }).from(users).where(eq27(users.id, user.id)),
+        db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq27(userProfiles.userId, user.id))
       ]);
       const prefs = profile?.preferences || {};
       res.json({
@@ -55332,11 +55487,11 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { notifChannel } = req.body;
       const valid = ["email", "telegram", "whatsapp", "both", "all"];
       if (!valid.includes(notifChannel)) return res.status(400).json({ message: "Invalid channel" });
-      const [existing] = await db.select().from(userProfiles).where(eq26(userProfiles.userId, user.id));
+      const [existing] = await db.select().from(userProfiles).where(eq27(userProfiles.userId, user.id));
       const currentPrefs = existing?.preferences || {};
       const newPrefs = { ...currentPrefs, notificationDeliveryChannel: notifChannel };
       if (existing) {
-        await db.update(userProfiles).set({ preferences: newPrefs }).where(eq26(userProfiles.userId, user.id));
+        await db.update(userProfiles).set({ preferences: newPrefs }).where(eq27(userProfiles.userId, user.id));
       } else {
         await db.insert(userProfiles).values({ userId: user.id, organizationId: user.organizationId, preferences: newPrefs });
       }
@@ -55361,6 +55516,7 @@ var init_routes = __esm({
     init_subscriptionRoutes();
     init_crmRoutes();
     init_leadRoutes();
+    init_websiteLeadsRoutes();
     init_exportRoutes();
     init_integrationsRoutes();
     init_emailAutomationScheduler();
