@@ -35764,7 +35764,7 @@ var init_leadRoutes = __esm({
 // server/websiteLeadsRoutes.ts
 import { Router as Router4 } from "express";
 import crypto4 from "crypto";
-import { and as and17, eq as eq19, sql as sql14 } from "drizzle-orm";
+import { and as and17, eq as eq19, isNull as isNull6, sql as sql14 } from "drizzle-orm";
 function secretOk(provided) {
   const expected = process.env.WEBSITE_LEADS_SECRET || "";
   if (expected.length < 16) return false;
@@ -35813,6 +35813,27 @@ function enquiryNote(l, when) {
   ].filter(Boolean);
   return `[Website enquiry ${when}] ${parts.join(" | ")}`;
 }
+function priceFrom(l) {
+  for (const text2 of [l.subject, l.page_title, l.budget]) {
+    const m = /AED\s*([\d,]+(?:\.\d+)?)/i.exec(String(text2 || ""));
+    if (m) {
+      const n = parseFloat(m[1].replace(/,/g, ""));
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+  }
+  return 0;
+}
+function describeEnquiry(l) {
+  const service = clip(l.subject, 300).replace(/\s*\((?:from\s+)?AED[^)]*\)/i, "");
+  const channel = clip(l.channel, 200);
+  return [
+    service,
+    clip(l.timeframe, 120),
+    clip(l.travellers, 100),
+    clip(l.budget, 100) && `Budget ${clip(l.budget, 100)}`,
+    channel && `via ${channel}`
+  ].filter(Boolean).join(" | ").slice(0, 300);
+}
 async function importWebsiteLead(site, l) {
   const cfg = SITES[site];
   if (!cfg) throw new Error("Unknown site");
@@ -35830,13 +35851,22 @@ async function importWebsiteLead(site, l) {
   let created = false;
   if (existing) {
     clientId = existing.id;
+    const price = priceFrom(l);
+    const fromWebsite = existing.source === "website";
+    const patch = {};
     if (!(existing.notes || "").includes(note)) {
-      await db.update(clients).set({
-        notes: [existing.notes, note].filter(Boolean).join("\n"),
-        email: existing.email || clip(l.email, 200) || null,
-        updatedAt: /* @__PURE__ */ new Date()
-      }).where(eq19(clients.id, existing.id));
+      patch.notes = [existing.notes, note].filter(Boolean).join("\n");
+      patch.email = existing.email || clip(l.email, 200) || null;
     }
+    if (fromWebsite) {
+      const desc16 = describeEnquiry(l);
+      if (desc16 && desc16 !== existing.dealDescription) patch.dealDescription = desc16;
+      if (price > 0 && !(parseFloat(String(existing.value || "0")) > 0)) {
+        patch.value = String(price);
+        patch.currency = "AED";
+      }
+    }
+    if (Object.keys(patch).length) await db.update(clients).set({ ...patch, updatedAt: /* @__PURE__ */ new Date() }).where(eq19(clients.id, existing.id));
   } else {
     const ownerId = await defaultOwner(orgId, branch.id);
     const [client] = await db.insert(clients).values({
@@ -35848,8 +35878,10 @@ async function importWebsiteLead(site, l) {
       status: "lead",
       source: "website",
       notes: note,
-      dealDescription: clip(l.subject, 300) || null,
+      dealDescription: describeEnquiry(l) || null,
       branchId: branch.id,
+      value: String(priceFrom(l)),
+      currency: "AED",
       assignedUserId: ownerId,
       createdByUserId: await creatorId(orgId),
       organizationId: orgId
@@ -35877,7 +35909,34 @@ async function importWebsiteLead(site, l) {
   } else if (!existing || created === false) {
     await db.update(leads).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq19(leads.id, leadId));
   }
+  await applySheetOwnership(orgId, clientId, leadId, l);
   return { branchId: branch.id, branch: branch.name, clientId, leadId, newPerson: created, newLead: leadCreated };
+}
+async function applySheetOwnership(orgId, clientId, leadId, l) {
+  const sp = clip(l.assigned_to, 100);
+  const tn = clip(l.admin_notes, 2e3);
+  if (!sp && !tn) return;
+  const [client] = await db.select({ notes: clients.notes, assignedUserId: clients.assignedUserId }).from(clients).where(eq19(clients.id, clientId)).limit(1);
+  if (!client) return;
+  let matched = null;
+  if (sp) {
+    const people = await db.select({ id: users.id, name: users.name }).from(users).where(and17(eq19(users.organizationId, orgId), sql14`lower(${users.name}) like ${sp.toLowerCase() + "%"}`)).limit(2);
+    const exact = people.find((p) => (p.name || "").toLowerCase() === sp.toLowerCase());
+    matched = exact?.id ?? (people.length === 1 ? people[0].id : null);
+  }
+  const extra = [];
+  if (tn) extra.push(`[Team notes from sheet] ${tn}`);
+  if (sp && !matched) extra.push(`[Salesperson in sheet] ${sp}`);
+  const notes = client.notes || "";
+  const add = extra.filter((line) => !notes.includes(line));
+  const patch = {};
+  if (add.length) patch.notes = [notes, ...add].filter(Boolean).join("\n");
+  if (matched && !client.assignedUserId) {
+    patch.assignedUserId = matched;
+    patch.assignedAt = /* @__PURE__ */ new Date();
+  }
+  if (Object.keys(patch).length) await db.update(clients).set({ ...patch, updatedAt: /* @__PURE__ */ new Date() }).where(eq19(clients.id, clientId));
+  if (matched) await db.update(leads).set({ assignedUserId: matched, updatedAt: /* @__PURE__ */ new Date() }).where(and17(eq19(leads.id, leadId), isNull6(leads.assignedUserId)));
 }
 var SITES, STATUS_TO_STAGE, clip, digits, router4, websiteLeadsRoutes_default;
 var init_websiteLeadsRoutes = __esm({

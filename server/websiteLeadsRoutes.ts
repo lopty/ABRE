@@ -84,6 +84,23 @@ function enquiryNote(l: Record<string, any>, when: string): string {
   return `[Website enquiry ${when}] ${parts.join(' | ')}`;
 }
 
+/** The package price in AED when the enquiry names one ("From AED 1,499", "AED 3,449"); 0 when it does not. */
+export function priceFrom(l: Record<string, any>): number {
+  for (const text of [l.subject, l.page_title, l.budget]) {
+    const m = /AED\s*([\d,]+(?:\.\d+)?)/i.exec(String(text || ''));
+    if (m) { const n = parseFloat(m[1].replace(/,/g, '')); if (Number.isFinite(n) && n > 0) return n; }
+  }
+  return 0;
+}
+
+/** One line on what the visitor wants: service, dates, party, budget and where they came from. */
+export function describeEnquiry(l: Record<string, any>): string {
+  const service = clip(l.subject, 300).replace(/\s*\((?:from\s+)?AED[^)]*\)/i, '');
+  const channel = clip(l.channel, 200);
+  return [service, clip(l.timeframe, 120), clip(l.travellers, 100), clip(l.budget, 100) && `Budget ${clip(l.budget, 100)}`,
+    channel && `via ${channel}`].filter(Boolean).join(' | ').slice(0, 300);
+}
+
 export async function importWebsiteLead(site: string, l: Record<string, any>) {
   const cfg = SITES[site];
   if (!cfg) throw new Error('Unknown site');
@@ -105,19 +122,27 @@ export async function importWebsiteLead(site: string, l: Record<string, any>) {
   let clientId: string; let created = false;
   if (existing) {
     clientId = existing.id;
+    const price = priceFrom(l);
+    const fromWebsite = existing.source === 'website';
+    const patch: Record<string, any> = {};
     if (!(existing.notes || '').includes(note)) {
-      await db.update(clients).set({
-        notes: [existing.notes, note].filter(Boolean).join('\n'),
-        email: existing.email || clip(l.email, 200) || null,
-        updatedAt: new Date(),
-      }).where(eq(clients.id, existing.id));
+      patch.notes = [existing.notes, note].filter(Boolean).join('\n');
+      patch.email = existing.email || clip(l.email, 200) || null;
     }
+    // Website contacts: keep the description current, and fill the value once a price is known (never overwrite one a salesperson set).
+    if (fromWebsite) {
+      const desc = describeEnquiry(l);
+      if (desc && desc !== existing.dealDescription) patch.dealDescription = desc;
+      if (price > 0 && !(parseFloat(String(existing.value || '0')) > 0)) { patch.value = String(price); patch.currency = 'AED'; }
+    }
+    if (Object.keys(patch).length) await db.update(clients).set({ ...patch, updatedAt: new Date() }).where(eq(clients.id, existing.id));
   } else {
     const ownerId = await defaultOwner(orgId, branch.id);
     const [client] = await db.insert(clients).values({
       name, company: cfg.branchName, email: clip(l.email, 200) || null, phone,
       industry: cfg.industry, status: 'lead', source: 'website', notes: note,
-      dealDescription: clip(l.subject, 300) || null, branchId: branch.id,
+      dealDescription: describeEnquiry(l) || null, branchId: branch.id,
+      value: String(priceFrom(l)), currency: 'AED',
       assignedUserId: ownerId, createdByUserId: await creatorId(orgId), organizationId: orgId,
     } as any).returning();
     clientId = client.id; created = true;
@@ -139,7 +164,38 @@ export async function importWebsiteLead(site: string, l: Record<string, any>) {
     // A returning visitor: surface the lead again if it had been closed out as not interested.
     await db.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, leadId));
   }
+  await applySheetOwnership(orgId, clientId, leadId!, l);
   return { branchId: branch.id, branch: branch.name, clientId, leadId, newPerson: created, newLead: leadCreated };
+}
+
+/**
+ * Salesperson and team notes typed in the Google Sheet.
+ * Team notes are added to the contact's notes. The salesperson is matched to an ABRE user by name and assigned only
+ * when nobody is assigned yet (an assignment made in ABRE is never overwritten); an unmatched name is kept in the notes.
+ */
+async function applySheetOwnership(orgId: string, clientId: string, leadId: string, l: Record<string, any>) {
+  const sp = clip(l.assigned_to, 100);
+  const tn = clip(l.admin_notes, 2000);
+  if (!sp && !tn) return;
+  const [client] = await db.select({ notes: clients.notes, assignedUserId: clients.assignedUserId }).from(clients).where(eq(clients.id, clientId)).limit(1);
+  if (!client) return;
+  let matched: string | null = null;
+  if (sp) {
+    const people = await db.select({ id: users.id, name: users.name }).from(users)
+      .where(and(eq(users.organizationId, orgId), sql`lower(${users.name}) like ${sp.toLowerCase() + '%'}`)).limit(2);
+    const exact = people.find(p => (p.name || '').toLowerCase() === sp.toLowerCase());
+    matched = exact?.id ?? (people.length === 1 ? people[0].id : null);
+  }
+  const extra: string[] = [];
+  if (tn) extra.push(`[Team notes from sheet] ${tn}`);
+  if (sp && !matched) extra.push(`[Salesperson in sheet] ${sp}`);
+  const notes = (client.notes || '');
+  const add = extra.filter(line => !notes.includes(line));
+  const patch: Record<string, any> = {};
+  if (add.length) patch.notes = [notes, ...add].filter(Boolean).join('\n');
+  if (matched && !client.assignedUserId) { patch.assignedUserId = matched; patch.assignedAt = new Date(); }
+  if (Object.keys(patch).length) await db.update(clients).set({ ...patch, updatedAt: new Date() }).where(eq(clients.id, clientId));
+  if (matched) await db.update(leads).set({ assignedUserId: matched, updatedAt: new Date() }).where(and(eq(leads.id, leadId), isNull(leads.assignedUserId)));
 }
 
 const router = Router();

@@ -1594,7 +1594,7 @@ const CRM: React.FC = () => {
                   </div>
                   
                   <div className="col-span-1 text-sm font-medium" style={{ color: 'var(--theme-text-primary)' }}>
-                    {formatCurrency(parseFloat(client.value || '0'))}
+                    {client.source === 'website' && !(parseFloat(client.value || '0') > 0) ? '-' : formatCurrency(parseFloat(client.value || '0'))}
                   </div>
                   
                   <div className="col-span-2 text-xs text-[var(--theme-text-muted)]">
@@ -1740,7 +1740,7 @@ const CRM: React.FC = () => {
                   </div>
                   
                   <div className="col-span-1 text-sm text-[var(--theme-text-secondary)] truncate">
-                    <span>{client.assignedByUserName || 'Self-created'}</span>
+                    <span>{client.assignedByUserName || (client.source === 'website' ? 'Website' : 'Self-created')}</span>
                   </div>
                   
                   <div className="col-span-2">
