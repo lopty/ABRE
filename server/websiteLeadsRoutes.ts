@@ -1,0 +1,158 @@
+import { Router } from 'express';
+import crypto from 'crypto';
+import { db } from './db';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { branches, clients, leads, organizations, users } from '@shared/schema';
+
+/**
+ * Website leads -> ABRE.
+ * The Google Sheet script (tuwaiq-travel/docs/leads-apps-script.gs) posts every new enquiry here.
+ * Each website is a branch. The branch is created the first time its site sends a lead.
+ * Protected by a shared secret (WEBSITE_LEADS_SECRET), sent in the x-website-leads-secret header.
+ * Safe to send the same enquiry twice: a person is matched by phone number, never duplicated.
+ */
+
+type SiteConfig = { branchName: string; industry: string; website: string; dealType: string };
+const SITES: Record<string, SiteConfig> = {
+  tuwaiq: { branchName: 'Tuwaiq Travel', industry: 'travel_tour', website: 'https://tuwaiq.ae', dealType: 'travel' },
+  najd: { branchName: 'Najd Rent a Car', industry: 'car_rental', website: 'https://najdrentacar.com', dealType: 'rental' },
+  albasel: { branchName: 'Al Basel Real Estate', industry: 'real_estate', website: 'https://albaselrealestate.ae', dealType: 'secondary' },
+};
+
+// Sheet status <-> CRM stage. "Spam" and "Booked / Closed" have no CRM stage of their own.
+const STATUS_TO_STAGE: Record<string, string> = {
+  'New': 'new', 'Contacted': 'contacted', 'Follow up': 'follow_up',
+  'Booked / Closed': 'qualified', 'Not interested': 'not_interested', 'Spam': 'not_interested',
+};
+
+const clip = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
+const digits = (v: string) => v.replace(/\D/g, '');
+
+function secretOk(provided: unknown): boolean {
+  const expected = process.env.WEBSITE_LEADS_SECRET || '';
+  if (expected.length < 16) return false; // never run open if the secret is missing or weak
+  const a = Buffer.from(String(provided || ''));
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+async function organizationId(): Promise<string> {
+  const [org] = await db.select({ id: organizations.id }).from(organizations).limit(1);
+  if (!org) throw new Error('No organization');
+  return org.id;
+}
+
+/** The branch for a site, created on first use. */
+export async function ensureBranch(orgId: string, site: string) {
+  const cfg = SITES[site];
+  const [found] = await db.select().from(branches)
+    .where(and(eq(branches.organizationId, orgId), eq(branches.name, cfg.branchName))).limit(1);
+  if (found) return found;
+  const [created] = await db.insert(branches).values({
+    name: cfg.branchName, organizationId: orgId, industry: cfg.industry, website: cfg.website,
+    companyDisplayName: cfg.branchName,
+  } as any).returning();
+  return created;
+}
+
+/** Who owns new leads: the branch manager if there is one, otherwise nobody (admins still see them). */
+async function defaultOwner(orgId: string, branchId: string): Promise<string | null> {
+  const [manager] = await db.select({ id: users.id }).from(users)
+    .where(and(eq(users.organizationId, orgId), eq(users.branchId, branchId), eq(users.role, 'Branch Manager'))).limit(1);
+  return manager?.id ?? null;
+}
+
+async function creatorId(orgId: string): Promise<string> {
+  const [owner] = await db.select({ id: users.id }).from(users)
+    .where(and(eq(users.organizationId, orgId), sql`${users.role} in ('Organization Owner','Admin','Super Admin')`)).limit(1);
+  if (!owner) throw new Error('No admin user to own imported contacts');
+  return owner.id;
+}
+
+function enquiryNote(l: Record<string, any>, when: string): string {
+  const parts = [
+    clip(l.subject, 300) && `Wants: ${clip(l.subject, 300)}`,
+    clip(l.source, 60) && `Button: ${clip(l.source, 60)}`,
+    clip(l.interest, 100) && `Looking to: ${clip(l.interest, 100)}`,
+    clip(l.timeframe, 120) && `Dates: ${clip(l.timeframe, 120)}`,
+    clip(l.travellers, 100) && `Travellers: ${clip(l.travellers, 100)}`,
+    clip(l.budget, 100) && `Budget: ${clip(l.budget, 100)}`,
+    clip(l.notes, 2000) && `Visitor said: ${clip(l.notes, 2000)}`,
+    clip(l.page_url, 500) && `Page: ${clip(l.page_url, 500)}`,
+    clip(l.channel, 200) && `Came from: ${clip(l.channel, 200)}`,
+  ].filter(Boolean);
+  return `[Website enquiry ${when}] ${parts.join(' | ')}`;
+}
+
+export async function importWebsiteLead(site: string, l: Record<string, any>) {
+  const cfg = SITES[site];
+  if (!cfg) throw new Error('Unknown site');
+  const name = clip(l.name, 100);
+  const phone = clip(l.phone, 30);
+  const d = digits(phone);
+  if (name.length < 2 || d.length < 7) throw new Error('Name and phone required');
+
+  const orgId = await organizationId();
+  const branch = await ensureBranch(orgId, site);
+  const when = l.created_at ? new Date(l.created_at).toISOString().slice(0, 16).replace('T', ' ') : new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const note = enquiryNote(l, when);
+
+  // Same person = same last 9 digits of the phone number (handles +971 / 05 / 5 variants).
+  const tail = d.slice(-9);
+  const [existing] = await db.select().from(clients)
+    .where(and(eq(clients.organizationId, orgId), sql`right(regexp_replace(coalesce(${clients.phone}, ''), '\\D', '', 'g'), 9) = ${tail}`)).limit(1);
+
+  let clientId: string; let created = false;
+  if (existing) {
+    clientId = existing.id;
+    if (!(existing.notes || '').includes(note)) {
+      await db.update(clients).set({
+        notes: [existing.notes, note].filter(Boolean).join('\n'),
+        email: existing.email || clip(l.email, 200) || null,
+        updatedAt: new Date(),
+      }).where(eq(clients.id, existing.id));
+    }
+  } else {
+    const ownerId = await defaultOwner(orgId, branch.id);
+    const [client] = await db.insert(clients).values({
+      name, company: cfg.branchName, email: clip(l.email, 200) || null, phone,
+      industry: cfg.industry, status: 'lead', source: 'website', notes: note,
+      dealDescription: clip(l.subject, 300) || null, branchId: branch.id,
+      assignedUserId: ownerId, createdByUserId: await creatorId(orgId), organizationId: orgId,
+    } as any).returning();
+    clientId = client.id; created = true;
+  }
+
+  const [lead] = await db.select({ id: leads.id }).from(leads)
+    .where(and(eq(leads.organizationId, orgId), eq(leads.clientId, clientId))).limit(1);
+  let leadId = lead?.id; let leadCreated = false;
+  if (!leadId) {
+    const ownerId = existing?.assignedUserId ?? await defaultOwner(orgId, branch.id);
+    const stage = STATUS_TO_STAGE[clip(l.status, 40)] || 'new';
+    const [row] = await db.insert(leads).values({
+      organizationId: orgId, clientId, dealType: cfg.dealType, stage,
+      timeline: clip(l.timeframe, 120) || null, assignedUserId: ownerId,
+      source: `website:${site}`,
+    } as any).returning({ id: leads.id });
+    leadId = row.id; leadCreated = true;
+  } else if (!existing || created === false) {
+    // A returning visitor: surface the lead again if it had been closed out as not interested.
+    await db.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, leadId));
+  }
+  return { branchId: branch.id, branch: branch.name, clientId, leadId, newPerson: created, newLead: leadCreated };
+}
+
+const router = Router();
+
+router.post('/intake', async (req, res) => {
+  if (!secretOk(req.headers['x-website-leads-secret'])) return res.status(401).json({ ok: false, error: 'Unauthorized' });
+  try {
+    const body = req.body || {};
+    const result = await importWebsiteLead(String(body.site || ''), body.lead || {});
+    res.json({ ok: true, ...result });
+  } catch (e: any) {
+    res.status(400).json({ ok: false, error: String(e.message || e).slice(0, 200) });
+  }
+});
+
+export default router;

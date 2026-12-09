@@ -6,6 +6,7 @@ import fs from "fs";
 import subscriptionRoutes from './subscriptionRoutes';
 import { crmRoutes } from './crmRoutes';
 import leadRoutes from './leadRoutes';
+import websiteLeadsRoutes from './websiteLeadsRoutes';
 import exportRoutes from './exportRoutes';
 import integrationsRoutes, { handleOAuthCallback } from './integrationsRoutes';
 import { emailScheduler } from './emailAutomationScheduler';
@@ -11371,6 +11372,8 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   // Register CRM routes
   app.use('/api/crm', authenticateToken, crmRoutes);
   app.use('/api/leads', authenticateToken, leadRoutes);
+  // Website leads from the Google Sheet script: secret-protected, no login
+  app.use('/api/website-leads', websiteLeadsRoutes);
 
   // Register user integrations routes (Connected Apps)
   // Callback routes don't need auth (user returns from OAuth provider)
