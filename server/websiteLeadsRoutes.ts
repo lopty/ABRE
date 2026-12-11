@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { db } from './db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { branches, clients, leads, organizations, users } from '@shared/schema';
+import { distributeLeads } from './leadDistribution';
 
 /**
  * Website leads -> ABRE.
@@ -206,9 +207,16 @@ router.post('/intake', async (req, res) => {
     const body = req.body || {};
     const result = await importWebsiteLead(String(body.site || ''), body.lead || {});
     res.json({ ok: true, ...result });
+    void distributeLeads(); // share the new lead out and email its owner
   } catch (e: any) {
     res.status(400).json({ ok: false, error: String(e.message || e).slice(0, 200) });
   }
 });
+
+// Also at start-up and every five minutes: picks up leads that arrived while deploying and retries unsent emails.
+if (process.env.NODE_ENV === 'production') {
+  setTimeout(() => void distributeLeads(), 20_000).unref();
+  setInterval(() => void distributeLeads(), 5 * 60_000).unref();
+}
 
 export default router;

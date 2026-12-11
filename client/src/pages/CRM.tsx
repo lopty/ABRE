@@ -200,6 +200,15 @@ const CRM: React.FC = () => {
     dealDescription: ''
   });
   
+  // People copied on every "lead assigned to you" email (saved for the whole organization).
+  const [emailCc, setEmailCc] = useState({ value: '', saved: '', canEdit: false });
+  useEffect(() => {
+    if (!showAssignModal || !token) return;
+    apiCall('/api/leads/email-settings', { token })
+      .then((r: any) => setEmailCc({ value: r.cc || '', saved: r.cc || '', canEdit: !!r.canEdit }))
+      .catch(() => setEmailCc({ value: '', saved: '', canEdit: false }));
+  }, [showAssignModal, token]);
+
   // CSV / Excel import
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [importBranchId, setImportBranchId] = useState<string>('all');
@@ -523,7 +532,11 @@ const CRM: React.FC = () => {
     setIsSubmitting(true);
     
     try {
-      await apiCall(`/api/crm/clients/${selectedClient.id}/assign`, {
+      // Save a changed CC list first, so this email already includes it.
+      if (emailCc.canEdit && emailCc.value.trim() !== emailCc.saved.trim()) {
+        await apiCall('/api/leads/email-settings', { method: 'PUT', body: { cc: emailCc.value }, token: token! });
+      }
+      const result: any = await apiCall(`/api/crm/clients/${selectedClient.id}/assign`, {
         method: 'PUT',
         body: {
           userId: assignmentData.assignedUserId,
@@ -533,6 +546,9 @@ const CRM: React.FC = () => {
       });
       
       toast.success('Client assigned successfully!');
+      const mail = result?.assignmentEmail;
+      if (mail?.sent) toast.success(mail.cc.length ? `Email sent, copying ${mail.cc.join(', ')}` : 'Email sent to the new owner');
+      else if (mail) toast.error(`Assigned, but no email went out. ${mail.reason || ''}`, { duration: 8000 });
       setShowAssignModal(false);
       refetch();
     } catch (error: any) {
@@ -2882,6 +2898,24 @@ const CRM: React.FC = () => {
                   onChange={(e) => setAssignmentData({ ...assignmentData, dealDescription: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="assign-cc" className="block text-sm font-medium text-gray-300 mb-2">
+                  CC on the assignment email
+                </label>
+                <input
+                  type="text"
+                  id="assign-cc"
+                  placeholder="manager@company.com, director@company.com"
+                  value={emailCc.value}
+                  disabled={!emailCc.canEdit}
+                  onChange={(e) => setEmailCc({ ...emailCc, value: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-600 rounded-lg bg-gray-700 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  {emailCc.canEdit ? 'Separate addresses with commas. Saved and used for every assignment.' : 'Only an admin or branch manager can change this.'}
+                </p>
               </div>
               
               <div className="flex justify-end space-x-3 pt-4 border-t border-[var(--theme-border)]">

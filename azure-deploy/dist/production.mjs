@@ -34612,12 +34612,22 @@ function parseCcList(input) {
   const unique = Array.from(new Set(parts));
   return { emails: unique.filter((e) => EMAIL.test(e)).slice(0, 20), invalid: unique.filter((e) => !EMAIL.test(e)) };
 }
-function ensureTable() {
+function ensureSettings() {
   if (!tableReady) {
-    tableReady = db.execute(sql13`CREATE TABLE IF NOT EXISTS lead_email_settings (
-      organization_id text PRIMARY KEY,
-      cc text NOT NULL DEFAULT '',
-      updated_at timestamp NOT NULL DEFAULT now())`).catch((e) => {
+    tableReady = (async () => {
+      await db.execute(sql13`CREATE TABLE IF NOT EXISTS lead_email_settings (
+        organization_id text PRIMARY KEY,
+        cc text NOT NULL DEFAULT '',
+        updated_at timestamp NOT NULL DEFAULT now())`);
+      await db.execute(sql13`ALTER TABLE lead_email_settings ADD COLUMN IF NOT EXISTS auto_assign text, ADD COLUMN IF NOT EXISTS auto_since timestamp`);
+      await db.execute(sql13`CREATE TABLE IF NOT EXISTS lead_distribution (
+        client_id text PRIMARY KEY,
+        organization_id text NOT NULL,
+        user_id text NOT NULL,
+        assigned_at timestamp NOT NULL DEFAULT now(),
+        emailed_at timestamp,
+        attempts int NOT NULL DEFAULT 0)`);
+    })().catch((e) => {
       tableReady = null;
       throw e;
     });
@@ -34625,13 +34635,13 @@ function ensureTable() {
   return tableReady;
 }
 async function getLeadCc(organizationId2) {
-  await ensureTable();
+  await ensureSettings();
   const result = await db.execute(sql13`SELECT cc FROM lead_email_settings WHERE organization_id = ${String(organizationId2)}`);
   const row = (result.rows ?? result)[0];
   return parseCcList(row?.cc).emails;
 }
 async function setLeadCc(organizationId2, emails) {
-  await ensureTable();
+  await ensureSettings();
   const cc = emails.join(", ");
   await db.execute(sql13`INSERT INTO lead_email_settings (organization_id, cc) VALUES (${String(organizationId2)}, ${cc})
     ON CONFLICT (organization_id) DO UPDATE SET cc = ${cc}, updated_at = now()`);
@@ -34647,7 +34657,7 @@ async function sendLeadAssignedEmail(opts) {
     const phone = String(client.phone || "").trim();
     const digits2 = phone.replace(/\D/g, "");
     const link = `${opts.baseUrl.replace(/\/+$/, "")}/leads`;
-    const rows = [
+    const rows2 = [
       ["Customer", client.name || ""],
       ["Phone", phone],
       ["Email", client.email || ""],
@@ -34656,13 +34666,17 @@ async function sendLeadAssignedEmail(opts) {
       ["Details", String(client.notes || "").slice(-1500)],
       ["Assigned by", opts.assignerName]
     ].filter(([, v]) => v.trim());
-    const subject = `New lead assigned to you: ${client.name}`.replace(/[\r\n]+/g, " ").slice(0, 180);
-    const intro = `This lead has been assigned to you via the CRM. Please call the customer as soon as possible, then update the lead's stage in the CRM.`;
+    const wants = String(client.dealDescription || "").split(" | ")[0].trim();
+    const service = wants && !wants.startsWith("via ") ? wants : branch?.name || "our services";
+    const domain4 = process.env.MAILGUN_DOMAIN || "";
+    const subject = `Customer assignments: ${branch?.name || "CRM"}`.replace(/[\r\n]+/g, " ").slice(0, 180);
+    const thread = `<lead-assignments.${opts.organizationId}.${client.branchId || "all"}@${domain4 || "crm"}>`;
+    const intro = `A new customer has been assigned to you via the CRM for ${service}. Please call the customer as soon as possible, then update the lead's stage in the CRM.`;
     const text2 = `Hello ${assignee.name},
 
 ${intro}
 
-${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}
+${rows2.map(([k, v]) => `${k}: ${v}`).join("\n")}
 
 Open the CRM: ${link}`;
     const value = (k, v) => {
@@ -34670,15 +34684,14 @@ Open the CRM: ${link}`;
       return esc(v).replace(/\n/g, "<br>");
     };
     const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
-<div style="background:#0f172a;color:#fff;padding:18px 24px;font-size:17px;font-weight:700">New lead assigned to you</div>
+<div style="background:#0f172a;color:#fff;padding:18px 24px;font-size:17px;font-weight:700">New customer for ${esc(assignee.name)}: ${esc(client.name)}</div>
 <div style="padding:24px;color:#111827;font-size:14px;line-height:1.6">
 <p style="margin:0 0 12px">Hello ${esc(assignee.name)},</p>
 <p style="margin:0 0 18px"><strong>${esc(intro)}</strong></p>
-<table style="width:100%;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:8px 10px 8px 0;color:#6b7280;vertical-align:top;width:100px;border-top:1px solid #f0f1f3">${k}</td><td style="padding:8px 0;border-top:1px solid #f0f1f3">${value(k, v)}</td></tr>`).join("")}</table>
+<table style="width:100%;border-collapse:collapse">${rows2.map(([k, v]) => `<tr><td style="padding:8px 10px 8px 0;color:#6b7280;vertical-align:top;width:100px;border-top:1px solid #f0f1f3">${k}</td><td style="padding:8px 0;border-top:1px solid #f0f1f3">${value(k, v)}</td></tr>`).join("")}</table>
 <p style="margin:22px 0 0"><a href="${esc(link)}" style="background:#2563eb;color:#fff;padding:11px 22px;border-radius:6px;text-decoration:none">Open the CRM</a></p>
 </div></div>`;
-    const domain4 = process.env.MAILGUN_DOMAIN || "";
-    const sent = await sendEmail({ to: assignee.email, cc, from: `CRM <crm@${domain4}>`, subject, text: text2, html });
+    const sent = await sendEmail({ to: assignee.email, cc, from: `CRM <crm@${domain4}>`, subject, text: text2, html, inReplyTo: thread, references: thread });
     return sent ? { sent, cc } : { sent, cc, reason: "The mail service did not accept it. Check the Mailgun settings on the server" };
   } catch (error) {
     console.error("Lead assignment email failed:", error);
@@ -35125,9 +35138,9 @@ var init_crmRoutes = __esm({
         if (isExcel) {
           const workbook = XLSX.readFile(req.file.path);
           const sheetName = workbook.SheetNames[0];
-          const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: "" });
+          const rows2 = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: "" });
           fs.unlinkSync(req.file.path);
-          for (const row of rows) {
+          for (const row of rows2) {
             try {
               await processRow(row);
             } catch (err) {
@@ -35892,10 +35905,86 @@ var init_leadRoutes = __esm({
   }
 });
 
+// server/leadDistribution.ts
+import { sql as sql15 } from "drizzle-orm";
+function nextAssignee(people, counts) {
+  return people.reduce((best, p) => (counts[p.id] || 0) < (counts[best.id] || 0) ? p : best, people[0]);
+}
+async function distributeFor(org) {
+  await db.execute(sql15`INSERT INTO lead_email_settings (organization_id, cc) VALUES (${org}, ${FIRST_SETUP.cc}) ON CONFLICT (organization_id) DO NOTHING`);
+  await db.execute(sql15`UPDATE lead_email_settings SET auto_assign = ${FIRST_SETUP.assignees}, auto_since = ${FIRST_SETUP.since}::timestamp,
+    cc = CASE WHEN cc = '' THEN ${FIRST_SETUP.cc} ELSE cc END WHERE organization_id = ${org} AND auto_assign IS NULL`);
+  const [settings] = rows(await db.execute(sql15`SELECT auto_assign FROM lead_email_settings WHERE organization_id = ${org}`));
+  const emails = list(settings?.auto_assign);
+  if (!emails.length) return;
+  const found = rows(await db.execute(sql15`SELECT id::text AS id, lower(email) AS email FROM users WHERE organization_id::text = ${org} AND is_active IS NOT FALSE`));
+  const people = emails.map((e) => found.find((u) => u.email === e)).filter(Boolean);
+  if (!people.length) return;
+  const [admin] = rows(await db.execute(sql15`SELECT id::text AS id FROM users WHERE organization_id::text = ${org} AND role IN ('Organization Owner','Admin','Super Admin') AND is_active IS NOT FALSE LIMIT 1`));
+  const waiting = rows(await db.execute(sql15`
+    SELECT c.id::text AS id FROM clients c
+    JOIN branches b ON b.id = c.branch_id
+    JOIN lead_email_settings s ON s.organization_id = ${org}
+    WHERE c.organization_id::text = ${org} AND c.source = 'website' AND c.assigned_by_user_id IS NULL
+      AND lower(replace(b.name, ' ', '')) LIKE '%tuwaiq%' AND c.created_at >= s.auto_since
+      AND NOT EXISTS (SELECT 1 FROM lead_distribution d WHERE d.client_id = c.id::text)
+    ORDER BY c.created_at`));
+  for (const { id: clientId } of waiting) {
+    const counts = {};
+    for (const r of rows(await db.execute(sql15`SELECT user_id, count(*)::int AS n FROM lead_distribution WHERE organization_id = ${org} GROUP BY user_id`))) counts[r.user_id] = r.n;
+    const person = nextAssignee(people, counts);
+    const claimed = rows(await db.execute(sql15`INSERT INTO lead_distribution (client_id, organization_id, user_id) VALUES (${clientId}, ${org}, ${person.id}) ON CONFLICT (client_id) DO NOTHING RETURNING client_id`));
+    if (!claimed.length) continue;
+    await db.execute(sql15`UPDATE clients SET assigned_user_id = ${person.id}, assigned_by_user_id = ${admin?.id ?? null}, assigned_at = now(), updated_at = now() WHERE id::text = ${clientId}`);
+    await db.execute(sql15`UPDATE leads SET assigned_user_id = ${person.id}, updated_at = now() WHERE client_id::text = ${clientId}`);
+  }
+  const unsent = rows(await db.execute(sql15`SELECT client_id, user_id FROM lead_distribution WHERE organization_id = ${org} AND emailed_at IS NULL AND attempts < 300 ORDER BY assigned_at`));
+  for (const u of unsent) {
+    const result = await sendLeadAssignedEmail({
+      organizationId: org,
+      clientId: u.client_id,
+      assigneeId: u.user_id,
+      assignerName: "Automatic distribution",
+      baseUrl: process.env.PLATFORM_URL || `https://${process.env.WEBSITE_HOSTNAME || ""}`
+    });
+    await db.execute(sql15`UPDATE lead_distribution SET attempts = attempts + 1, emailed_at = CASE WHEN ${result.sent}::boolean THEN now() END WHERE client_id = ${u.client_id}`);
+    if (!result.sent) console.error("Lead email not sent:", result.reason);
+  }
+}
+function distributeLeads() {
+  running = running.then(async () => {
+    try {
+      await ensureSettings();
+      for (const o of rows(await db.execute(sql15`SELECT id::text AS id FROM organizations LIMIT 1`))) await distributeFor(o.id);
+    } catch (error) {
+      console.error("Lead distribution failed:", error);
+    }
+  });
+  return running;
+}
+var FIRST_SETUP, rows, list, running;
+var init_leadDistribution = __esm({
+  "server/leadDistribution.ts"() {
+    "use strict";
+    init_db();
+    init_leadAssignmentEmail();
+    FIRST_SETUP = {
+      assignees: "holidays@tuwaiq.ae, omar@albaselgroup.com",
+      // order matters: the first takes the first lead
+      since: "2026-12-10 20:00:00",
+      // midnight 11 December in Dubai, stored times are UTC
+      cc: "walid@albaselgroup.com, g.gernade@albaselgroup.com, basel@albaselgroup.com, asad@albaselgroup.com, lopty@najdrentacar.com"
+    };
+    rows = (r) => r.rows ?? r;
+    list = (v) => String(v ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+    running = Promise.resolve();
+  }
+});
+
 // server/websiteLeadsRoutes.ts
 import { Router as Router4 } from "express";
 import crypto4 from "crypto";
-import { and as and18, eq as eq20, isNull as isNull6, sql as sql15 } from "drizzle-orm";
+import { and as and18, eq as eq20, isNull as isNull6, sql as sql16 } from "drizzle-orm";
 function secretOk(provided) {
   const expected = process.env.WEBSITE_LEADS_SECRET || "";
   if (expected.length < 16) return false;
@@ -35910,7 +35999,7 @@ async function organizationId() {
 }
 async function ensureBranch(orgId, site) {
   const cfg = SITES[site];
-  const [found] = await db.select().from(branches2).where(and18(eq20(branches2.organizationId, orgId), sql15`lower(replace(${branches2.name}, ' ', '')) like ${"%" + cfg.match + "%"}`)).limit(1);
+  const [found] = await db.select().from(branches2).where(and18(eq20(branches2.organizationId, orgId), sql16`lower(replace(${branches2.name}, ' ', '')) like ${"%" + cfg.match + "%"}`)).limit(1);
   if (found) return found;
   const [created] = await db.insert(branches2).values({
     name: cfg.branchName,
@@ -35926,7 +36015,7 @@ async function defaultOwner(orgId, branchId) {
   return manager?.id ?? null;
 }
 async function creatorId(orgId) {
-  const [owner] = await db.select({ id: users.id }).from(users).where(and18(eq20(users.organizationId, orgId), sql15`${users.role} in ('Organization Owner','Admin','Super Admin')`)).limit(1);
+  const [owner] = await db.select({ id: users.id }).from(users).where(and18(eq20(users.organizationId, orgId), sql16`${users.role} in ('Organization Owner','Admin','Super Admin')`)).limit(1);
   if (!owner) throw new Error("No admin user to own imported contacts");
   return owner.id;
 }
@@ -35977,7 +36066,7 @@ async function importWebsiteLead(site, l) {
   const when = l.created_at ? new Date(l.created_at).toISOString().slice(0, 16).replace("T", " ") : (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ");
   const note = enquiryNote(l, when);
   const tail = d.slice(-9);
-  const [existing] = await db.select().from(clients).where(and18(eq20(clients.organizationId, orgId), sql15`right(regexp_replace(coalesce(${clients.phone}, ''), '\\D', '', 'g'), 9) = ${tail}`)).limit(1);
+  const [existing] = await db.select().from(clients).where(and18(eq20(clients.organizationId, orgId), sql16`right(regexp_replace(coalesce(${clients.phone}, ''), '\\D', '', 'g'), 9) = ${tail}`)).limit(1);
   let clientId;
   let created = false;
   if (existing) {
@@ -36051,7 +36140,7 @@ async function applySheetOwnership(orgId, clientId, leadId, l) {
   if (!client) return;
   let matched = null;
   if (sp) {
-    const people = await db.select({ id: users.id, name: users.name }).from(users).where(and18(eq20(users.organizationId, orgId), sql15`lower(${users.name}) like ${sp.toLowerCase() + "%"}`)).limit(2);
+    const people = await db.select({ id: users.id, name: users.name }).from(users).where(and18(eq20(users.organizationId, orgId), sql16`lower(${users.name}) like ${sp.toLowerCase() + "%"}`)).limit(2);
     const exact = people.find((p) => (p.name || "").toLowerCase() === sp.toLowerCase());
     matched = exact?.id ?? (people.length === 1 ? people[0].id : null);
   }
@@ -36075,6 +36164,7 @@ var init_websiteLeadsRoutes = __esm({
     "use strict";
     init_db();
     init_schema();
+    init_leadDistribution();
     SITES = {
       tuwaiq: { branchName: "Tuwaiq Travel", match: "tuwaiq", industry: "travel_tour", website: "https://tuwaiq.ae", dealType: "travel" },
       najd: { branchName: "Najd Rent a Car", match: "najd", industry: "car_rental", website: "https://najdrentacar.com", dealType: "rental" },
@@ -36097,17 +36187,22 @@ var init_websiteLeadsRoutes = __esm({
         const body = req.body || {};
         const result = await importWebsiteLead(String(body.site || ""), body.lead || {});
         res.json({ ok: true, ...result });
+        void distributeLeads();
       } catch (e) {
         res.status(400).json({ ok: false, error: String(e.message || e).slice(0, 200) });
       }
     });
+    if (process.env.NODE_ENV === "production") {
+      setTimeout(() => void distributeLeads(), 2e4).unref();
+      setInterval(() => void distributeLeads(), 5 * 6e4).unref();
+    }
     websiteLeadsRoutes_default = router4;
   }
 });
 
 // server/exportRoutes.ts
 import { Router as Router5 } from "express";
-import { sql as sql16 } from "drizzle-orm";
+import { sql as sql17 } from "drizzle-orm";
 var router5, exportRoutes_default;
 var init_exportRoutes = __esm({
   "server/exportRoutes.ts"() {
@@ -36122,7 +36217,7 @@ var init_exportRoutes = __esm({
           database: "postgresql-neon",
           tables: {}
         };
-        const tables = await db.execute(sql16`
+        const tables = await db.execute(sql17`
       SELECT tablename 
       FROM pg_tables 
       WHERE schemaname = 'public' 
@@ -36133,7 +36228,7 @@ var init_exportRoutes = __esm({
           const tableName = table.tablename;
           console.log(`\u{1F504} Exporting: ${tableName}`);
           try {
-            const data = await db.execute(sql16.raw(`SELECT * FROM "${tableName}"`));
+            const data = await db.execute(sql17.raw(`SELECT * FROM "${tableName}"`));
             exportData.tables[tableName] = data;
             console.log(`\u2705 ${tableName}: ${data.length} records`);
           } catch (error) {
@@ -36160,7 +36255,7 @@ var init_exportRoutes = __esm({
         let sqlExport = "-- Database Export SQL\\n";
         sqlExport += `-- Generated on: ${(/* @__PURE__ */ new Date()).toISOString()}\\n`;
         sqlExport += `-- Database: PostgreSQL (Neon)\\n\\n`;
-        const tables = await db.execute(sql16`
+        const tables = await db.execute(sql17`
       SELECT tablename 
       FROM pg_tables 
       WHERE schemaname = 'public' 
@@ -36171,7 +36266,7 @@ var init_exportRoutes = __esm({
           const tableName = table.tablename;
           console.log(`\u{1F504} Exporting: ${tableName}`);
           try {
-            const data = await db.execute(sql16.raw(`SELECT * FROM "${tableName}"`));
+            const data = await db.execute(sql17.raw(`SELECT * FROM "${tableName}"`));
             sqlExport += `\\n-- Table: ${tableName} (${data.length} records)\\n`;
             if (data.length > 0) {
               const columns = Object.keys(data[0]);
@@ -36213,7 +36308,7 @@ var init_exportRoutes = __esm({
     });
     router5.get("/stats", async (req, res) => {
       try {
-        const stats = await db.execute(sql16`
+        const stats = await db.execute(sql17`
       SELECT 
         schemaname,
         tablename,
@@ -36221,7 +36316,7 @@ var init_exportRoutes = __esm({
       FROM pg_stat_user_tables 
       ORDER BY n_live_tup DESC;
     `);
-        const sizeResult = await db.execute(sql16`
+        const sizeResult = await db.execute(sql17`
       SELECT pg_size_pretty(pg_database_size(current_database())) as database_size;
     `);
         res.json({
@@ -42307,7 +42402,7 @@ __export(fairnessEngine_exports, {
   FairnessEngine: () => FairnessEngine,
   fairnessEngine: () => fairnessEngine
 });
-import { eq as eq23, and as and20, desc as desc12, gte as gte6, lte as lte7, sql as sql17 } from "drizzle-orm";
+import { eq as eq23, and as and20, desc as desc12, gte as gte6, lte as lte7, sql as sql18 } from "drizzle-orm";
 var FairnessEngine, fairnessEngine;
 var init_fairnessEngine = __esm({
   "server/fairnessEngine.ts"() {
@@ -42333,12 +42428,12 @@ var init_fairnessEngine = __esm({
         const dateFilter = startDate && endDate ? and20(gte6(tasks.createdAt, startDate), lte7(tasks.createdAt, endDate)) : void 0;
         const workloadData = await db.select({
           userId: tasks.assigneeId,
-          taskCount: sql17`count(*)::int`,
-          avgDifficulty: sql17`avg(case when ${tasks.difficulty} = 'Simple' then 1 when ${tasks.difficulty} = 'Medium' then 2 when ${tasks.difficulty} = 'Hard' then 3 else 2 end)::decimal`,
-          totalPoints: sql17`sum(coalesce(${tasks.rating}, 0))::int`,
-          overdueTasks: sql17`count(case when ${tasks.status} != 'Completed' and ${tasks.dueDate} < now() then 1 end)::int`,
-          completionRate: sql17`(count(case when ${tasks.status} = 'Completed' then 1 end)::decimal / count(*)::decimal * 100)::decimal`,
-          avgRating: sql17`avg(coalesce(${tasks.rating}, 0))::decimal`
+          taskCount: sql18`count(*)::int`,
+          avgDifficulty: sql18`avg(case when ${tasks.difficulty} = 'Simple' then 1 when ${tasks.difficulty} = 'Medium' then 2 when ${tasks.difficulty} = 'Hard' then 3 else 2 end)::decimal`,
+          totalPoints: sql18`sum(coalesce(${tasks.rating}, 0))::int`,
+          overdueTasks: sql18`count(case when ${tasks.status} != 'Completed' and ${tasks.dueDate} < now() then 1 end)::int`,
+          completionRate: sql18`(count(case when ${tasks.status} = 'Completed' then 1 end)::decimal / count(*)::decimal * 100)::decimal`,
+          avgRating: sql18`avg(coalesce(${tasks.rating}, 0))::decimal`
         }).from(tasks).innerJoin(users, eq23(tasks.assigneeId, users.id)).where(and20(
           eq23(users.organizationId, organizationId2),
           dateFilter
@@ -42360,11 +42455,11 @@ var init_fairnessEngine = __esm({
         const dateFilter = startDate && endDate ? and20(gte6(userPoints.createdAt, startDate), lte7(userPoints.createdAt, endDate)) : void 0;
         const recognitionData = await db.select({
           userId: userPoints.userId,
-          totalRecognitions: sql17`count(*)::int`,
-          totalPoints: sql17`sum(${userPoints.points})::int`,
-          avgRating: sql17`avg(${userPoints.points})::decimal`,
-          lastRecognition: sql17`max(${userPoints.createdAt})`,
-          recognitionSources: sql17`array_agg(distinct ${userPoints.source})`
+          totalRecognitions: sql18`count(*)::int`,
+          totalPoints: sql18`sum(${userPoints.points})::int`,
+          avgRating: sql18`avg(${userPoints.points})::decimal`,
+          lastRecognition: sql18`max(${userPoints.createdAt})`,
+          recognitionSources: sql18`array_agg(distinct ${userPoints.source})`
         }).from(userPoints).innerJoin(users, eq23(userPoints.userId, users.id)).where(and20(
           eq23(users.organizationId, organizationId2),
           eq23(userPoints.source, "challenge"),
@@ -42385,9 +42480,9 @@ var init_fairnessEngine = __esm({
       async getPromotionMetrics(organizationId2) {
         const promotionData = await db.select({
           userId: fairnessRecords.employeeId,
-          promotionCount: sql17`count(*)::int`,
-          lastPromotion: sql17`max(${fairnessRecords.effectiveDate})`,
-          roleChanges: sql17`count(distinct ${fairnessRecords.details})::int`
+          promotionCount: sql18`count(*)::int`,
+          lastPromotion: sql18`max(${fairnessRecords.effectiveDate})`,
+          roleChanges: sql18`count(distinct ${fairnessRecords.details})::int`
         }).from(fairnessRecords).where(and20(
           eq23(fairnessRecords.organizationId, organizationId2),
           eq23(fairnessRecords.recordType, "promotion")
@@ -42987,7 +43082,7 @@ __export(ariaResolutionExecutor_exports, {
   AriaResolutionExecutor: () => AriaResolutionExecutor,
   ariaResolutionExecutor: () => ariaResolutionExecutor
 });
-import { eq as eq25, and as and22, not as not3, sql as sql18 } from "drizzle-orm";
+import { eq as eq25, and as and22, not as not3, sql as sql19 } from "drizzle-orm";
 var AriaResolutionExecutor, ariaResolutionExecutor;
 var init_ariaResolutionExecutor = __esm({
   "server/ariaResolutionExecutor.ts"() {
@@ -43081,13 +43176,13 @@ var init_ariaResolutionExecutor = __esm({
         }).from(users).leftJoin(userProfiles, eq25(users.id, userProfiles.userId)).where(eq25(users.organizationId, organizationId2));
         const profiles = [];
         for (const { user, profile } of orgUsers) {
-          const taskCountResult = await db.select({ count: sql18`count(*)::int` }).from(tasks).where(
+          const taskCountResult = await db.select({ count: sql19`count(*)::int` }).from(tasks).where(
             and22(
               eq25(tasks.assigneeId, user.id),
               not3(eq25(tasks.status, "completed"))
             )
           );
-          const clientCountResult = await db.select({ count: sql18`count(*)::int` }).from(clients).where(
+          const clientCountResult = await db.select({ count: sql19`count(*)::int` }).from(clients).where(
             and22(
               eq25(clients.assignedUserId, user.id),
               not3(eq25(clients.status, "active")),
@@ -43805,7 +43900,7 @@ import bcrypt2 from "bcrypt";
 import jwt from "jsonwebtoken";
 import Stripe2 from "stripe";
 import OpenAI11 from "openai";
-import { sql as sql19, eq as eq28, and as and25, desc as desc15, asc, gte as gte7, inArray as inArray7 } from "drizzle-orm";
+import { sql as sql20, eq as eq28, and as and25, desc as desc15, asc, gte as gte7, inArray as inArray7 } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 async function getBranchScopedUserIds(user) {
   if (BRANCH_FULL_ACCESS.includes(user.role)) return null;
@@ -45077,15 +45172,15 @@ Reply to: ${email}
       if (requestingUser.role === "branch_manager" && requestingUser.branchId !== id) {
         return res.status(403).json({ message: "Access denied" });
       }
-      const rows = await db.execute(
-        sql19`SELECT id, name, logo, primary_color, website, phone, address, industry,
+      const rows2 = await db.execute(
+        sql20`SELECT id, name, logo, primary_color, website, phone, address, industry,
                    company_display_name, email_signature_enabled,
                    social_linkedin, social_instagram, social_facebook, social_twitter, social_youtube,
                    aria_auto_reply_enabled, aria_auto_reply_after_minutes,
                    business_hours_start, business_hours_end, business_timezone, business_days
             FROM branches WHERE id = ${id}`
       );
-      const branch = rows.rows?.[0] ?? rows[0];
+      const branch = rows2.rows?.[0] ?? rows2[0];
       if (!branch) return res.status(404).json({ message: "Branch not found" });
       res.json({
         id: branch.id,
@@ -46734,7 +46829,7 @@ They'll be notified and can accept the tasks.`;
           eq28(ariaActionLogs.initiatedBy, employeeId),
           eq28(ariaActionLogs.targetUserId, employeeId)
         ),
-        sql19`${ariaActionLogs.createdAt} > NOW() - INTERVAL '${sql19.raw(String(days))} days'`
+        sql20`${ariaActionLogs.createdAt} > NOW() - INTERVAL '${sql20.raw(String(days))} days'`
       )).orderBy(desc15(ariaActionLogs.createdAt)).limit(100);
       const summary = {
         totalActions: logs.length,
@@ -49745,7 +49840,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     });
     res.end(gif);
     try {
-      await db.execute(sql19`
+      await db.execute(sql20`
         UPDATE email_tracking
         SET open_count    = open_count + 1,
             last_opened_at  = NOW(),
@@ -49843,7 +49938,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       const orgId = req.user.organizationId;
       const [campaignsResult, trackingOverview, trackingByName, dailyVolumeResult] = await Promise.all([
         // Bulk campaigns — source of truth for sent counts
-        db.execute(sql19`
+        db.execute(sql20`
           SELECT
             id,
             COALESCE(campaign_name, subject)  AS campaign_name,
@@ -49858,12 +49953,12 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             updated_at
           FROM crm_email_campaigns
           WHERE organization_id = ${orgId}
-            AND created_at >= NOW() - INTERVAL '${sql19.raw(String(days))} days'
+            AND created_at >= NOW() - INTERVAL '${sql20.raw(String(days))} days'
           ORDER BY created_at DESC
           LIMIT 100
         `),
         // Overall open/bounce totals from email_tracking (all tracked emails)
-        db.execute(sql19`
+        db.execute(sql20`
           SELECT
             COUNT(*)::int                                AS tracked_sent,
             COALESCE(SUM(open_count), 0)::int            AS total_opens,
@@ -49871,10 +49966,10 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             COUNT(*) FILTER (WHERE bounced = TRUE)::int  AS bounced_count
           FROM email_tracking
           WHERE organization_id = ${orgId}
-            AND created_at >= NOW() - INTERVAL '${sql19.raw(String(days))} days'
+            AND created_at >= NOW() - INTERVAL '${sql20.raw(String(days))} days'
         `),
         // Tracking opens/bounces grouped by campaign name (for campaigns that have tracking)
-        db.execute(sql19`
+        db.execute(sql20`
           SELECT
             campaign_name,
             COUNT(*) FILTER (WHERE open_count > 0)::int AS opened,
@@ -49886,7 +49981,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           GROUP BY campaign_name
         `),
         // Daily send volume from crm_email_campaigns
-        db.execute(sql19`
+        db.execute(sql20`
           SELECT
             TO_CHAR(DATE(created_at), 'Mon DD') AS date,
             DATE(created_at)                    AS sort_date,
@@ -49951,7 +50046,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.get("/api/crm/email-tracking/:clientEmail", authenticateToken, async (req, res) => {
     try {
       const { clientEmail } = req.params;
-      const stats = await db.execute(sql19`
+      const stats = await db.execute(sql20`
         SELECT
           COUNT(*)::int                                          AS total_sent,
           COALESCE(SUM(open_count), 0)::int                     AS total_opens,
@@ -53269,7 +53364,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           or15(
             eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
             // User's own external issues
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql20`false`
             // Managers see internal issues (NULL ownerUserId)
           ),
           or15(
@@ -53312,7 +53407,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
             eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql20`false`
           )
         )
       ).limit(1);
@@ -53368,7 +53463,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
             eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql20`false`
           )
         )
       ).limit(1);
@@ -53392,7 +53487,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
             eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql20`false`
           )
         )
       ).limit(1);
@@ -53417,7 +53512,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
             eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql20`false`
           )
         )
       ).limit(1);
@@ -53915,7 +54010,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (dealType) conditions.push(eq28(deals.dealType, dealType));
       if (stage) conditions.push(eq28(deals.stage, stage));
       if (assignedUserId) conditions.push(eq28(deals.assignedUserId, assignedUserId));
-      if (industry) conditions.push(sql19`deals.industry = ${industry}`);
+      if (industry) conditions.push(sql20`deals.industry = ${industry}`);
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null) {
         if (scopedIds.length === 0) return res.json([]);
@@ -54630,7 +54725,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           const existingPropertyDeals = await db.select({ id: deals.id, stage: deals.stage }).from(deals).where(and25(
             eq28(deals.organizationId, user.organizationId),
             eq28(deals.propertyId, item.id),
-            sql19`deals.industry = 'real_estate'`
+            sql20`deals.industry = 'real_estate'`
           ));
           const hasDuplicate = existingPropertyDeals.some(
             (d) => !["closed_won", "closed_lost", "closed"].includes(d.stage)
@@ -54795,7 +54890,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const conditions = [eq28(rentalPayments.organizationId, user.organizationId)];
       if (dealId) conditions.push(eq28(rentalPayments.dealId, dealId));
       if (qVehicleId) conditions.push(eq28(rentalPayments.vehicleId, qVehicleId));
-      const rows = await db.select({
+      const rows2 = await db.select({
         id: rentalPayments.id,
         vehicleId: rentalPayments.vehicleId,
         clientId: rentalPayments.clientId,
@@ -54815,7 +54910,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         clientName: clients.name,
         clientPhone: clients.phone
       }).from(rentalPayments).leftJoin(vehicles, eq28(rentalPayments.vehicleId, vehicles.id)).leftJoin(clients, eq28(rentalPayments.clientId, clients.id)).where(and25(...conditions)).orderBy(desc15(rentalPayments.dueDate));
-      res.json(rows);
+      res.json(rows2);
     } catch (error) {
       console.error("Fetch rental payments error:", error);
       res.status(500).json({ message: "Failed to fetch rental payments" });
@@ -54952,7 +55047,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/documents", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const rows = await db.select({
+      const rows2 = await db.select({
         id: documents.id,
         organizationId: documents.organizationId,
         branchId: documents.branchId,
@@ -54976,7 +55071,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         createdAt: documents.createdAt,
         updatedAt: documents.updatedAt
       }).from(documents).where(eq28(documents.organizationId, user.organizationId)).orderBy(desc15(documents.createdAt));
-      res.json(rows);
+      res.json(rows2);
     } catch (err) {
       console.error("GET /api/documents error:", err);
       res.status(500).json({ message: "Failed to fetch documents" });
@@ -55247,7 +55342,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           const existingVehicleDeals = await db.select({ id: deals.id, title: deals.title, stage: deals.stage }).from(deals).where(and25(
             eq28(deals.organizationId, user.organizationId),
             inArray7(deals.dealType, activeDealTypes),
-            sql19`deals.industry = 'car_rental'`
+            sql20`deals.industry = 'car_rental'`
           ));
           const existingDeal = existingVehicleDeals.find(
             (d) => d.title?.includes(item.plateNumber) && !["closed_won", "closed_lost"].includes(d.stage)
@@ -55614,14 +55709,14 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/whatsapp/conversations", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const rows = await db.execute(sql19`
+      const rows2 = await db.execute(sql20`
         SELECT DISTINCT ON (contact_phone)
           contact_phone, contact_name, message_text, direction, is_aria_reply, sent_at
         FROM whatsapp_messages
         WHERE organization_id = ${user.organizationId}
         ORDER BY contact_phone, sent_at DESC
       `);
-      res.json(rows.rows);
+      res.json(rows2.rows);
     } catch (e) {
       console.error("WhatsApp conversations error:", e);
       res.status(500).json({ message: "Failed to load conversations" });
