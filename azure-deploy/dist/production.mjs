@@ -35905,11 +35905,33 @@ var init_leadRoutes = __esm({
   }
 });
 
+// server/leadRouting.ts
+function isSharedTrip(notes) {
+  const wants = /Wants: ([^|\n]*)/.exec(notes)?.[1]?.trim() || "";
+  let path4 = "";
+  try {
+    path4 = new URL(/Page: (https?:\/\/\S+)/.exec(notes)?.[1] || "").pathname;
+  } catch {
+    path4 = "";
+  }
+  const text2 = `${wants} | ${path4}`.toLowerCase();
+  return !MAIN.test(text2) && SHARED.test(text2);
+}
+function pickAssignee(people, notes, phone) {
+  const last = Number(String(phone || "").replace(/\D/g, "").slice(-1));
+  return people.length > 1 && isSharedTrip(notes) && last % 2 === 0 ? people[1] : people[0];
+}
+var SHARED, MAIN;
+var init_leadRouting = __esm({
+  "server/leadRouting.ts"() {
+    "use strict";
+    SHARED = /\b(vip|concierge|inbound|destinations\/uae|usa|united states|america|american|canada|europe|european|schengen|uk|united kingdom|britain|london|france|paris|italy|rome|spain|switzerland|germany|austria|vienna|greece|netherlands|amsterdam|portugal|belgium|prague|czech|hungary|budapest)\b/;
+    MAIN = /\b(georgia|tbilisi|batumi|azerbaijan|baku|armenia|yerevan|turkey|turkiye|istanbul)\b|türkiye/;
+  }
+});
+
 // server/leadDistribution.ts
 import { sql as sql15 } from "drizzle-orm";
-function nextAssignee(people, counts) {
-  return people.reduce((best, p) => (counts[p.id] || 0) < (counts[best.id] || 0) ? p : best, people[0]);
-}
 async function distributeFor(org) {
   await db.execute(sql15`INSERT INTO lead_email_settings (organization_id, cc) VALUES (${org}, ${FIRST_SETUP.cc}) ON CONFLICT (organization_id) DO NOTHING`);
   await db.execute(sql15`UPDATE lead_email_settings SET auto_assign = ${FIRST_SETUP.assignees}, auto_since = ${FIRST_SETUP.since}::timestamp,
@@ -35922,17 +35944,15 @@ async function distributeFor(org) {
   if (!people.length) return;
   const [admin] = rows(await db.execute(sql15`SELECT id::text AS id FROM users WHERE organization_id::text = ${org} AND role IN ('Organization Owner','Admin','Super Admin') AND is_active IS NOT FALSE LIMIT 1`));
   const waiting = rows(await db.execute(sql15`
-    SELECT c.id::text AS id FROM clients c
+    SELECT c.id::text AS id, c.notes, c.phone FROM clients c
     JOIN branches b ON b.id = c.branch_id
     JOIN lead_email_settings s ON s.organization_id = ${org}
     WHERE c.organization_id::text = ${org} AND c.source = 'website' AND c.assigned_by_user_id IS NULL
       AND lower(replace(b.name, ' ', '')) LIKE '%tuwaiq%' AND c.created_at >= s.auto_since
       AND NOT EXISTS (SELECT 1 FROM lead_distribution d WHERE d.client_id = c.id::text)
     ORDER BY c.created_at`));
-  for (const { id: clientId } of waiting) {
-    const counts = {};
-    for (const r of rows(await db.execute(sql15`SELECT user_id, count(*)::int AS n FROM lead_distribution WHERE organization_id = ${org} GROUP BY user_id`))) counts[r.user_id] = r.n;
-    const person = nextAssignee(people, counts);
+  for (const { id: clientId, notes, phone } of waiting) {
+    const person = pickAssignee(people, notes || "", phone || "");
     const claimed = rows(await db.execute(sql15`INSERT INTO lead_distribution (client_id, organization_id, user_id) VALUES (${clientId}, ${org}, ${person.id}) ON CONFLICT (client_id) DO NOTHING RETURNING client_id`));
     if (!claimed.length) continue;
     await db.execute(sql15`UPDATE clients SET assigned_user_id = ${person.id}, assigned_by_user_id = ${admin?.id ?? null}, assigned_at = now(), updated_at = now() WHERE id::text = ${clientId}`);
@@ -35968,9 +35988,10 @@ var init_leadDistribution = __esm({
     "use strict";
     init_db();
     init_leadAssignmentEmail();
+    init_leadRouting();
     FIRST_SETUP = {
       assignees: "holidays@tuwaiq.ae, omar@albaselgroup.com",
-      // order matters: the first takes the first lead
+      // order matters: main person, then who shares premium trips
       since: "2026-12-10 20:00:00",
       // midnight 11 December in Dubai, stored times are UTC
       cc: "walid@albaselgroup.com, g.gernade@albaselgroup.com, basel@albaselgroup.com, asad@albaselgroup.com, lopty@najdrentacar.com"
