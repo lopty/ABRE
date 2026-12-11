@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from './db';
 import { eq, and, isNull, inArray } from 'drizzle-orm';
 import { leads, clients, users, insertLeadSchema, LOST_REASON_VALUES } from '@shared/schema';
+import { sendLeadAssignedEmail, getLeadCc, setLeadCc, parseCcList, crmBaseUrl } from './leadAssignmentEmail';
 
 const LEAD_FULL_ACCESS = ['Admin', 'Organization Owner', 'Administrator', 'Finance Manager', 'HR Manager', 'Super Admin'];
 
@@ -30,6 +31,41 @@ function normalizeAreaPreferenceIds(input: any): string[] | undefined {
     return undefined;
   }
   return [...new Set(arr)];
+}
+
+const CC_EDITORS = ['Admin', 'Organization Owner', 'Administrator', 'Super Admin', 'Branch Manager'];
+
+router.get('/email-settings', async (req: any, res) => {
+  try {
+    res.json({ cc: (await getLeadCc(req.user.organizationId)).join(', '), canEdit: CC_EDITORS.includes(req.user.role) });
+  } catch (error: any) {
+    console.error('Error reading lead email settings:', error);
+    res.status(500).json({ message: 'Failed to read the email settings' });
+  }
+});
+
+router.put('/email-settings', async (req: any, res) => {
+  try {
+    if (!CC_EDITORS.includes(req.user.role)) return res.status(403).json({ message: 'Only an admin or branch manager can change the CC list' });
+    const { emails, invalid } = parseCcList(req.body?.cc);
+    if (invalid.length) return res.status(400).json({ message: 'Not an email address: ' + invalid.join(', ') });
+    await setLeadCc(req.user.organizationId, emails);
+    res.json({ cc: emails.join(', ') });
+  } catch (error: any) {
+    console.error('Error saving lead email settings:', error);
+    res.status(500).json({ message: 'Failed to save the email settings' });
+  }
+});
+
+// Keeps the contact in step with the lead, then tells the new owner by email.
+async function onAssigned(req: any, clientId: string, assigneeId: string) {
+  await db.update(clients)
+    .set({ assignedUserId: assigneeId, assignedByUserId: req.user.id, assignedAt: new Date(), updatedAt: new Date() } as any)
+    .where(and(eq(clients.id, clientId), eq(clients.organizationId, req.user.organizationId)));
+  return sendLeadAssignedEmail({
+    organizationId: req.user.organizationId, clientId, assigneeId,
+    assignerName: req.user.name || 'your manager', baseUrl: crmBaseUrl(req),
+  });
 }
 
 router.get('/', async (req: any, res) => {
@@ -148,7 +184,9 @@ router.post('/', async (req: any, res) => {
       throw dbError;
     }
 
-    res.status(201).json(result);
+    const assignmentEmail = (result as any).assignedUserId
+      ? await onAssigned(req, (result as any).clientId, (result as any).assignedUserId) : undefined;
+    res.status(201).json({ ...(result as any), assignmentEmail });
   } catch (error: any) {
     console.error('Error creating lead:', error);
     if (error?.code === '23505' && error?.constraint?.includes('unique_org_client_lead')) {
@@ -236,7 +274,9 @@ router.patch('/:id', async (req: any, res) => {
       .where(and(eq(leads.id, id), eq(leads.organizationId, orgId)))
       .returning();
 
-    res.json(result);
+    const newOwner = updates.assignedUserId && updates.assignedUserId !== existing.assignedUserId ? updates.assignedUserId : null;
+    const assignmentEmail = newOwner ? await onAssigned(req, existing.clientId, newOwner) : undefined;
+    res.json({ ...result, assignmentEmail });
   } catch (error: any) {
     console.error('Error updating lead:', error);
     res.status(500).json({ message: 'Failed to update lead' });

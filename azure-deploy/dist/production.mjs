@@ -9177,6 +9177,7 @@ async function sendEmail(params) {
       createParams["h:In-Reply-To"] = params.inReplyTo;
       createParams["h:References"] = params.references || params.inReplyTo;
     }
+    if (params.cc?.length) createParams.cc = params.cc.filter(isValidEmail);
     const result = await mg4.messages.create(process.env.MAILGUN_DOMAIN, createParams);
     console.log(`Email sent successfully to ${emailProvider}:`, result.id);
     return true;
@@ -34604,10 +34605,106 @@ var init_subscriptionRoutes = __esm({
   }
 });
 
+// server/leadAssignmentEmail.ts
+import { sql as sql13, and as and15, eq as eq17 } from "drizzle-orm";
+function parseCcList(input) {
+  const parts = String(input ?? "").split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const unique = Array.from(new Set(parts));
+  return { emails: unique.filter((e) => EMAIL.test(e)).slice(0, 20), invalid: unique.filter((e) => !EMAIL.test(e)) };
+}
+function ensureTable() {
+  if (!tableReady) {
+    tableReady = db.execute(sql13`CREATE TABLE IF NOT EXISTS lead_email_settings (
+      organization_id text PRIMARY KEY,
+      cc text NOT NULL DEFAULT '',
+      updated_at timestamp NOT NULL DEFAULT now())`).catch((e) => {
+      tableReady = null;
+      throw e;
+    });
+  }
+  return tableReady;
+}
+async function getLeadCc(organizationId2) {
+  await ensureTable();
+  const result = await db.execute(sql13`SELECT cc FROM lead_email_settings WHERE organization_id = ${String(organizationId2)}`);
+  const row = (result.rows ?? result)[0];
+  return parseCcList(row?.cc).emails;
+}
+async function setLeadCc(organizationId2, emails) {
+  await ensureTable();
+  const cc = emails.join(", ");
+  await db.execute(sql13`INSERT INTO lead_email_settings (organization_id, cc) VALUES (${String(organizationId2)}, ${cc})
+    ON CONFLICT (organization_id) DO UPDATE SET cc = ${cc}, updated_at = now()`);
+}
+async function sendLeadAssignedEmail(opts) {
+  try {
+    const [assignee] = await db.select({ name: users.name, email: users.email }).from(users).where(and15(eq17(users.id, opts.assigneeId), eq17(users.organizationId, opts.organizationId))).limit(1);
+    if (!assignee?.email) return { sent: false, cc: [], reason: "The person has no email address in the CRM" };
+    const [client] = await db.select().from(clients).where(and15(eq17(clients.id, opts.clientId), eq17(clients.organizationId, opts.organizationId))).limit(1);
+    if (!client) return { sent: false, cc: [], reason: "Contact not found" };
+    const [branch] = client.branchId ? await db.select({ name: branches2.name }).from(branches2).where(eq17(branches2.id, client.branchId)).limit(1) : [void 0];
+    const cc = (await getLeadCc(opts.organizationId).catch(() => [])).filter((e) => e !== assignee.email.toLowerCase());
+    const phone = String(client.phone || "").trim();
+    const digits2 = phone.replace(/\D/g, "");
+    const link = `${opts.baseUrl.replace(/\/+$/, "")}/leads`;
+    const rows = [
+      ["Customer", client.name || ""],
+      ["Phone", phone],
+      ["Email", client.email || ""],
+      ["Business", branch?.name || client.company || ""],
+      ["Wants", client.dealDescription || ""],
+      ["Details", String(client.notes || "").slice(-1500)],
+      ["Assigned by", opts.assignerName]
+    ].filter(([, v]) => v.trim());
+    const subject = `New lead assigned to you: ${client.name}`.replace(/[\r\n]+/g, " ").slice(0, 180);
+    const intro = `This lead has been assigned to you via the CRM. Please call the customer as soon as possible, then update the lead's stage in the CRM.`;
+    const text2 = `Hello ${assignee.name},
+
+${intro}
+
+${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}
+
+Open the CRM: ${link}`;
+    const value = (k, v) => {
+      if (k === "Phone") return `<a href="tel:${esc(v.replace(/[^\d+]/g, ""))}">${esc(v)}</a>${digits2.length >= 10 ? ` &nbsp; <a href="https://wa.me/${digits2}">WhatsApp</a>` : ""}`;
+      return esc(v).replace(/\n/g, "<br>");
+    };
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+<div style="background:#0f172a;color:#fff;padding:18px 24px;font-size:17px;font-weight:700">New lead assigned to you</div>
+<div style="padding:24px;color:#111827;font-size:14px;line-height:1.6">
+<p style="margin:0 0 12px">Hello ${esc(assignee.name)},</p>
+<p style="margin:0 0 18px"><strong>${esc(intro)}</strong></p>
+<table style="width:100%;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:8px 10px 8px 0;color:#6b7280;vertical-align:top;width:100px;border-top:1px solid #f0f1f3">${k}</td><td style="padding:8px 0;border-top:1px solid #f0f1f3">${value(k, v)}</td></tr>`).join("")}</table>
+<p style="margin:22px 0 0"><a href="${esc(link)}" style="background:#2563eb;color:#fff;padding:11px 22px;border-radius:6px;text-decoration:none">Open the CRM</a></p>
+</div></div>`;
+    const domain4 = process.env.MAILGUN_DOMAIN || "";
+    const sent = await sendEmail({ to: assignee.email, cc, from: `CRM <crm@${domain4}>`, subject, text: text2, html });
+    return sent ? { sent, cc } : { sent, cc, reason: "The mail service did not accept it. Check the Mailgun settings on the server" };
+  } catch (error) {
+    console.error("Lead assignment email failed:", error);
+    return { sent: false, cc: [], reason: "The email could not be prepared" };
+  }
+}
+function crmBaseUrl(req) {
+  return process.env.PLATFORM_URL || `https://${req.get("host")}`;
+}
+var EMAIL, tableReady, esc;
+var init_leadAssignmentEmail = __esm({
+  "server/leadAssignmentEmail.ts"() {
+    "use strict";
+    init_db();
+    init_schema();
+    init_mailgun();
+    EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+    tableReady = null;
+    esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  }
+});
+
 // server/crmRoutes.ts
 import { Router as Router2 } from "express";
 import { z as z2 } from "zod";
-import { eq as eq17, and as and15, or as or10, ne as ne3, sql as sql13 } from "drizzle-orm";
+import { eq as eq18, and as and16, or as or10, ne as ne3, sql as sql14 } from "drizzle-orm";
 import multer from "multer";
 import csv from "csv-parser";
 import fs from "fs";
@@ -34622,6 +34719,7 @@ var init_crmRoutes = __esm({
     init_db();
     init_schema();
     init_crmEmailService();
+    init_leadAssignmentEmail();
     init_notificationEvents();
     router2 = Router2();
     upload = multer({ dest: process.env.UPLOADS_DIR || path.join(os.tmpdir(), "abre-uploads") });
@@ -34690,8 +34788,8 @@ var init_crmRoutes = __esm({
             dealValue: deals.dealValue,
             finalPrice: deals.finalPrice
           }).from(deals).where(
-            and15(
-              eq17(deals.organizationId, user.organizationId),
+            and16(
+              eq18(deals.organizationId, user.organizationId),
               inArray8(deals.clientId, clientIds)
             )
           );
@@ -34884,9 +34982,9 @@ var init_crmRoutes = __esm({
         const clientData = insertClientSchema.parse(clientDataToValidate);
         if (clientData.phone) {
           const existing = await db.select({ id: clients.id }).from(clients).where(
-            and15(
-              eq17(clients.organizationId, user.organizationId),
-              eq17(clients.phone, clientData.phone)
+            and16(
+              eq18(clients.organizationId, user.organizationId),
+              eq18(clients.phone, clientData.phone)
             )
           );
           if (existing.length > 0) {
@@ -35097,9 +35195,9 @@ var init_crmRoutes = __esm({
         const phoneToCheck = processedUpdates.phone?.trim() || null;
         if (phoneToCheck && existingClient && phoneToCheck !== existingClient.phone) {
           const existing = await db.select({ id: clients.id }).from(clients).where(
-            and15(
-              eq17(clients.organizationId, existingClient.organizationId),
-              eq17(clients.phone, phoneToCheck),
+            and16(
+              eq18(clients.organizationId, existingClient.organizationId),
+              eq18(clients.phone, phoneToCheck),
               ne3(clients.id, clientId)
             )
           );
@@ -35176,24 +35274,22 @@ var init_crmRoutes = __esm({
           updateData.dealDescription = dealDescription;
         }
         const client = await storage.updateClient(clientId, updateData);
+        let assignmentEmail;
         if (userId && userId !== existingClient.assignedUserId) {
           try {
-            const assignee = await storage.getUserById(userId);
-            if (assignee && assignee.email) {
-              console.log(`\u{1F4E7} Sending assignment email to ${assignee.email}`);
-              await CRMEmailService.sendLeadAssignmentEmail(
-                assignee.email,
-                assignee.name,
-                client,
-                currentUser.name
-              );
-              console.log(`\u2705 Assignment email sent successfully to ${assignee.email}`);
-            }
-          } catch (emailError) {
-            console.error("\u274C Failed to send assignment email:", emailError);
+            await db.update(leads).set({ assignedUserId: userId, updatedAt: /* @__PURE__ */ new Date() }).where(eq18(leads.clientId, clientId));
+          } catch (e) {
+            console.error("Failed to update the lead owner:", e);
           }
+          assignmentEmail = await sendLeadAssignedEmail({
+            organizationId: currentUser.organizationId,
+            clientId,
+            assigneeId: userId,
+            assignerName: currentUser.name || "your manager",
+            baseUrl: crmBaseUrl(req)
+          });
         }
-        res.json(client);
+        res.json({ ...client, assignmentEmail });
       } catch (error) {
         console.error("Error assigning client:", error);
         res.status(500).json({
@@ -35239,7 +35335,7 @@ var init_crmRoutes = __esm({
         if (!user) {
           return res.status(401).json({ message: "User not authenticated" });
         }
-        const client = await db.select().from(clients).where(eq17(clients.id, clientId)).limit(1);
+        const client = await db.select().from(clients).where(eq18(clients.id, clientId)).limit(1);
         if (!client || client.length === 0) {
           return res.status(404).json({ message: "Client not found" });
         }
@@ -35260,7 +35356,7 @@ var init_crmRoutes = __esm({
         if (notes) {
           updates.notes = notes.trim();
         }
-        await db.update(clients).set(updates).where(eq17(clients.id, clientId));
+        await db.update(clients).set(updates).where(eq18(clients.id, clientId));
         res.status(201).json({
           message: "Reach out attempt recorded successfully",
           clientId
@@ -35309,9 +35405,9 @@ var init_crmRoutes = __esm({
       try {
         const user = req.user;
         const { crmEmailCampaigns: crmEmailCampaigns2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-        const campaigns = await db.select().from(crmEmailCampaigns2).where(and15(
-          eq17(crmEmailCampaigns2.organizationId, user.organizationId),
-          eq17(crmEmailCampaigns2.userId, user.id)
+        const campaigns = await db.select().from(crmEmailCampaigns2).where(and16(
+          eq18(crmEmailCampaigns2.organizationId, user.organizationId),
+          eq18(crmEmailCampaigns2.userId, user.id)
         )).orderBy(crmEmailCampaigns2.createdAt);
         res.json(campaigns.map((c) => ({
           id: c.id,
@@ -35331,10 +35427,10 @@ var init_crmRoutes = __esm({
       try {
         const user = req.user;
         const { crmEmailCampaigns: crmEmailCampaigns2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-        await db.update(crmEmailCampaigns2).set({ status: "cancelled", updatedAt: /* @__PURE__ */ new Date() }).where(and15(
-          eq17(crmEmailCampaigns2.id, req.params.id),
-          eq17(crmEmailCampaigns2.organizationId, user.organizationId),
-          eq17(crmEmailCampaigns2.userId, user.id)
+        await db.update(crmEmailCampaigns2).set({ status: "cancelled", updatedAt: /* @__PURE__ */ new Date() }).where(and16(
+          eq18(crmEmailCampaigns2.id, req.params.id),
+          eq18(crmEmailCampaigns2.organizationId, user.organizationId),
+          eq18(crmEmailCampaigns2.userId, user.id)
         ));
         res.json({ success: true });
       } catch (error) {
@@ -35353,11 +35449,11 @@ var init_crmRoutes = __esm({
         }
         const isManager2 = ["Admin", "Branch Manager"].includes(user.role);
         const userLeads = await db.select().from(clients).where(
-          isManager2 ? eq17(clients.organizationId, user.organizationId) : and15(
-            eq17(clients.organizationId, user.organizationId),
+          isManager2 ? eq18(clients.organizationId, user.organizationId) : and16(
+            eq18(clients.organizationId, user.organizationId),
             or10(
-              eq17(clients.assignedUserId, user.id),
-              eq17(clients.createdByUserId, user.id)
+              eq18(clients.assignedUserId, user.id),
+              eq18(clients.createdByUserId, user.id)
             )
           )
         );
@@ -35487,7 +35583,7 @@ var init_crmRoutes = __esm({
     router2.get("/email-templates", async (req, res) => {
       try {
         const user = req.user;
-        const result = await db.execute(sql13`
+        const result = await db.execute(sql14`
       SELECT id, name, subject, from_display_name, sections_json, created_at
       FROM saved_email_templates
       WHERE organization_id = ${user.organizationId}
@@ -35503,7 +35599,7 @@ var init_crmRoutes = __esm({
         const user = req.user;
         const { name, subject, fromDisplayName, sectionsJson } = req.body;
         if (!name?.trim()) return res.status(400).json({ message: "Template name is required" });
-        const result = await db.execute(sql13`
+        const result = await db.execute(sql14`
       INSERT INTO saved_email_templates (organization_id, user_id, name, subject, from_display_name, sections_json)
       VALUES (${user.organizationId}, ${user.id}, ${name.trim()}, ${subject || ""}, ${fromDisplayName || ""}, ${sectionsJson || "[]"})
       RETURNING id, name, subject, from_display_name, sections_json, created_at
@@ -35516,7 +35612,7 @@ var init_crmRoutes = __esm({
     router2.delete("/email-templates/:id", async (req, res) => {
       try {
         const user = req.user;
-        await db.execute(sql13`
+        await db.execute(sql14`
       DELETE FROM saved_email_templates WHERE id = ${req.params.id} AND organization_id = ${user.organizationId}
     `);
         res.json({ success: true });
@@ -35529,10 +35625,10 @@ var init_crmRoutes = __esm({
 
 // server/leadRoutes.ts
 import { Router as Router3 } from "express";
-import { eq as eq18, and as and16, isNull as isNull5, inArray as inArray5 } from "drizzle-orm";
+import { eq as eq19, and as and17, isNull as isNull5, inArray as inArray5 } from "drizzle-orm";
 async function getLeadScopedUserIds(user) {
   if (LEAD_FULL_ACCESS.includes(user.role)) return null;
-  const orgUsers = await db.select({ id: users.id, branchId: users.branchId, departmentId: users.departmentId }).from(users).where(eq18(users.organizationId, user.organizationId));
+  const orgUsers = await db.select({ id: users.id, branchId: users.branchId, departmentId: users.departmentId }).from(users).where(eq19(users.organizationId, user.organizationId));
   if (user.role === "Branch Manager")
     return orgUsers.filter((u) => u.branchId === user.branchId).map((u) => u.id);
   if (user.role === "Coordinator")
@@ -35552,6 +35648,16 @@ function normalizeAreaPreferenceIds(input) {
   }
   return [...new Set(arr)];
 }
+async function onAssigned(req, clientId, assigneeId) {
+  await db.update(clients).set({ assignedUserId: assigneeId, assignedByUserId: req.user.id, assignedAt: /* @__PURE__ */ new Date(), updatedAt: /* @__PURE__ */ new Date() }).where(and17(eq19(clients.id, clientId), eq19(clients.organizationId, req.user.organizationId)));
+  return sendLeadAssignedEmail({
+    organizationId: req.user.organizationId,
+    clientId,
+    assigneeId,
+    assignerName: req.user.name || "your manager",
+    baseUrl: crmBaseUrl(req)
+  });
+}
 function validateQualifiedFields(data) {
   const missing = [];
   const hasBudget = data.budgetMin || data.budgetMax || data.budget;
@@ -35566,24 +35672,46 @@ function validateQualifiedFields(data) {
   if (!data.purpose) missing.push("purpose");
   return missing;
 }
-var LEAD_FULL_ACCESS, router3, leadRoutes_default;
+var LEAD_FULL_ACCESS, router3, CC_EDITORS, leadRoutes_default;
 var init_leadRoutes = __esm({
   "server/leadRoutes.ts"() {
     "use strict";
     init_db();
     init_schema();
+    init_leadAssignmentEmail();
     LEAD_FULL_ACCESS = ["Admin", "Organization Owner", "Administrator", "Finance Manager", "HR Manager", "Super Admin"];
     router3 = Router3();
+    CC_EDITORS = ["Admin", "Organization Owner", "Administrator", "Super Admin", "Branch Manager"];
+    router3.get("/email-settings", async (req, res) => {
+      try {
+        res.json({ cc: (await getLeadCc(req.user.organizationId)).join(", "), canEdit: CC_EDITORS.includes(req.user.role) });
+      } catch (error) {
+        console.error("Error reading lead email settings:", error);
+        res.status(500).json({ message: "Failed to read the email settings" });
+      }
+    });
+    router3.put("/email-settings", async (req, res) => {
+      try {
+        if (!CC_EDITORS.includes(req.user.role)) return res.status(403).json({ message: "Only an admin or branch manager can change the CC list" });
+        const { emails, invalid } = parseCcList(req.body?.cc);
+        if (invalid.length) return res.status(400).json({ message: "Not an email address: " + invalid.join(", ") });
+        await setLeadCc(req.user.organizationId, emails);
+        res.json({ cc: emails.join(", ") });
+      } catch (error) {
+        console.error("Error saving lead email settings:", error);
+        res.status(500).json({ message: "Failed to save the email settings" });
+      }
+    });
     router3.get("/", async (req, res) => {
       try {
         const orgId = req.user.organizationId;
         const { clientId } = req.query;
         let conditions = [
-          eq18(leads.organizationId, orgId),
+          eq19(leads.organizationId, orgId),
           isNull5(leads.deletedAt)
         ];
         if (clientId) {
-          conditions.push(eq18(leads.clientId, clientId));
+          conditions.push(eq19(leads.clientId, clientId));
         }
         const scopedIds = await getLeadScopedUserIds(req.user);
         if (scopedIds !== null) {
@@ -35620,7 +35748,7 @@ var init_leadRoutes = __esm({
           clientValue: clients.value,
           clientCurrency: clients.currency,
           assignedUserName: users.name
-        }).from(leads).leftJoin(clients, eq18(leads.clientId, clients.id)).leftJoin(users, eq18(leads.assignedUserId, users.id)).where(and16(...conditions));
+        }).from(leads).leftJoin(clients, eq19(leads.clientId, clients.id)).leftJoin(users, eq19(leads.assignedUserId, users.id)).where(and17(...conditions));
         res.json(results);
       } catch (error) {
         console.error("Error fetching leads:", error);
@@ -35650,9 +35778,9 @@ var init_leadRoutes = __esm({
           }
         }
         const existing = await db.select({ id: leads.id }).from(leads).where(
-          and16(
-            eq18(leads.organizationId, orgId),
-            eq18(leads.clientId, data.clientId)
+          and17(
+            eq19(leads.organizationId, orgId),
+            eq19(leads.clientId, data.clientId)
           )
         );
         if (existing.length > 0) {
@@ -35670,7 +35798,8 @@ var init_leadRoutes = __esm({
           }
           throw dbError;
         }
-        res.status(201).json(result);
+        const assignmentEmail = result.assignedUserId ? await onAssigned(req, result.clientId, result.assignedUserId) : void 0;
+        res.status(201).json({ ...result, assignmentEmail });
       } catch (error) {
         console.error("Error creating lead:", error);
         if (error?.code === "23505" && error?.constraint?.includes("unique_org_client_lead")) {
@@ -35683,7 +35812,7 @@ var init_leadRoutes = __esm({
       try {
         const orgId = req.user.organizationId;
         const { id } = req.params;
-        const [existing] = await db.select().from(leads).where(and16(eq18(leads.id, id), eq18(leads.organizationId, orgId)));
+        const [existing] = await db.select().from(leads).where(and17(eq19(leads.id, id), eq19(leads.organizationId, orgId)));
         if (!existing) {
           return res.status(404).json({ message: "Lead not found" });
         }
@@ -35750,8 +35879,10 @@ var init_leadRoutes = __esm({
             });
           }
         }
-        const [result] = await db.update(leads).set(updates).where(and16(eq18(leads.id, id), eq18(leads.organizationId, orgId))).returning();
-        res.json(result);
+        const [result] = await db.update(leads).set(updates).where(and17(eq19(leads.id, id), eq19(leads.organizationId, orgId))).returning();
+        const newOwner = updates.assignedUserId && updates.assignedUserId !== existing.assignedUserId ? updates.assignedUserId : null;
+        const assignmentEmail = newOwner ? await onAssigned(req, existing.clientId, newOwner) : void 0;
+        res.json({ ...result, assignmentEmail });
       } catch (error) {
         console.error("Error updating lead:", error);
         res.status(500).json({ message: "Failed to update lead" });
@@ -35764,7 +35895,7 @@ var init_leadRoutes = __esm({
 // server/websiteLeadsRoutes.ts
 import { Router as Router4 } from "express";
 import crypto4 from "crypto";
-import { and as and17, eq as eq19, isNull as isNull6, sql as sql14 } from "drizzle-orm";
+import { and as and18, eq as eq20, isNull as isNull6, sql as sql15 } from "drizzle-orm";
 function secretOk(provided) {
   const expected = process.env.WEBSITE_LEADS_SECRET || "";
   if (expected.length < 16) return false;
@@ -35779,7 +35910,7 @@ async function organizationId() {
 }
 async function ensureBranch(orgId, site) {
   const cfg = SITES[site];
-  const [found] = await db.select().from(branches2).where(and17(eq19(branches2.organizationId, orgId), sql14`lower(replace(${branches2.name}, ' ', '')) like ${"%" + cfg.match + "%"}`)).limit(1);
+  const [found] = await db.select().from(branches2).where(and18(eq20(branches2.organizationId, orgId), sql15`lower(replace(${branches2.name}, ' ', '')) like ${"%" + cfg.match + "%"}`)).limit(1);
   if (found) return found;
   const [created] = await db.insert(branches2).values({
     name: cfg.branchName,
@@ -35791,11 +35922,11 @@ async function ensureBranch(orgId, site) {
   return created;
 }
 async function defaultOwner(orgId, branchId) {
-  const [manager] = await db.select({ id: users.id }).from(users).where(and17(eq19(users.organizationId, orgId), eq19(users.branchId, branchId), eq19(users.role, "Branch Manager"))).limit(1);
+  const [manager] = await db.select({ id: users.id }).from(users).where(and18(eq20(users.organizationId, orgId), eq20(users.branchId, branchId), eq20(users.role, "Branch Manager"))).limit(1);
   return manager?.id ?? null;
 }
 async function creatorId(orgId) {
-  const [owner] = await db.select({ id: users.id }).from(users).where(and17(eq19(users.organizationId, orgId), sql14`${users.role} in ('Organization Owner','Admin','Super Admin')`)).limit(1);
+  const [owner] = await db.select({ id: users.id }).from(users).where(and18(eq20(users.organizationId, orgId), sql15`${users.role} in ('Organization Owner','Admin','Super Admin')`)).limit(1);
   if (!owner) throw new Error("No admin user to own imported contacts");
   return owner.id;
 }
@@ -35846,7 +35977,7 @@ async function importWebsiteLead(site, l) {
   const when = l.created_at ? new Date(l.created_at).toISOString().slice(0, 16).replace("T", " ") : (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ");
   const note = enquiryNote(l, when);
   const tail = d.slice(-9);
-  const [existing] = await db.select().from(clients).where(and17(eq19(clients.organizationId, orgId), sql14`right(regexp_replace(coalesce(${clients.phone}, ''), '\\D', '', 'g'), 9) = ${tail}`)).limit(1);
+  const [existing] = await db.select().from(clients).where(and18(eq20(clients.organizationId, orgId), sql15`right(regexp_replace(coalesce(${clients.phone}, ''), '\\D', '', 'g'), 9) = ${tail}`)).limit(1);
   let clientId;
   let created = false;
   if (existing) {
@@ -35866,7 +35997,7 @@ async function importWebsiteLead(site, l) {
         patch.currency = "AED";
       }
     }
-    if (Object.keys(patch).length) await db.update(clients).set({ ...patch, updatedAt: /* @__PURE__ */ new Date() }).where(eq19(clients.id, existing.id));
+    if (Object.keys(patch).length) await db.update(clients).set({ ...patch, updatedAt: /* @__PURE__ */ new Date() }).where(eq20(clients.id, existing.id));
   } else {
     const ownerId = await defaultOwner(orgId, branch.id);
     const [client] = await db.insert(clients).values({
@@ -35889,7 +36020,7 @@ async function importWebsiteLead(site, l) {
     clientId = client.id;
     created = true;
   }
-  const [lead] = await db.select({ id: leads.id }).from(leads).where(and17(eq19(leads.organizationId, orgId), eq19(leads.clientId, clientId))).limit(1);
+  const [lead] = await db.select({ id: leads.id }).from(leads).where(and18(eq20(leads.organizationId, orgId), eq20(leads.clientId, clientId))).limit(1);
   let leadId = lead?.id;
   let leadCreated = false;
   if (!leadId) {
@@ -35907,7 +36038,7 @@ async function importWebsiteLead(site, l) {
     leadId = row.id;
     leadCreated = true;
   } else if (!existing || created === false) {
-    await db.update(leads).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq19(leads.id, leadId));
+    await db.update(leads).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq20(leads.id, leadId));
   }
   await applySheetOwnership(orgId, clientId, leadId, l);
   return { branchId: branch.id, branch: branch.name, clientId, leadId, newPerson: created, newLead: leadCreated };
@@ -35916,11 +36047,11 @@ async function applySheetOwnership(orgId, clientId, leadId, l) {
   const sp = clip(l.assigned_to, 100);
   const tn = clip(l.admin_notes, 2e3);
   if (!sp && !tn) return;
-  const [client] = await db.select({ notes: clients.notes, assignedUserId: clients.assignedUserId }).from(clients).where(eq19(clients.id, clientId)).limit(1);
+  const [client] = await db.select({ notes: clients.notes, assignedUserId: clients.assignedUserId }).from(clients).where(eq20(clients.id, clientId)).limit(1);
   if (!client) return;
   let matched = null;
   if (sp) {
-    const people = await db.select({ id: users.id, name: users.name }).from(users).where(and17(eq19(users.organizationId, orgId), sql14`lower(${users.name}) like ${sp.toLowerCase() + "%"}`)).limit(2);
+    const people = await db.select({ id: users.id, name: users.name }).from(users).where(and18(eq20(users.organizationId, orgId), sql15`lower(${users.name}) like ${sp.toLowerCase() + "%"}`)).limit(2);
     const exact = people.find((p) => (p.name || "").toLowerCase() === sp.toLowerCase());
     matched = exact?.id ?? (people.length === 1 ? people[0].id : null);
   }
@@ -35935,8 +36066,8 @@ async function applySheetOwnership(orgId, clientId, leadId, l) {
     patch.assignedUserId = matched;
     patch.assignedAt = /* @__PURE__ */ new Date();
   }
-  if (Object.keys(patch).length) await db.update(clients).set({ ...patch, updatedAt: /* @__PURE__ */ new Date() }).where(eq19(clients.id, clientId));
-  if (matched) await db.update(leads).set({ assignedUserId: matched, updatedAt: /* @__PURE__ */ new Date() }).where(and17(eq19(leads.id, leadId), isNull6(leads.assignedUserId)));
+  if (Object.keys(patch).length) await db.update(clients).set({ ...patch, updatedAt: /* @__PURE__ */ new Date() }).where(eq20(clients.id, clientId));
+  if (matched) await db.update(leads).set({ assignedUserId: matched, updatedAt: /* @__PURE__ */ new Date() }).where(and18(eq20(leads.id, leadId), isNull6(leads.assignedUserId)));
 }
 var SITES, STATUS_TO_STAGE, clip, digits, router4, websiteLeadsRoutes_default;
 var init_websiteLeadsRoutes = __esm({
@@ -35976,7 +36107,7 @@ var init_websiteLeadsRoutes = __esm({
 
 // server/exportRoutes.ts
 import { Router as Router5 } from "express";
-import { sql as sql15 } from "drizzle-orm";
+import { sql as sql16 } from "drizzle-orm";
 var router5, exportRoutes_default;
 var init_exportRoutes = __esm({
   "server/exportRoutes.ts"() {
@@ -35991,7 +36122,7 @@ var init_exportRoutes = __esm({
           database: "postgresql-neon",
           tables: {}
         };
-        const tables = await db.execute(sql15`
+        const tables = await db.execute(sql16`
       SELECT tablename 
       FROM pg_tables 
       WHERE schemaname = 'public' 
@@ -36002,7 +36133,7 @@ var init_exportRoutes = __esm({
           const tableName = table.tablename;
           console.log(`\u{1F504} Exporting: ${tableName}`);
           try {
-            const data = await db.execute(sql15.raw(`SELECT * FROM "${tableName}"`));
+            const data = await db.execute(sql16.raw(`SELECT * FROM "${tableName}"`));
             exportData.tables[tableName] = data;
             console.log(`\u2705 ${tableName}: ${data.length} records`);
           } catch (error) {
@@ -36029,7 +36160,7 @@ var init_exportRoutes = __esm({
         let sqlExport = "-- Database Export SQL\\n";
         sqlExport += `-- Generated on: ${(/* @__PURE__ */ new Date()).toISOString()}\\n`;
         sqlExport += `-- Database: PostgreSQL (Neon)\\n\\n`;
-        const tables = await db.execute(sql15`
+        const tables = await db.execute(sql16`
       SELECT tablename 
       FROM pg_tables 
       WHERE schemaname = 'public' 
@@ -36040,7 +36171,7 @@ var init_exportRoutes = __esm({
           const tableName = table.tablename;
           console.log(`\u{1F504} Exporting: ${tableName}`);
           try {
-            const data = await db.execute(sql15.raw(`SELECT * FROM "${tableName}"`));
+            const data = await db.execute(sql16.raw(`SELECT * FROM "${tableName}"`));
             sqlExport += `\\n-- Table: ${tableName} (${data.length} records)\\n`;
             if (data.length > 0) {
               const columns = Object.keys(data[0]);
@@ -36082,7 +36213,7 @@ var init_exportRoutes = __esm({
     });
     router5.get("/stats", async (req, res) => {
       try {
-        const stats = await db.execute(sql15`
+        const stats = await db.execute(sql16`
       SELECT 
         schemaname,
         tablename,
@@ -36090,7 +36221,7 @@ var init_exportRoutes = __esm({
       FROM pg_stat_user_tables 
       ORDER BY n_live_tup DESC;
     `);
-        const sizeResult = await db.execute(sql15`
+        const sizeResult = await db.execute(sql16`
       SELECT pg_size_pretty(pg_database_size(current_database())) as database_size;
     `);
         res.json({
@@ -38171,7 +38302,7 @@ __export(aiService_exports, {
   aiService: () => aiService
 });
 import OpenAI9 from "openai";
-import { eq as eq20, desc as desc11, count as count3 } from "drizzle-orm";
+import { eq as eq21, desc as desc11, count as count3 } from "drizzle-orm";
 function isOpenAIAvailable() {
   return Boolean(process.env.OPENAI_API_KEY);
 }
@@ -38372,8 +38503,8 @@ ROLE HIERARCHY: Admin > Organization Owner > Branch Manager > Coordinator > Empl
        */
       async getCompanyContext(organizationId2) {
         try {
-          const totalEmployees = await db.select({ count: count3() }).from(users).where(eq20(users.organizationId, organizationId2));
-          const allTasks = await db.select().from(tasks).where(eq20(tasks.assignerId, organizationId2)).orderBy(desc11(tasks.createdAt)).limit(1e3);
+          const totalEmployees = await db.select({ count: count3() }).from(users).where(eq21(users.organizationId, organizationId2));
+          const allTasks = await db.select().from(tasks).where(eq21(tasks.assignerId, organizationId2)).orderBy(desc11(tasks.createdAt)).limit(1e3);
           const completedTasks = allTasks.filter((t) => t.status === "Completed");
           const totalRevenue = completedTasks.reduce((sum3, task) => {
             return sum3 + parseFloat(task.salesApproved || "0");
@@ -38449,17 +38580,17 @@ ROLE HIERARCHY: Admin > Organization Owner > Branch Manager > Coordinator > Empl
        */
       async getUserContext(userId) {
         try {
-          const [user] = await db.select().from(users).where(eq20(users.id, userId));
+          const [user] = await db.select().from(users).where(eq21(users.id, userId));
           if (!user) {
             throw new Error("User not found");
           }
           const thirtyDaysAgo = /* @__PURE__ */ new Date();
           thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-          const recentTasks = await db.select().from(tasks).where(eq20(tasks.assignee, userId)).orderBy(desc11(tasks.createdAt)).limit(20);
+          const recentTasks = await db.select().from(tasks).where(eq21(tasks.assignee, userId)).orderBy(desc11(tasks.createdAt)).limit(20);
           const performance = calculatePerformanceScore(recentTasks);
-          const [wellnessData] = await db.select().from(wellnessMetrics).where(eq20(wellnessMetrics.userId, userId)).orderBy(desc11(wellnessMetrics.createdAt)).limit(1);
-          const [behaviorProfile] = await db.select().from(userBehaviorProfiles).where(eq20(userBehaviorProfiles.userId, userId)).orderBy(desc11(userBehaviorProfiles.createdAt)).limit(1);
-          const [userPoint] = await db.select().from(userPoints).where(eq20(userPoints.userId, userId)).orderBy(desc11(userPoints.createdAt)).limit(1);
+          const [wellnessData] = await db.select().from(wellnessMetrics).where(eq21(wellnessMetrics.userId, userId)).orderBy(desc11(wellnessMetrics.createdAt)).limit(1);
+          const [behaviorProfile] = await db.select().from(userBehaviorProfiles).where(eq21(userBehaviorProfiles.userId, userId)).orderBy(desc11(userBehaviorProfiles.createdAt)).limit(1);
+          const [userPoint] = await db.select().from(userPoints).where(eq21(userPoints.userId, userId)).orderBy(desc11(userPoints.createdAt)).limit(1);
           const completedTasks = recentTasks.filter((t) => t.status === "Completed").length;
           const overdueTasks = recentTasks.filter((t) => {
             if (!t.dueDate || t.status === "Completed") return false;
@@ -39480,7 +39611,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
        */
       async getUserStats(organizationId2) {
         try {
-          const result = await db.select({ count: count3() }).from(users).where(eq20(users.organizationId, organizationId2));
+          const result = await db.select({ count: count3() }).from(users).where(eq21(users.organizationId, organizationId2));
           return { totalUsers: result[0]?.count || 0 };
         } catch (error) {
           console.error("Error getting user stats:", error);
@@ -39494,11 +39625,11 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
         try {
           let availableUsers;
           if (adminUser.role === "Branch Manager" && adminUser.branchId) {
-            availableUsers = await db.select().from(users).where(eq20(users.organizationId, adminUser.organizationId)).where(eq20(users.branchId, adminUser.branchId)).limit(20);
+            availableUsers = await db.select().from(users).where(eq21(users.organizationId, adminUser.organizationId)).where(eq21(users.branchId, adminUser.branchId)).limit(20);
           } else if (adminUser.role === "Coordinator" && adminUser.departmentId) {
-            availableUsers = await db.select().from(users).where(eq20(users.organizationId, adminUser.organizationId)).where(eq20(users.departmentId, adminUser.departmentId)).limit(20);
+            availableUsers = await db.select().from(users).where(eq21(users.organizationId, adminUser.organizationId)).where(eq21(users.departmentId, adminUser.departmentId)).limit(20);
           } else {
-            availableUsers = await db.select().from(users).where(eq20(users.organizationId, adminUser.organizationId)).limit(20);
+            availableUsers = await db.select().from(users).where(eq21(users.organizationId, adminUser.organizationId)).limit(20);
           }
           return availableUsers;
         } catch (error) {
@@ -39580,7 +39711,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       async getDepartmentName(departmentId) {
         if (!departmentId) return "No Department";
         try {
-          const department = await db.select().from(departments).where(eq20(departments.id, departmentId)).limit(1);
+          const department = await db.select().from(departments).where(eq21(departments.id, departmentId)).limit(1);
           return department[0]?.name || "Unknown Department";
         } catch (error) {
           console.error("Error getting department name:", error);
@@ -39593,7 +39724,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       async getBranchName(branchId) {
         if (!branchId) return "No Branch";
         try {
-          const branch = await db.select().from(branches2).where(eq20(branches2.id, branchId)).limit(1);
+          const branch = await db.select().from(branches2).where(eq21(branches2.id, branchId)).limit(1);
           return branch[0]?.name || "Unknown Branch";
         } catch (error) {
           console.error("Error getting branch name:", error);
@@ -39606,7 +39737,7 @@ Response Style: Natural, conversational, and supportive. Act as an experienced H
       async getDepartmentById(departmentId) {
         if (!departmentId) return null;
         try {
-          const department = await db.select().from(departments).where(eq20(departments.id, departmentId)).limit(1);
+          const department = await db.select().from(departments).where(eq21(departments.id, departmentId)).limit(1);
           return department[0] || null;
         } catch (error) {
           console.error("Error fetching department:", error);
@@ -41190,7 +41321,7 @@ Return as JSON:
 });
 
 // server/notificationService.ts
-import { eq as eq21, and as and18, inArray as inArray6 } from "drizzle-orm";
+import { eq as eq22, and as and19, inArray as inArray6 } from "drizzle-orm";
 var FROM_EMAIL, NotificationService, notificationService;
 var init_notificationService = __esm({
   "server/notificationService.ts"() {
@@ -41213,7 +41344,7 @@ var init_notificationService = __esm({
         if (this.listenerSetup) return;
         notificationEvents.on(NOTIFICATION_EVENTS.GENERIC, async (data) => {
           try {
-            const [user] = await db.select().from(users).where(eq21(users.id, data.userId)).limit(1);
+            const [user] = await db.select().from(users).where(eq22(users.id, data.userId)).limit(1);
             if (!user || !user.organizationId) return;
             const category = this.mapTypeToCategory(data.type);
             const orgId = data.organizationId || user.organizationId;
@@ -41383,7 +41514,7 @@ var init_notificationService = __esm({
       }
       async getUserCategoryPreference(userId, category) {
         try {
-          const [pref] = await db.select().from(notificationPreferences).where(and18(eq21(notificationPreferences.userId, userId), eq21(notificationPreferences.category, category))).limit(1);
+          const [pref] = await db.select().from(notificationPreferences).where(and19(eq22(notificationPreferences.userId, userId), eq22(notificationPreferences.category, category))).limit(1);
           if (pref) return { inApp: pref.inApp, email: pref.email, telegram: pref.telegram };
         } catch {
         }
@@ -41432,8 +41563,8 @@ View: ${link}`,
       // Notify all users in an org that have one of the given roles
       async notifyRoleUsers(organizationId2, roles, data, excludeUserId) {
         try {
-          const roleUsers = await db.select({ id: users.id }).from(users).where(and18(
-            eq21(users.organizationId, organizationId2),
+          const roleUsers = await db.select({ id: users.id }).from(users).where(and19(
+            eq22(users.organizationId, organizationId2),
             inArray6(users.role, roles)
           ));
           for (const u of roleUsers) {
@@ -41449,21 +41580,21 @@ View: ${link}`,
         }
       }
       async getNotificationsForUser(userId, limit = 50) {
-        const notifications = await db.select().from(userNotifications).where(eq21(userNotifications.userId, userId)).orderBy(userNotifications.createdAt).limit(limit);
+        const notifications = await db.select().from(userNotifications).where(eq22(userNotifications.userId, userId)).orderBy(userNotifications.createdAt).limit(limit);
         return notifications.reverse();
       }
       async markAsRead(notificationId, userId) {
-        await db.update(userNotifications).set({ readAt: /* @__PURE__ */ new Date() }).where(eq21(userNotifications.id, notificationId));
+        await db.update(userNotifications).set({ readAt: /* @__PURE__ */ new Date() }).where(eq22(userNotifications.id, notificationId));
       }
       async markAllAsRead(userId) {
-        await db.update(userNotifications).set({ readAt: /* @__PURE__ */ new Date() }).where(eq21(userNotifications.userId, userId));
+        await db.update(userNotifications).set({ readAt: /* @__PURE__ */ new Date() }).where(eq22(userNotifications.userId, userId));
       }
       async deleteNotification(notificationId, userId) {
         const { eq: eqFn, and: andFn } = await import("drizzle-orm");
         await db.delete(userNotifications).where(andFn(eqFn(userNotifications.id, notificationId), eqFn(userNotifications.userId, userId)));
       }
       async getUserPreferences(userId) {
-        const existing = await db.select().from(notificationPreferences).where(eq21(notificationPreferences.userId, userId));
+        const existing = await db.select().from(notificationPreferences).where(eq22(notificationPreferences.userId, userId));
         const ALL_CATEGORIES = ["work_assignment", "task_update", "announcement", "system", "hr_alert", "finance_alert", "maintenance_alert", "lead_alert", "deal_alert", "property_alert"];
         const map = new Map(existing.map((p) => [p.category, p]));
         return ALL_CATEGORIES.map((cat) => {
@@ -41472,9 +41603,9 @@ View: ${link}`,
         });
       }
       async upsertPreference(userId, organizationId2, category, channels) {
-        const existing = await db.select().from(notificationPreferences).where(and18(eq21(notificationPreferences.userId, userId), eq21(notificationPreferences.category, category))).limit(1);
+        const existing = await db.select().from(notificationPreferences).where(and19(eq22(notificationPreferences.userId, userId), eq22(notificationPreferences.category, category))).limit(1);
         if (existing.length > 0) {
-          await db.update(notificationPreferences).set({ ...channels, updatedAt: /* @__PURE__ */ new Date() }).where(and18(eq21(notificationPreferences.userId, userId), eq21(notificationPreferences.category, category)));
+          await db.update(notificationPreferences).set({ ...channels, updatedAt: /* @__PURE__ */ new Date() }).where(and19(eq22(notificationPreferences.userId, userId), eq22(notificationPreferences.category, category)));
         } else {
           await db.insert(notificationPreferences).values({
             userId,
@@ -42176,7 +42307,7 @@ __export(fairnessEngine_exports, {
   FairnessEngine: () => FairnessEngine,
   fairnessEngine: () => fairnessEngine
 });
-import { eq as eq22, and as and19, desc as desc12, gte as gte6, lte as lte7, sql as sql16 } from "drizzle-orm";
+import { eq as eq23, and as and20, desc as desc12, gte as gte6, lte as lte7, sql as sql17 } from "drizzle-orm";
 var FairnessEngine, fairnessEngine;
 var init_fairnessEngine = __esm({
   "server/fairnessEngine.ts"() {
@@ -42199,17 +42330,17 @@ var init_fairnessEngine = __esm({
        * Gets workload metrics for all employees in an organization
        */
       async getWorkloadMetrics(organizationId2, startDate, endDate) {
-        const dateFilter = startDate && endDate ? and19(gte6(tasks.createdAt, startDate), lte7(tasks.createdAt, endDate)) : void 0;
+        const dateFilter = startDate && endDate ? and20(gte6(tasks.createdAt, startDate), lte7(tasks.createdAt, endDate)) : void 0;
         const workloadData = await db.select({
           userId: tasks.assigneeId,
-          taskCount: sql16`count(*)::int`,
-          avgDifficulty: sql16`avg(case when ${tasks.difficulty} = 'Simple' then 1 when ${tasks.difficulty} = 'Medium' then 2 when ${tasks.difficulty} = 'Hard' then 3 else 2 end)::decimal`,
-          totalPoints: sql16`sum(coalesce(${tasks.rating}, 0))::int`,
-          overdueTasks: sql16`count(case when ${tasks.status} != 'Completed' and ${tasks.dueDate} < now() then 1 end)::int`,
-          completionRate: sql16`(count(case when ${tasks.status} = 'Completed' then 1 end)::decimal / count(*)::decimal * 100)::decimal`,
-          avgRating: sql16`avg(coalesce(${tasks.rating}, 0))::decimal`
-        }).from(tasks).innerJoin(users, eq22(tasks.assigneeId, users.id)).where(and19(
-          eq22(users.organizationId, organizationId2),
+          taskCount: sql17`count(*)::int`,
+          avgDifficulty: sql17`avg(case when ${tasks.difficulty} = 'Simple' then 1 when ${tasks.difficulty} = 'Medium' then 2 when ${tasks.difficulty} = 'Hard' then 3 else 2 end)::decimal`,
+          totalPoints: sql17`sum(coalesce(${tasks.rating}, 0))::int`,
+          overdueTasks: sql17`count(case when ${tasks.status} != 'Completed' and ${tasks.dueDate} < now() then 1 end)::int`,
+          completionRate: sql17`(count(case when ${tasks.status} = 'Completed' then 1 end)::decimal / count(*)::decimal * 100)::decimal`,
+          avgRating: sql17`avg(coalesce(${tasks.rating}, 0))::decimal`
+        }).from(tasks).innerJoin(users, eq23(tasks.assigneeId, users.id)).where(and20(
+          eq23(users.organizationId, organizationId2),
           dateFilter
         )).groupBy(tasks.assigneeId);
         return workloadData.map((data) => ({
@@ -42226,17 +42357,17 @@ var init_fairnessEngine = __esm({
        * Gets recognition metrics for all employees
        */
       async getRecognitionMetrics(organizationId2, startDate, endDate) {
-        const dateFilter = startDate && endDate ? and19(gte6(userPoints.createdAt, startDate), lte7(userPoints.createdAt, endDate)) : void 0;
+        const dateFilter = startDate && endDate ? and20(gte6(userPoints.createdAt, startDate), lte7(userPoints.createdAt, endDate)) : void 0;
         const recognitionData = await db.select({
           userId: userPoints.userId,
-          totalRecognitions: sql16`count(*)::int`,
-          totalPoints: sql16`sum(${userPoints.points})::int`,
-          avgRating: sql16`avg(${userPoints.points})::decimal`,
-          lastRecognition: sql16`max(${userPoints.createdAt})`,
-          recognitionSources: sql16`array_agg(distinct ${userPoints.source})`
-        }).from(userPoints).innerJoin(users, eq22(userPoints.userId, users.id)).where(and19(
-          eq22(users.organizationId, organizationId2),
-          eq22(userPoints.source, "challenge"),
+          totalRecognitions: sql17`count(*)::int`,
+          totalPoints: sql17`sum(${userPoints.points})::int`,
+          avgRating: sql17`avg(${userPoints.points})::decimal`,
+          lastRecognition: sql17`max(${userPoints.createdAt})`,
+          recognitionSources: sql17`array_agg(distinct ${userPoints.source})`
+        }).from(userPoints).innerJoin(users, eq23(userPoints.userId, users.id)).where(and20(
+          eq23(users.organizationId, organizationId2),
+          eq23(userPoints.source, "challenge"),
           dateFilter
         )).groupBy(userPoints.userId);
         return recognitionData.map((data) => ({
@@ -42254,12 +42385,12 @@ var init_fairnessEngine = __esm({
       async getPromotionMetrics(organizationId2) {
         const promotionData = await db.select({
           userId: fairnessRecords.employeeId,
-          promotionCount: sql16`count(*)::int`,
-          lastPromotion: sql16`max(${fairnessRecords.effectiveDate})`,
-          roleChanges: sql16`count(distinct ${fairnessRecords.details})::int`
-        }).from(fairnessRecords).where(and19(
-          eq22(fairnessRecords.organizationId, organizationId2),
-          eq22(fairnessRecords.recordType, "promotion")
+          promotionCount: sql17`count(*)::int`,
+          lastPromotion: sql17`max(${fairnessRecords.effectiveDate})`,
+          roleChanges: sql17`count(distinct ${fairnessRecords.details})::int`
+        }).from(fairnessRecords).where(and20(
+          eq23(fairnessRecords.organizationId, organizationId2),
+          eq23(fairnessRecords.recordType, "promotion")
         )).groupBy(fairnessRecords.employeeId);
         return promotionData.map((data) => ({
           userId: data.userId,
@@ -42275,7 +42406,7 @@ var init_fairnessEngine = __esm({
        */
       async analyzeOrganizationalFairness(organizationId2) {
         try {
-          const employees = await db.select().from(users).where(eq22(users.organizationId, organizationId2));
+          const employees = await db.select().from(users).where(eq23(users.organizationId, organizationId2));
           const endDate = /* @__PURE__ */ new Date();
           const startDate = new Date(Date.now() - 90 * 24 * 60 * 60 * 1e3);
           const [workloadMetrics, recognitionMetrics, promotionMetrics] = await Promise.all([
@@ -42283,8 +42414,8 @@ var init_fairnessEngine = __esm({
             this.getRecognitionMetrics(organizationId2, startDate, endDate),
             this.getPromotionMetrics(organizationId2)
           ]);
-          const recentRecords = await db.select().from(fairnessRecords).where(and19(
-            eq22(fairnessRecords.organizationId, organizationId2),
+          const recentRecords = await db.select().from(fairnessRecords).where(and20(
+            eq23(fairnessRecords.organizationId, organizationId2),
             gte6(fairnessRecords.createdAt, startDate)
           )).orderBy(desc12(fairnessRecords.createdAt));
           const fairnessData = {
@@ -42341,11 +42472,11 @@ var init_fairnessEngine = __esm({
        * Gets current fairness alerts for an organization
        */
       async getFairnessAlerts(organizationId2, status) {
-        const whereConditions = [eq22(fairnessAlerts.organizationId, organizationId2)];
+        const whereConditions = [eq23(fairnessAlerts.organizationId, organizationId2)];
         if (status) {
-          whereConditions.push(eq22(fairnessAlerts.status, status));
+          whereConditions.push(eq23(fairnessAlerts.status, status));
         }
-        return await db.select().from(fairnessAlerts).where(and19(...whereConditions)).orderBy(desc12(fairnessAlerts.createdAt));
+        return await db.select().from(fairnessAlerts).where(and20(...whereConditions)).orderBy(desc12(fairnessAlerts.createdAt));
       }
       /**
        * Updates fairness alert status
@@ -42365,7 +42496,7 @@ var init_fairnessEngine = __esm({
             updateData.resolutionNotes = notes;
           }
         }
-        const [updated] = await db.update(fairnessAlerts).set(updateData).where(eq22(fairnessAlerts.id, alertId)).returning();
+        const [updated] = await db.update(fairnessAlerts).set(updateData).where(eq23(fairnessAlerts.id, alertId)).returning();
         return updated;
       }
       /**
@@ -42417,12 +42548,12 @@ var init_fairnessEngine = __esm({
        * Gets fairness insights for a specific employee
        */
       async getEmployeeFairnessInsights(employeeId) {
-        const employee = await db.select().from(users).where(eq22(users.id, employeeId)).limit(1);
+        const employee = await db.select().from(users).where(eq23(users.id, employeeId)).limit(1);
         if (!employee.length) {
           throw new Error("Employee not found");
         }
         const organizationId2 = employee[0].organizationId;
-        const records = await db.select().from(fairnessRecords).where(eq22(fairnessRecords.employeeId, employeeId)).orderBy(desc12(fairnessRecords.createdAt)).limit(50);
+        const records = await db.select().from(fairnessRecords).where(eq23(fairnessRecords.employeeId, employeeId)).orderBy(desc12(fairnessRecords.createdAt)).limit(50);
         const [workloadMetrics, recognitionMetrics] = await Promise.all([
           this.getWorkloadMetrics(organizationId2),
           this.getRecognitionMetrics(organizationId2)
@@ -42464,7 +42595,7 @@ __export(ariaExternalCrawler_exports, {
   AriaExternalCrawler: () => AriaExternalCrawler,
   ariaExternalCrawler: () => ariaExternalCrawler
 });
-import { eq as eq23, and as and20, or as or11 } from "drizzle-orm";
+import { eq as eq24, and as and21, or as or11 } from "drizzle-orm";
 import { google as google2 } from "googleapis";
 import asana from "asana";
 import { Client as MicrosoftClient2 } from "@microsoft/microsoft-graph-client";
@@ -42476,10 +42607,10 @@ var init_ariaExternalCrawler = __esm({
     init_schema();
     AriaExternalCrawler = class {
       async crawlAllIntegrationsForOrg(organizationId2) {
-        const integrations = await db.select().from(userIntegrations).innerJoin(users, eq23(users.id, userIntegrations.userId)).where(
-          and20(
-            eq23(users.organizationId, organizationId2),
-            eq23(userIntegrations.isConnected, true)
+        const integrations = await db.select().from(userIntegrations).innerJoin(users, eq24(users.id, userIntegrations.userId)).where(
+          and21(
+            eq24(users.organizationId, organizationId2),
+            eq24(userIntegrations.isConnected, true)
           )
         );
         const results = [];
@@ -42779,11 +42910,11 @@ var init_ariaExternalCrawler = __esm({
         const savedIssues = [];
         for (const issue of issues) {
           const existing = await db.select().from(ariaUnifiedIssues).where(
-            and20(
-              eq23(ariaUnifiedIssues.source, issue.source),
-              eq23(ariaUnifiedIssues.externalId, issue.externalId),
-              eq23(ariaUnifiedIssues.organizationId, organizationId2),
-              eq23(ariaUnifiedIssues.ownerUserId, ownerUserId)
+            and21(
+              eq24(ariaUnifiedIssues.source, issue.source),
+              eq24(ariaUnifiedIssues.externalId, issue.externalId),
+              eq24(ariaUnifiedIssues.organizationId, organizationId2),
+              eq24(ariaUnifiedIssues.ownerUserId, ownerUserId)
             )
           ).limit(1);
           if (existing.length === 0) {
@@ -42813,12 +42944,12 @@ var init_ariaExternalCrawler = __esm({
       }
       async crawlForUser(userId, organizationId2) {
         const integrations = await db.select().from(userIntegrations).where(
-          and20(
-            eq23(userIntegrations.userId, userId),
-            eq23(userIntegrations.isConnected, true)
+          and21(
+            eq24(userIntegrations.userId, userId),
+            eq24(userIntegrations.isConnected, true)
           )
         );
-        const user = await db.select().from(users).where(eq23(users.id, userId)).limit(1);
+        const user = await db.select().from(users).where(eq24(users.id, userId)).limit(1);
         if (!user[0]) return [];
         const allIssues = [];
         for (const integration of integrations) {
@@ -42834,12 +42965,12 @@ var init_ariaExternalCrawler = __esm({
       }
       async getUnifiedIssuesForOrg(organizationId2) {
         const issues = await db.select().from(ariaUnifiedIssues).where(
-          and20(
-            eq23(ariaUnifiedIssues.organizationId, organizationId2),
+          and21(
+            eq24(ariaUnifiedIssues.organizationId, organizationId2),
             or11(
-              eq23(ariaUnifiedIssues.status, "detected"),
-              eq23(ariaUnifiedIssues.status, "acknowledged"),
-              eq23(ariaUnifiedIssues.status, "in_progress")
+              eq24(ariaUnifiedIssues.status, "detected"),
+              eq24(ariaUnifiedIssues.status, "acknowledged"),
+              eq24(ariaUnifiedIssues.status, "in_progress")
             )
           )
         ).orderBy(ariaUnifiedIssues.detectedAt);
@@ -42856,7 +42987,7 @@ __export(ariaResolutionExecutor_exports, {
   AriaResolutionExecutor: () => AriaResolutionExecutor,
   ariaResolutionExecutor: () => ariaResolutionExecutor
 });
-import { eq as eq24, and as and21, not as not3, sql as sql17 } from "drizzle-orm";
+import { eq as eq25, and as and22, not as not3, sql as sql18 } from "drizzle-orm";
 var AriaResolutionExecutor, ariaResolutionExecutor;
 var init_ariaResolutionExecutor = __esm({
   "server/ariaResolutionExecutor.ts"() {
@@ -42871,7 +43002,7 @@ var init_ariaResolutionExecutor = __esm({
           acknowledgedBy: userId,
           acknowledgedAt: /* @__PURE__ */ new Date(),
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq24(ariaUnifiedIssues.id, issueId)).returning();
+        }).where(eq25(ariaUnifiedIssues.id, issueId)).returning();
         if (!issue) return null;
         if (autoExecute && issue.autoExecutable && issue.recommendedActions) {
           const actions = issue.recommendedActions;
@@ -42923,7 +43054,7 @@ var init_ariaResolutionExecutor = __esm({
             executedAt: /* @__PURE__ */ new Date(),
             result,
             errorMessage: result.success ? null : result.message
-          }).where(eq24(ariaIssueActions.id, actionLog.id));
+          }).where(eq25(ariaIssueActions.id, actionLog.id));
           if (result.success) {
             await db.update(ariaUnifiedIssues).set({
               status: "auto_resolved",
@@ -42931,7 +43062,7 @@ var init_ariaResolutionExecutor = __esm({
               resolutionAction: JSON.stringify({ actionType, result }),
               resolvedAt: /* @__PURE__ */ new Date(),
               updatedAt: /* @__PURE__ */ new Date()
-            }).where(eq24(ariaUnifiedIssues.id, issueId));
+            }).where(eq25(ariaUnifiedIssues.id, issueId));
           }
           return result;
         } catch (error) {
@@ -42939,7 +43070,7 @@ var init_ariaResolutionExecutor = __esm({
             status: "failed",
             executedAt: /* @__PURE__ */ new Date(),
             errorMessage: error.message
-          }).where(eq24(ariaIssueActions.id, actionLog.id));
+          }).where(eq25(ariaIssueActions.id, actionLog.id));
           return { success: false, message: error.message };
         }
       }
@@ -42947,20 +43078,20 @@ var init_ariaResolutionExecutor = __esm({
         const orgUsers = await db.select({
           user: users,
           profile: userProfiles
-        }).from(users).leftJoin(userProfiles, eq24(users.id, userProfiles.userId)).where(eq24(users.organizationId, organizationId2));
+        }).from(users).leftJoin(userProfiles, eq25(users.id, userProfiles.userId)).where(eq25(users.organizationId, organizationId2));
         const profiles = [];
         for (const { user, profile } of orgUsers) {
-          const taskCountResult = await db.select({ count: sql17`count(*)::int` }).from(tasks).where(
-            and21(
-              eq24(tasks.assigneeId, user.id),
-              not3(eq24(tasks.status, "completed"))
+          const taskCountResult = await db.select({ count: sql18`count(*)::int` }).from(tasks).where(
+            and22(
+              eq25(tasks.assigneeId, user.id),
+              not3(eq25(tasks.status, "completed"))
             )
           );
-          const clientCountResult = await db.select({ count: sql17`count(*)::int` }).from(clients).where(
-            and21(
-              eq24(clients.assignedUserId, user.id),
-              not3(eq24(clients.status, "active")),
-              not3(eq24(clients.status, "inactive"))
+          const clientCountResult = await db.select({ count: sql18`count(*)::int` }).from(clients).where(
+            and22(
+              eq25(clients.assignedUserId, user.id),
+              not3(eq25(clients.status, "active")),
+              not3(eq25(clients.status, "inactive"))
             )
           );
           const taskCount = taskCountResult[0]?.count || 0;
@@ -42993,7 +43124,7 @@ var init_ariaResolutionExecutor = __esm({
         const context = issue.contextJson || {};
         if (issue.source === "internal" && issue.affectedEntityType === "task") {
           const taskId = issue.affectedEntityId;
-          const [task] = await db.select().from(tasks).where(eq24(tasks.id, taskId)).limit(1);
+          const [task] = await db.select().from(tasks).where(eq25(tasks.id, taskId)).limit(1);
           if (!task) {
             return { success: false, message: "Task not found" };
           }
@@ -43004,8 +43135,8 @@ var init_ariaResolutionExecutor = __esm({
           await db.update(tasks).set({
             assigneeId: newAssignee,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq24(tasks.id, taskId));
-          const [newUser] = await db.select().from(users).where(eq24(users.id, newAssignee)).limit(1);
+          }).where(eq25(tasks.id, taskId));
+          const [newUser] = await db.select().from(users).where(eq25(users.id, newAssignee)).limit(1);
           notificationEvents.emit("taskAssigned", {
             task: { ...task, assigneeId: newAssignee },
             assignee: newUser
@@ -43023,7 +43154,7 @@ var init_ariaResolutionExecutor = __esm({
           return { success: false, message: "Not a lead/client issue" };
         }
         const clientId = issue.affectedEntityId;
-        const [client] = await db.select().from(clients).where(eq24(clients.id, clientId)).limit(1);
+        const [client] = await db.select().from(clients).where(eq25(clients.id, clientId)).limit(1);
         if (!client) {
           return { success: false, message: "Client not found" };
         }
@@ -43039,8 +43170,8 @@ var init_ariaResolutionExecutor = __esm({
         await db.update(clients).set({
           assignedUserId: bestCandidate.userId,
           assignedAt: /* @__PURE__ */ new Date()
-        }).where(eq24(clients.id, clientId));
-        const [newUser] = await db.select().from(users).where(eq24(users.id, bestCandidate.userId)).limit(1);
+        }).where(eq25(clients.id, clientId));
+        const [newUser] = await db.select().from(users).where(eq25(users.id, bestCandidate.userId)).limit(1);
         return {
           success: true,
           message: `Client reassigned to ${newUser?.name || newUser?.email}`,
@@ -43050,7 +43181,7 @@ var init_ariaResolutionExecutor = __esm({
       async executeSendReminder(issue) {
         const context = issue.contextJson || {};
         if (issue.affectedUserId) {
-          const [user] = await db.select().from(users).where(eq24(users.id, issue.affectedUserId)).limit(1);
+          const [user] = await db.select().from(users).where(eq25(users.id, issue.affectedUserId)).limit(1);
           if (user) {
             notificationEvents.emit("genericNotification", {
               userId: user.id,
@@ -43067,7 +43198,7 @@ var init_ariaResolutionExecutor = __esm({
         const context = issue.contextJson || {};
         if (issue.source === "internal" && issue.affectedEntityType === "task") {
           const taskId = issue.affectedEntityId;
-          const [task] = await db.select().from(tasks).where(eq24(tasks.id, taskId)).limit(1);
+          const [task] = await db.select().from(tasks).where(eq25(tasks.id, taskId)).limit(1);
           if (!task || !task.dueDate) {
             return { success: false, message: "Task not found or has no due date" };
           }
@@ -43076,9 +43207,9 @@ var init_ariaResolutionExecutor = __esm({
           await db.update(tasks).set({
             dueDate: newDueDate,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq24(tasks.id, taskId));
+          }).where(eq25(tasks.id, taskId));
           if (task.assigneeId) {
-            const [assignee] = await db.select().from(users).where(eq24(users.id, task.assigneeId)).limit(1);
+            const [assignee] = await db.select().from(users).where(eq25(users.id, task.assigneeId)).limit(1);
             if (assignee) {
               notificationEvents.emit("genericNotification", {
                 userId: assignee.id,
@@ -43105,7 +43236,7 @@ var init_ariaResolutionExecutor = __esm({
       }
       async executeSendStatusCheck(issue) {
         if (issue.affectedUserId) {
-          const [user] = await db.select().from(users).where(eq24(users.id, issue.affectedUserId)).limit(1);
+          const [user] = await db.select().from(users).where(eq25(users.id, issue.affectedUserId)).limit(1);
           if (user) {
             notificationEvents.emit("genericNotification", {
               userId: user.id,
@@ -43131,7 +43262,7 @@ var init_ariaResolutionExecutor = __esm({
           resolutionType: "dismissed",
           resolvedAt: /* @__PURE__ */ new Date(),
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq24(ariaUnifiedIssues.id, issueId)).returning();
+        }).where(eq25(ariaUnifiedIssues.id, issueId)).returning();
         return issue;
       }
       async manuallyResolve(issueId, userId, resolution) {
@@ -43141,7 +43272,7 @@ var init_ariaResolutionExecutor = __esm({
           resolutionAction: resolution,
           resolvedAt: /* @__PURE__ */ new Date(),
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq24(ariaUnifiedIssues.id, issueId)).returning();
+        }).where(eq25(ariaUnifiedIssues.id, issueId)).returning();
         return issue;
       }
     };
@@ -43157,7 +43288,7 @@ __export(metaService_exports, {
   parseMetaLeadFields: () => parseMetaLeadFields,
   upsertMetaLead: () => upsertMetaLead
 });
-import { eq as eq25, and as and22 } from "drizzle-orm";
+import { eq as eq26, and as and23 } from "drizzle-orm";
 async function fetchMetaLeadData(leadgenId, accessToken) {
   const url = `https://graph.facebook.com/v18.0/${leadgenId}?access_token=${accessToken}&fields=field_data,created_time,ad_id,ad_name,form_id`;
   const res = await fetch(url);
@@ -43187,22 +43318,22 @@ function parseMetaLeadFields(fieldData) {
   };
 }
 async function upsertMetaLead(organizationId2, data, defaultAssigneeId) {
-  const [admin] = await db.select({ id: users.id }).from(users).where(and22(
-    eq25(users.organizationId, organizationId2),
-    eq25(users.role, "Admin")
+  const [admin] = await db.select({ id: users.id }).from(users).where(and23(
+    eq26(users.organizationId, organizationId2),
+    eq26(users.role, "Admin")
   )).limit(1);
   const creatorId2 = admin?.id;
   if (!creatorId2) throw new Error(`No Admin user found for org ${organizationId2}`);
   let clientId;
   const phone = data.phone?.trim() || null;
-  const existingClients = phone ? await db.select().from(clients).where(and22(
-    eq25(clients.organizationId, organizationId2),
-    eq25(clients.phone, phone)
+  const existingClients = phone ? await db.select().from(clients).where(and23(
+    eq26(clients.organizationId, organizationId2),
+    eq26(clients.phone, phone)
   )).limit(1) : [];
   if (existingClients.length > 0) {
     clientId = existingClients[0].id;
     if (data.email && !existingClients[0].email) {
-      await db.update(clients).set({ email: data.email, updatedAt: /* @__PURE__ */ new Date() }).where(eq25(clients.id, clientId));
+      await db.update(clients).set({ email: data.email, updatedAt: /* @__PURE__ */ new Date() }).where(eq26(clients.id, clientId));
     }
   } else {
     const notes = [
@@ -43226,9 +43357,9 @@ async function upsertMetaLead(organizationId2, data, defaultAssigneeId) {
     }).returning({ id: clients.id });
     clientId = newClient.id;
   }
-  const existingLeads = await db.select({ id: leads.id }).from(leads).where(and22(
-    eq25(leads.organizationId, organizationId2),
-    eq25(leads.clientId, clientId)
+  const existingLeads = await db.select({ id: leads.id }).from(leads).where(and23(
+    eq26(leads.organizationId, organizationId2),
+    eq26(leads.clientId, clientId)
   )).limit(1);
   if (existingLeads.length > 0) {
     return { clientId, leadId: existingLeads[0].id, isDuplicate: true };
@@ -43253,7 +43384,7 @@ async function getMetaSettings(organizationId2) {
     metaDefaultAssigneeId: organizations.metaDefaultAssigneeId,
     metaLeadgenEnabled: organizations.metaLeadgenEnabled,
     metaWhatsappEnabled: organizations.metaWhatsappEnabled
-  }).from(organizations).where(eq25(organizations.id, organizationId2));
+  }).from(organizations).where(eq26(organizations.id, organizationId2));
   return org || null;
 }
 var init_metaService = __esm({
@@ -43270,7 +43401,7 @@ __export(whatsappService_exports, {
   WhatsAppService: () => WhatsAppService,
   whatsappService: () => whatsappService
 });
-import { eq as eq26, and as and23, desc as desc14, or as or13 } from "drizzle-orm";
+import { eq as eq27, and as and24, desc as desc14, or as or13 } from "drizzle-orm";
 import OpenAI10 from "openai";
 function getOpenAI5() {
   if (!process.env.OPENAI_API_KEY) return null;
@@ -43309,7 +43440,7 @@ var init_whatsappService = __esm({
           orgName: organizations.name,
           defaultAssigneeId: organizations.metaDefaultAssigneeId,
           whatsappEnabled: organizations.metaWhatsappEnabled
-        }).from(organizations).where(eq26(organizations.id, organizationId2));
+        }).from(organizations).where(eq27(organizations.id, organizationId2));
         return org || null;
       }
       // ── Core send (Meta Cloud API) ──────────────────────────────────────────────
@@ -43350,7 +43481,7 @@ var init_whatsappService = __esm({
           const [u] = await db.select({
             whatsappPhone: users.whatsappPhone,
             organizationId: users.organizationId
-          }).from(users).where(eq26(users.id, userId));
+          }).from(users).where(eq27(users.id, userId));
           if (!u?.whatsappPhone) return false;
           const orgId = organizationId2 || u.organizationId;
           if (!orgId) return false;
@@ -43389,9 +43520,9 @@ var init_whatsappService = __esm({
         }
         const normalizedWaId = waId.replace(/^\+/, "");
         const [staffUser] = await db.select().from(users).where(
-          and23(
-            eq26(users.organizationId, organizationId2),
-            eq26(users.whatsappPhone, normalizedWaId)
+          and24(
+            eq27(users.organizationId, organizationId2),
+            eq27(users.whatsappPhone, normalizedWaId)
           )
         ).limit(1);
         const creds = await this.getOrgCredentials(organizationId2);
@@ -43407,7 +43538,7 @@ var init_whatsappService = __esm({
         try {
           let userTimezone = "Asia/Dubai";
           try {
-            const [profile] = await db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq26(userProfiles.userId, staffUser.id));
+            const [profile] = await db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq27(userProfiles.userId, staffUser.id));
             const prefs = profile?.preferences;
             if (prefs?.timezone) userTimezone = prefs.timezone;
           } catch {
@@ -43460,16 +43591,16 @@ var init_whatsappService = __esm({
             direction: whatsappMessages.direction,
             messageText: whatsappMessages.messageText,
             sentAt: whatsappMessages.sentAt
-          }).from(whatsappMessages).where(and23(
-            eq26(whatsappMessages.organizationId, organizationId2),
-            eq26(whatsappMessages.contactPhone, waId)
+          }).from(whatsappMessages).where(and24(
+            eq27(whatsappMessages.organizationId, organizationId2),
+            eq27(whatsappMessages.contactPhone, waId)
           )).orderBy(desc14(whatsappMessages.sentAt)).limit(10);
           const [crmClient] = await db.select().from(clients).where(
-            and23(
-              eq26(clients.organizationId, organizationId2),
+            and24(
+              eq27(clients.organizationId, organizationId2),
               or13(
-                eq26(clients.phone, `+${waId}`),
-                eq26(clients.phone, waId)
+                eq27(clients.phone, `+${waId}`),
+                eq27(clients.phone, waId)
               )
             )
           ).limit(1);
@@ -43477,7 +43608,7 @@ var init_whatsappService = __esm({
             (m) => `${m.direction === "inbound" ? "Customer" : "Us"}: ${m.messageText}`
           ).join("\n");
           const crmContext = crmClient ? `CRM: ${crmClient.name}, status: ${crmClient.status}, temp: ${crmClient.leadTemperature}` + (crmClient.notes ? `, notes: ${crmClient.notes.substring(0, 200)}` : "") : "New contact \u2014 not in CRM yet";
-          const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq26(organizations.id, organizationId2)).limit(1);
+          const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq27(organizations.id, organizationId2)).limit(1);
           const response = await openai5.chat.completions.create({
             model: "gpt-4o-mini",
             temperature: 0.7,
@@ -43644,9 +43775,9 @@ ${data.message.substring(0, 300)}`).catch((e) => console.error("[WhatsApp] Gener
       }
       // ── Broadcast to all managers in an org ──────────────────────────────────────
       async notifyManagers(organizationId2, text2) {
-        const managers = await db.select({ id: users.id, role: users.role }).from(users).where(and23(
-          eq26(users.organizationId, organizationId2),
-          eq26(users.isActive, true)
+        const managers = await db.select({ id: users.id, role: users.role }).from(users).where(and24(
+          eq27(users.organizationId, organizationId2),
+          eq27(users.isActive, true)
         ));
         const MANAGER_ROLES2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"];
         for (const u of managers.filter((m) => MANAGER_ROLES2.includes(m.role))) {
@@ -43674,11 +43805,11 @@ import bcrypt2 from "bcrypt";
 import jwt from "jsonwebtoken";
 import Stripe2 from "stripe";
 import OpenAI11 from "openai";
-import { sql as sql18, eq as eq27, and as and24, desc as desc15, asc, gte as gte7, inArray as inArray7 } from "drizzle-orm";
+import { sql as sql19, eq as eq28, and as and25, desc as desc15, asc, gte as gte7, inArray as inArray7 } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 async function getBranchScopedUserIds(user) {
   if (BRANCH_FULL_ACCESS.includes(user.role)) return null;
-  const orgUsers = await db.select({ id: users.id, branchId: users.branchId, departmentId: users.departmentId }).from(users).where(eq27(users.organizationId, user.organizationId));
+  const orgUsers = await db.select({ id: users.id, branchId: users.branchId, departmentId: users.departmentId }).from(users).where(eq28(users.organizationId, user.organizationId));
   if (user.role === "Branch Manager")
     return orgUsers.filter((u) => u.branchId === user.branchId).map((u) => u.id);
   if (user.role === "Coordinator")
@@ -44947,7 +45078,7 @@ Reply to: ${email}
         return res.status(403).json({ message: "Access denied" });
       }
       const rows = await db.execute(
-        sql18`SELECT id, name, logo, primary_color, website, phone, address, industry,
+        sql19`SELECT id, name, logo, primary_color, website, phone, address, industry,
                    company_display_name, email_signature_enabled,
                    social_linkedin, social_instagram, social_facebook, social_twitter, social_youtube,
                    aria_auto_reply_enabled, aria_auto_reply_after_minutes,
@@ -45050,7 +45181,7 @@ Reply to: ${email}
       if (req.user.role === "Branch Manager" && req.user.branchId !== id) {
         return res.status(403).json({ message: "You can only view your own branch schedule" });
       }
-      const [branch] = await db.select({ workSchedule: branches.workSchedule, name: branches.name }).from(branches).where(and24(eq27(branches.id, id), eq27(branches.organizationId, req.user.organizationId)));
+      const [branch] = await db.select({ workSchedule: branches.workSchedule, name: branches.name }).from(branches).where(and25(eq28(branches.id, id), eq28(branches.organizationId, req.user.organizationId)));
       if (!branch) {
         return res.status(404).json({ message: "Branch not found" });
       }
@@ -45071,7 +45202,7 @@ Reply to: ${email}
       if (req.user.role === "Branch Manager" && req.user.branchId !== id) {
         return res.status(403).json({ message: "You can only update the schedule for your own branch" });
       }
-      const [updated] = await db.update(branches).set({ workSchedule: schedule2, updatedAt: /* @__PURE__ */ new Date() }).where(and24(eq27(branches.id, id), eq27(branches.organizationId, req.user.organizationId))).returning();
+      const [updated] = await db.update(branches).set({ workSchedule: schedule2, updatedAt: /* @__PURE__ */ new Date() }).where(and25(eq28(branches.id, id), eq28(branches.organizationId, req.user.organizationId))).returning();
       if (!updated) {
         return res.status(404).json({ message: "Branch not found" });
       }
@@ -46398,21 +46529,21 @@ They'll be notified and can accept the tasks.`;
         status: ariaEmployeeEngagements3.status,
         createdAt: ariaEmployeeEngagements3.createdAt
       }).from(ariaEmployeeEngagements3).where(
-        and24(
-          eq27(ariaEmployeeEngagements3.employeeId, req.user.id),
-          eq27(ariaEmployeeEngagements3.engagementType, "work_assignment"),
-          eq27(ariaEmployeeEngagements3.status, "active")
+        and25(
+          eq28(ariaEmployeeEngagements3.employeeId, req.user.id),
+          eq28(ariaEmployeeEngagements3.engagementType, "work_assignment"),
+          eq28(ariaEmployeeEngagements3.status, "active")
         )
       ).orderBy(desc15(ariaEmployeeEngagements3.createdAt)).limit(10);
       const seenTaskIds = /* @__PURE__ */ new Set();
       const enrichedAssignments = (await Promise.all(assignments.map(async (assignment) => {
-        const messages2 = await db.select().from(ariaEngagementMessages3).where(eq27(ariaEngagementMessages3.engagementId, assignment.id)).orderBy(desc15(ariaEngagementMessages3.createdAt)).limit(1);
+        const messages2 = await db.select().from(ariaEngagementMessages3).where(eq28(ariaEngagementMessages3.engagementId, assignment.id)).orderBy(desc15(ariaEngagementMessages3.createdAt)).limit(1);
         const latestMessage = messages2[0];
         const taskId = latestMessage?.metadata?.taskId;
         const leadId = latestMessage?.metadata?.leadId;
         const uniqueKey = taskId || leadId;
         if (uniqueKey && seenTaskIds.has(uniqueKey)) {
-          await db.update(ariaEmployeeEngagements3).set({ status: "resolved" }).where(eq27(ariaEmployeeEngagements3.id, assignment.id));
+          await db.update(ariaEmployeeEngagements3).set({ status: "resolved" }).where(eq28(ariaEmployeeEngagements3.id, assignment.id));
           return null;
         }
         if (uniqueKey) {
@@ -46420,9 +46551,9 @@ They'll be notified and can accept the tasks.`;
         }
         let taskInfo = null;
         if (taskId) {
-          const [task] = await db.select().from(tasks).where(eq27(tasks.id, taskId)).limit(1);
+          const [task] = await db.select().from(tasks).where(eq28(tasks.id, taskId)).limit(1);
           if (task && task.status === "completed") {
-            await db.update(ariaEmployeeEngagements3).set({ status: "resolved" }).where(eq27(ariaEmployeeEngagements3.id, assignment.id));
+            await db.update(ariaEmployeeEngagements3).set({ status: "resolved" }).where(eq28(ariaEmployeeEngagements3.id, assignment.id));
             return null;
           }
           if (task) {
@@ -46457,11 +46588,11 @@ They'll be notified and can accept the tasks.`;
         return res.status(400).json({ message: "Valid response (accept/occupied) is required" });
       }
       const [assignment] = await db.select().from(ariaEmployeeEngagements3).where(
-        and24(
-          eq27(ariaEmployeeEngagements3.id, req.params.assignmentId),
-          eq27(ariaEmployeeEngagements3.employeeId, req.user.id),
-          eq27(ariaEmployeeEngagements3.engagementType, "work_assignment"),
-          eq27(ariaEmployeeEngagements3.status, "active")
+        and25(
+          eq28(ariaEmployeeEngagements3.id, req.params.assignmentId),
+          eq28(ariaEmployeeEngagements3.employeeId, req.user.id),
+          eq28(ariaEmployeeEngagements3.engagementType, "work_assignment"),
+          eq28(ariaEmployeeEngagements3.status, "active")
         )
       ).limit(1);
       if (!assignment) {
@@ -46597,13 +46728,13 @@ They'll be notified and can accept the tasks.`;
         status: ariaActionLogs.status,
         outcome: ariaActionLogs.outcome,
         createdAt: ariaActionLogs.createdAt
-      }).from(ariaActionLogs).where(and24(
-        eq27(ariaActionLogs.organizationId, req.user.organizationId),
+      }).from(ariaActionLogs).where(and25(
+        eq28(ariaActionLogs.organizationId, req.user.organizationId),
         or15(
-          eq27(ariaActionLogs.initiatedBy, employeeId),
-          eq27(ariaActionLogs.targetUserId, employeeId)
+          eq28(ariaActionLogs.initiatedBy, employeeId),
+          eq28(ariaActionLogs.targetUserId, employeeId)
         ),
-        sql18`${ariaActionLogs.createdAt} > NOW() - INTERVAL '${sql18.raw(String(days))} days'`
+        sql19`${ariaActionLogs.createdAt} > NOW() - INTERVAL '${sql19.raw(String(days))} days'`
       )).orderBy(desc15(ariaActionLogs.createdAt)).limit(100);
       const summary = {
         totalActions: logs.length,
@@ -46648,9 +46779,9 @@ They'll be notified and can accept the tasks.`;
   });
   app2.get("/api/aria360/reminders", authenticateToken, async (req, res) => {
     try {
-      const reminders = await db.select().from(ariaReminders).where(and24(
-        eq27(ariaReminders.userId, req.user.id),
-        eq27(ariaReminders.status, "pending")
+      const reminders = await db.select().from(ariaReminders).where(and25(
+        eq28(ariaReminders.userId, req.user.id),
+        eq28(ariaReminders.status, "pending")
       )).orderBy(asc(ariaReminders.remindAt)).limit(50);
       res.json(reminders);
     } catch (error) {
@@ -46660,9 +46791,9 @@ They'll be notified and can accept the tasks.`;
   });
   app2.delete("/api/aria360/reminders/:id", authenticateToken, async (req, res) => {
     try {
-      await db.update(ariaReminders).set({ status: "cancelled" }).where(and24(
-        eq27(ariaReminders.id, req.params.id),
-        eq27(ariaReminders.userId, req.user.id)
+      await db.update(ariaReminders).set({ status: "cancelled" }).where(and25(
+        eq28(ariaReminders.id, req.params.id),
+        eq28(ariaReminders.userId, req.user.id)
       ));
       res.json({ success: true });
     } catch (error) {
@@ -47132,15 +47263,15 @@ Waiting for acceptance confirmations.`;
       if (!org || !["pro", "business", "enterprise"].includes(org.plan?.toLowerCase() || "")) {
         return res.status(403).json({ message: "PRO subscription required for ARIA email crafting" });
       }
-      const clientsData = await db.select().from(clients).where(and24(
-        eq27(clients.organizationId, req.user.organizationId),
+      const clientsData = await db.select().from(clients).where(and25(
+        eq28(clients.organizationId, req.user.organizationId),
         inArray7(clients.id, limitedClientIds)
       ));
       if (clientsData.length === 0) {
         return res.status(404).json({ message: "No clients found" });
       }
-      const workboardsData = limitedClientIds.length > 0 ? await db.select().from(workboards).where(and24(
-        eq27(workboards.organizationId, req.user.organizationId),
+      const workboardsData = limitedClientIds.length > 0 ? await db.select().from(workboards).where(and25(
+        eq28(workboards.organizationId, req.user.organizationId),
         inArray7(workboards.crmLeadId, limitedClientIds)
       )) : [];
       const senderUser = await storage.getUser(req.user.id);
@@ -47626,11 +47757,11 @@ ${analysis.suggestedActions.map((action) => `\u2022 ${action}`).join("\n")}
       let externalIssues = [];
       try {
         const existingIssues = await db.select().from(ariaUnifiedIssues3).where(
-          and24(
-            eq27(ariaUnifiedIssues3.organizationId, user.organizationId),
-            eq27(ariaUnifiedIssues3.ownerUserId, user.id),
+          and25(
+            eq28(ariaUnifiedIssues3.organizationId, user.organizationId),
+            eq28(ariaUnifiedIssues3.ownerUserId, user.id),
             // User sees their own issues only
-            eq27(ariaUnifiedIssues3.status, "detected")
+            eq28(ariaUnifiedIssues3.status, "detected")
             // Only open/detected issues
           )
         ).orderBy(desc15(ariaUnifiedIssues3.createdAt)).limit(10);
@@ -47714,10 +47845,10 @@ ${analysis.suggestedActions.map((action) => `\u2022 ${action}`).join("\n")}
         read: messages.read,
         senderName: users.name,
         senderRole: users.role
-      }).from(messages).leftJoin(users, eq27(messages.senderId, users.id)).where(
-        and24(
-          eq27(messages.receiverId, user.id),
-          eq27(messages.messageType, "broadcast"),
+      }).from(messages).leftJoin(users, eq28(messages.senderId, users.id)).where(
+        and25(
+          eq28(messages.receiverId, user.id),
+          eq28(messages.messageType, "broadcast"),
           gte7(messages.createdAt, sevenDaysAgo)
         )
       ).orderBy(desc15(messages.createdAt)).limit(10);
@@ -47732,9 +47863,9 @@ ${analysis.suggestedActions.map((action) => `\u2022 ${action}`).join("\n")}
       const { id } = req.params;
       const user = req.user;
       const result = await db.update(messages).set({ read: true }).where(
-        and24(
-          eq27(messages.id, id),
-          eq27(messages.receiverId, user.id)
+        and25(
+          eq28(messages.id, id),
+          eq28(messages.receiverId, user.id)
         )
       );
       res.json({ success: true });
@@ -47757,9 +47888,9 @@ ${analysis.suggestedActions.map((action) => `\u2022 ${action}`).join("\n")}
       if (isEmployee) {
         console.log(`[ARIA] Employee self-acknowledgment - starting direct conversation with ${user.name}`);
         const employeeTasks = await db.select().from(tasks).where(
-          and24(
-            eq27(tasks.assigneeId, user.id),
-            or15(eq27(tasks.status, "In Progress"), eq27(tasks.status, "Pending"))
+          and25(
+            eq28(tasks.assigneeId, user.id),
+            or15(eq28(tasks.status, "In Progress"), eq28(tasks.status, "Pending"))
           )
         ).limit(5);
         const hasTasks = employeeTasks.length > 0;
@@ -49614,7 +49745,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
     });
     res.end(gif);
     try {
-      await db.execute(sql18`
+      await db.execute(sql19`
         UPDATE email_tracking
         SET open_count    = open_count + 1,
             last_opened_at  = NOW(),
@@ -49712,7 +49843,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       const orgId = req.user.organizationId;
       const [campaignsResult, trackingOverview, trackingByName, dailyVolumeResult] = await Promise.all([
         // Bulk campaigns — source of truth for sent counts
-        db.execute(sql18`
+        db.execute(sql19`
           SELECT
             id,
             COALESCE(campaign_name, subject)  AS campaign_name,
@@ -49727,12 +49858,12 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             updated_at
           FROM crm_email_campaigns
           WHERE organization_id = ${orgId}
-            AND created_at >= NOW() - INTERVAL '${sql18.raw(String(days))} days'
+            AND created_at >= NOW() - INTERVAL '${sql19.raw(String(days))} days'
           ORDER BY created_at DESC
           LIMIT 100
         `),
         // Overall open/bounce totals from email_tracking (all tracked emails)
-        db.execute(sql18`
+        db.execute(sql19`
           SELECT
             COUNT(*)::int                                AS tracked_sent,
             COALESCE(SUM(open_count), 0)::int            AS total_opens,
@@ -49740,10 +49871,10 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
             COUNT(*) FILTER (WHERE bounced = TRUE)::int  AS bounced_count
           FROM email_tracking
           WHERE organization_id = ${orgId}
-            AND created_at >= NOW() - INTERVAL '${sql18.raw(String(days))} days'
+            AND created_at >= NOW() - INTERVAL '${sql19.raw(String(days))} days'
         `),
         // Tracking opens/bounces grouped by campaign name (for campaigns that have tracking)
-        db.execute(sql18`
+        db.execute(sql19`
           SELECT
             campaign_name,
             COUNT(*) FILTER (WHERE open_count > 0)::int AS opened,
@@ -49755,7 +49886,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
           GROUP BY campaign_name
         `),
         // Daily send volume from crm_email_campaigns
-        db.execute(sql18`
+        db.execute(sql19`
           SELECT
             TO_CHAR(DATE(created_at), 'Mon DD') AS date,
             DATE(created_at)                    AS sort_date,
@@ -49820,7 +49951,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.get("/api/crm/email-tracking/:clientEmail", authenticateToken, async (req, res) => {
     try {
       const { clientEmail } = req.params;
-      const stats = await db.execute(sql18`
+      const stats = await db.execute(sql19`
         SELECT
           COUNT(*)::int                                          AS total_sent,
           COALESCE(SUM(open_count), 0)::int                     AS total_opens,
@@ -52562,7 +52693,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (!account) {
         return res.status(404).json({ message: "Telegram not connected" });
       }
-      await db.update(telegramAccounts).set({ notificationPrefs: validatedPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq27(telegramAccounts.id, account.id));
+      await db.update(telegramAccounts).set({ notificationPrefs: validatedPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq28(telegramAccounts.id, account.id));
       res.json({ success: true });
     } catch (error) {
       console.error("Update Telegram preferences error:", error);
@@ -52572,7 +52703,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
   app2.get("/api/notification-preferences", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const profile = await db.select().from(userProfiles).where(eq27(userProfiles.userId, user.id)).limit(1);
+      const profile = await db.select().from(userProfiles).where(eq28(userProfiles.userId, user.id)).limit(1);
       const preferences = profile[0]?.preferences || {};
       res.json({
         deliveryChannel: preferences.notificationDeliveryChannel || "email",
@@ -52593,7 +52724,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (deliveryChannel && !validChannels.includes(deliveryChannel)) {
         return res.status(400).json({ message: "Invalid delivery channel" });
       }
-      const profile = await db.select().from(userProfiles).where(eq27(userProfiles.userId, user.id)).limit(1);
+      const profile = await db.select().from(userProfiles).where(eq28(userProfiles.userId, user.id)).limit(1);
       const currentPrefs = profile[0]?.preferences || {};
       const updatedPrefs = {
         ...currentPrefs,
@@ -52602,7 +52733,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
         ...telegramEnabled !== void 0 && { telegramNotificationsEnabled: telegramEnabled }
       };
       if (profile[0]) {
-        await db.update(userProfiles).set({ preferences: updatedPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq27(userProfiles.userId, user.id));
+        await db.update(userProfiles).set({ preferences: updatedPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq28(userProfiles.userId, user.id));
       } else {
         await db.insert(userProfiles).values({
           userId: user.id,
@@ -52623,7 +52754,7 @@ Provide 3-4 prioritized recommendations. Be specific to THIS situation, not gene
       if (!account) {
         return res.status(404).json({ message: "Telegram not connected" });
       }
-      await db.update(telegramAccounts).set({ status: "disabled", updatedAt: /* @__PURE__ */ new Date() }).where(eq27(telegramAccounts.id, account.id));
+      await db.update(telegramAccounts).set({ status: "disabled", updatedAt: /* @__PURE__ */ new Date() }).where(eq28(telegramAccounts.id, account.id));
       res.json({ success: true });
     } catch (error) {
       console.error("Disconnect Telegram error:", error);
@@ -52679,7 +52810,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/pulse-surveys", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const surveys = await db.select().from(pulseSurveys).where(eq27(pulseSurveys.organizationId, user.organizationId)).orderBy(desc15(pulseSurveys.createdAt));
+      const surveys = await db.select().from(pulseSurveys).where(eq28(pulseSurveys.organizationId, user.organizationId)).orderBy(desc15(pulseSurveys.createdAt));
       res.json(surveys);
     } catch (error) {
       console.error("Get pulse surveys error:", error);
@@ -52712,9 +52843,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (!["Admin", "Branch Manager", "Coordinator"].includes(user.role)) {
         return res.status(403).json({ message: "Insufficient permissions" });
       }
-      const [updatedSurvey] = await db.update(pulseSurveys).set({ ...req.body, updatedAt: /* @__PURE__ */ new Date() }).where(and24(
-        eq27(pulseSurveys.id, id),
-        eq27(pulseSurveys.organizationId, user.organizationId)
+      const [updatedSurvey] = await db.update(pulseSurveys).set({ ...req.body, updatedAt: /* @__PURE__ */ new Date() }).where(and25(
+        eq28(pulseSurveys.id, id),
+        eq28(pulseSurveys.organizationId, user.organizationId)
       )).returning();
       if (!updatedSurvey) {
         return res.status(404).json({ message: "Survey not found" });
@@ -52732,9 +52863,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (!["Admin", "Branch Manager", "Coordinator"].includes(user.role)) {
         return res.status(403).json({ message: "Insufficient permissions" });
       }
-      await db.delete(pulseSurveys).where(and24(
-        eq27(pulseSurveys.id, id),
-        eq27(pulseSurveys.organizationId, user.organizationId)
+      await db.delete(pulseSurveys).where(and25(
+        eq28(pulseSurveys.id, id),
+        eq28(pulseSurveys.organizationId, user.organizationId)
       ));
       res.json({ message: "Survey deleted successfully" });
     } catch (error) {
@@ -52749,7 +52880,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (!["Admin", "Branch Manager", "Coordinator"].includes(user.role)) {
         return res.status(403).json({ message: "Insufficient permissions" });
       }
-      const responses = await db.select().from(surveyResponses).where(eq27(surveyResponses.surveyId, id)).orderBy(desc15(surveyResponses.submittedAt));
+      const responses = await db.select().from(surveyResponses).where(eq28(surveyResponses.surveyId, id)).orderBy(desc15(surveyResponses.submittedAt));
       res.json(responses);
     } catch (error) {
       console.error("Get survey responses error:", error);
@@ -52788,7 +52919,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           name: users.name,
           email: users.email
         }
-      }).from(shoutouts).leftJoin(users, eq27(shoutouts.recipientId, users.id)).where(eq27(shoutouts.organizationId, user.organizationId)).orderBy(desc15(shoutouts.createdAt)).limit(100);
+      }).from(shoutouts).leftJoin(users, eq28(shoutouts.recipientId, users.id)).where(eq28(shoutouts.organizationId, user.organizationId)).orderBy(desc15(shoutouts.createdAt)).limit(100);
       res.json(allShoutouts);
     } catch (error) {
       console.error("Get shoutouts error:", error);
@@ -52819,9 +52950,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { id } = req.params;
-      await db.delete(shoutouts).where(and24(
-        eq27(shoutouts.id, id),
-        eq27(shoutouts.organizationId, user.organizationId)
+      await db.delete(shoutouts).where(and25(
+        eq28(shoutouts.id, id),
+        eq28(shoutouts.organizationId, user.organizationId)
       ));
       res.json({ message: "Shoutout deleted successfully" });
     } catch (error) {
@@ -52838,7 +52969,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           id: users.id,
           name: users.name
         }
-      }).from(scheduledCelebrations).leftJoin(users, eq27(scheduledCelebrations.recipientId, users.id)).where(eq27(scheduledCelebrations.organizationId, user.organizationId)).orderBy(asc(scheduledCelebrations.scheduledDateTime));
+      }).from(scheduledCelebrations).leftJoin(users, eq28(scheduledCelebrations.recipientId, users.id)).where(eq28(scheduledCelebrations.organizationId, user.organizationId)).orderBy(asc(scheduledCelebrations.scheduledDateTime));
       res.json(celebrations);
     } catch (error) {
       console.error("Get scheduled celebrations error:", error);
@@ -52867,9 +52998,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { id } = req.params;
-      await db.delete(scheduledCelebrations).where(and24(
-        eq27(scheduledCelebrations.id, id),
-        eq27(scheduledCelebrations.organizationId, user.organizationId)
+      await db.delete(scheduledCelebrations).where(and25(
+        eq28(scheduledCelebrations.id, id),
+        eq28(scheduledCelebrations.organizationId, user.organizationId)
       ));
       res.json({ message: "Scheduled celebration deleted successfully" });
     } catch (error) {
@@ -53133,18 +53264,18 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const issues = await db.select().from(ariaUnifiedIssues3).where(
-        and24(
-          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and25(
+          eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
             // User's own external issues
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
             // Managers see internal issues (NULL ownerUserId)
           ),
           or15(
-            eq27(ariaUnifiedIssues3.status, "detected"),
-            eq27(ariaUnifiedIssues3.status, "acknowledged"),
-            eq27(ariaUnifiedIssues3.status, "in_progress")
+            eq28(ariaUnifiedIssues3.status, "detected"),
+            eq28(ariaUnifiedIssues3.status, "acknowledged"),
+            eq28(ariaUnifiedIssues3.status, "in_progress")
           )
         )
       ).orderBy(desc15(ariaUnifiedIssues3.detectedAt));
@@ -53176,12 +53307,12 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { autoExecute = true } = req.body;
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const [existingIssue] = await db.select().from(ariaUnifiedIssues3).where(
-        and24(
-          eq27(ariaUnifiedIssues3.id, id),
-          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and25(
+          eq28(ariaUnifiedIssues3.id, id),
+          eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
+            eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
           )
         )
       ).limit(1);
@@ -53232,12 +53363,12 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { actionType } = req.body;
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const [issue] = await db.select().from(ariaUnifiedIssues3).where(
-        and24(
-          eq27(ariaUnifiedIssues3.id, id),
-          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and25(
+          eq28(ariaUnifiedIssues3.id, id),
+          eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
+            eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
           )
         )
       ).limit(1);
@@ -53256,12 +53387,12 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { id } = req.params;
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const [existingIssue] = await db.select().from(ariaUnifiedIssues3).where(
-        and24(
-          eq27(ariaUnifiedIssues3.id, id),
-          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and25(
+          eq28(ariaUnifiedIssues3.id, id),
+          eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
+            eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
           )
         )
       ).limit(1);
@@ -53281,12 +53412,12 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { resolution } = req.body;
       const isManager2 = ["Organization Owner", "Admin", "Branch Manager", "Coordinator"].includes(req.user.role);
       const [existingIssue] = await db.select().from(ariaUnifiedIssues3).where(
-        and24(
-          eq27(ariaUnifiedIssues3.id, id),
-          eq27(ariaUnifiedIssues3.organizationId, req.user.organizationId),
+        and25(
+          eq28(ariaUnifiedIssues3.id, id),
+          eq28(ariaUnifiedIssues3.organizationId, req.user.organizationId),
           or15(
-            eq27(ariaUnifiedIssues3.ownerUserId, req.user.id),
-            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql18`false`
+            eq28(ariaUnifiedIssues3.ownerUserId, req.user.id),
+            isManager2 ? isNull8(ariaUnifiedIssues3.ownerUserId) : sql19`false`
           )
         )
       ).limit(1);
@@ -53334,7 +53465,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   });
   app2.get("/api/aria/stability/history", authenticateToken, async (req, res) => {
     try {
-      const scans = await db.select().from(ariaStabilityScans2).where(eq27(ariaStabilityScans2.organizationId, req.user.organizationId)).orderBy(desc15(ariaStabilityScans2.createdAt)).limit(20);
+      const scans = await db.select().from(ariaStabilityScans2).where(eq28(ariaStabilityScans2.organizationId, req.user.organizationId)).orderBy(desc15(ariaStabilityScans2.createdAt)).limit(20);
       res.json(scans);
     } catch (error) {
       console.error("Failed to fetch scan history:", error);
@@ -53391,9 +53522,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/aria/engagements/active", authenticateToken, async (req, res) => {
     try {
       const engagements = await db.select().from(ariaEmployeeEngagements3).where(
-        and24(
-          eq27(ariaEmployeeEngagements3.organizationId, req.user.organizationId),
-          eq27(ariaEmployeeEngagements3.status, "active")
+        and25(
+          eq28(ariaEmployeeEngagements3.organizationId, req.user.organizationId),
+          eq28(ariaEmployeeEngagements3.status, "active")
         )
       ).orderBy(desc15(ariaEmployeeEngagements3.updatedAt));
       res.json(engagements);
@@ -53414,7 +53545,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/aria/engagements/:id", authenticateToken, async (req, res) => {
     try {
       const { id } = req.params;
-      const [engagement] = await db.select().from(ariaEmployeeEngagements3).where(eq27(ariaEmployeeEngagements3.id, id)).limit(1);
+      const [engagement] = await db.select().from(ariaEmployeeEngagements3).where(eq28(ariaEmployeeEngagements3.id, id)).limit(1);
       if (!engagement) {
         return res.status(404).json({ message: "Engagement not found" });
       }
@@ -53519,9 +53650,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   });
   app2.get("/api/business-email/config", authenticateToken, async (req, res) => {
     try {
-      const config = await db.select().from(businessEmailConfigs).where(and24(
-        eq27(businessEmailConfigs.organizationId, req.user.organizationId),
-        eq27(businessEmailConfigs.userId, req.user.id)
+      const config = await db.select().from(businessEmailConfigs).where(and25(
+        eq28(businessEmailConfigs.organizationId, req.user.organizationId),
+        eq28(businessEmailConfigs.userId, req.user.id)
       )).limit(1);
       if (!config.length) {
         return res.json(null);
@@ -53539,9 +53670,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (!emailAddress || !imapHost || !smtpHost || !username || !password) {
         return res.status(400).json({ message: "Missing required fields" });
       }
-      const existing = await db.select().from(businessEmailConfigs).where(and24(
-        eq27(businessEmailConfigs.organizationId, req.user.organizationId),
-        eq27(businessEmailConfigs.userId, req.user.id)
+      const existing = await db.select().from(businessEmailConfigs).where(and25(
+        eq28(businessEmailConfigs.organizationId, req.user.organizationId),
+        eq28(businessEmailConfigs.userId, req.user.id)
       )).limit(1);
       const parsedSmtpPort = smtpPort || 587;
       if (existing.length > 0) {
@@ -53557,7 +53688,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           username,
           password,
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq27(businessEmailConfigs.id, existing[0].id));
+        }).where(eq28(businessEmailConfigs.id, existing[0].id));
         res.json({ message: "Email configuration updated" });
       } else {
         await db.insert(businessEmailConfigs).values({
@@ -53637,7 +53768,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         return res.status(404).json({ message: "No email configuration found" });
       }
       const result = await emailService.syncInbox(req.body.maxMessages || 50);
-      await db.update(businessEmailConfigs).set({ lastSyncAt: /* @__PURE__ */ new Date(), syncStatus: result.error ? "error" : "synced" }).where(eq27(businessEmailConfigs.organizationId, req.user.organizationId));
+      await db.update(businessEmailConfigs).set({ lastSyncAt: /* @__PURE__ */ new Date(), syncStatus: result.error ? "error" : "synced" }).where(eq28(businessEmailConfigs.organizationId, req.user.organizationId));
       res.json(result);
     } catch (error) {
       console.error("Sync inbox error:", error);
@@ -53655,7 +53786,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         );
         return res.json(messages3);
       }
-      const messages2 = await db.select().from(emailMessages).where(eq27(emailMessages.organizationId, req.user.organizationId)).orderBy(desc15(emailMessages.sentAt)).limit(parseInt(limit) || 50);
+      const messages2 = await db.select().from(emailMessages).where(eq28(emailMessages.organizationId, req.user.organizationId)).orderBy(desc15(emailMessages.sentAt)).limit(parseInt(limit) || 50);
       res.json(messages2);
     } catch (error) {
       console.error("Get email messages error:", error);
@@ -53687,11 +53818,11 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const { category } = req.query;
       const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(req.user.role);
-      const branchCondition = isBranchRestricted && req.user.branchId ? or15(isNull8(ariaKnowledgeBase.branchId), eq27(ariaKnowledgeBase.branchId, req.user.branchId)) : void 0;
-      const baseWhere = and24(
-        eq27(ariaKnowledgeBase.organizationId, req.user.organizationId),
+      const branchCondition = isBranchRestricted && req.user.branchId ? or15(isNull8(ariaKnowledgeBase.branchId), eq28(ariaKnowledgeBase.branchId, req.user.branchId)) : void 0;
+      const baseWhere = and25(
+        eq28(ariaKnowledgeBase.organizationId, req.user.organizationId),
         branchCondition,
-        category && category !== "all" ? eq27(ariaKnowledgeBase.category, category) : void 0
+        category && category !== "all" ? eq28(ariaKnowledgeBase.category, category) : void 0
       );
       const items = await db.select().from(ariaKnowledgeBase).where(baseWhere).orderBy(desc15(ariaKnowledgeBase.createdAt));
       res.json(items);
@@ -53747,9 +53878,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         keywords,
         branchId: BRANCH_FULL_ACCESS.includes(req.user.role) ? branchId || null : req.user.branchId,
         updatedAt: /* @__PURE__ */ new Date()
-      }).where(and24(
-        eq27(ariaKnowledgeBase.id, id),
-        eq27(ariaKnowledgeBase.organizationId, req.user.organizationId)
+      }).where(and25(
+        eq28(ariaKnowledgeBase.id, id),
+        eq28(ariaKnowledgeBase.organizationId, req.user.organizationId)
       )).returning();
       if (!item) {
         return res.status(404).json({ message: "Knowledge base item not found" });
@@ -53766,9 +53897,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         return res.status(403).json({ message: "Only admins can delete knowledge base items" });
       }
       const { id } = req.params;
-      await db.delete(ariaKnowledgeBase).where(and24(
-        eq27(ariaKnowledgeBase.id, id),
-        eq27(ariaKnowledgeBase.organizationId, req.user.organizationId)
+      await db.delete(ariaKnowledgeBase).where(and25(
+        eq28(ariaKnowledgeBase.id, id),
+        eq28(ariaKnowledgeBase.organizationId, req.user.organizationId)
       ));
       res.json({ message: "Knowledge base item deleted" });
     } catch (error) {
@@ -53780,17 +53911,17 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { dealType, stage, assignedUserId, industry } = req.query;
-      let conditions = [eq27(deals.organizationId, user.organizationId)];
-      if (dealType) conditions.push(eq27(deals.dealType, dealType));
-      if (stage) conditions.push(eq27(deals.stage, stage));
-      if (assignedUserId) conditions.push(eq27(deals.assignedUserId, assignedUserId));
-      if (industry) conditions.push(sql18`deals.industry = ${industry}`);
+      let conditions = [eq28(deals.organizationId, user.organizationId)];
+      if (dealType) conditions.push(eq28(deals.dealType, dealType));
+      if (stage) conditions.push(eq28(deals.stage, stage));
+      if (assignedUserId) conditions.push(eq28(deals.assignedUserId, assignedUserId));
+      if (industry) conditions.push(sql19`deals.industry = ${industry}`);
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null) {
         if (scopedIds.length === 0) return res.json([]);
         conditions.push(inArray7(deals.assignedUserId, scopedIds));
       }
-      const items = await db.select().from(deals).where(and24(...conditions)).orderBy(desc15(deals.createdAt));
+      const items = await db.select().from(deals).where(and25(...conditions)).orderBy(desc15(deals.createdAt));
       res.json(items);
     } catch (error) {
       console.error("Get deals error:", error);
@@ -53800,7 +53931,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/deals/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
+      const [deal] = await db.select().from(deals).where(and25(eq28(deals.id, req.params.id), eq28(deals.organizationId, user.organizationId)));
       if (!deal) return res.status(404).json({ message: "Deal not found" });
       res.json(deal);
     } catch (error) {
@@ -53855,7 +53986,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.put("/api/deals/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [existing] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
+      const [existing] = await db.select().from(deals).where(and25(eq28(deals.id, req.params.id), eq28(deals.organizationId, user.organizationId)));
       if (!existing) return res.status(404).json({ message: "Deal not found" });
       const { stage, lostReason, lostNotes, ...updateData } = req.body;
       const updates = { ...updateData, updatedAt: /* @__PURE__ */ new Date() };
@@ -53910,7 +54041,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           notes: lostReason ? `${lostReason}${lostNotes ? ": " + lostNotes : ""}` : null
         });
       }
-      const [deal] = await db.update(deals).set(updates).where(eq27(deals.id, req.params.id)).returning();
+      const [deal] = await db.update(deals).set(updates).where(eq28(deals.id, req.params.id)).returning();
       if (updates.stage && updates.stage !== existing.stage) {
         try {
           const changerName = user.name || user.email || "Someone";
@@ -53950,7 +54081,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/deals/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.delete(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId))).returning();
+      const [deal] = await db.delete(deals).where(and25(eq28(deals.id, req.params.id), eq28(deals.organizationId, user.organizationId))).returning();
       if (!deal) return res.status(404).json({ message: "Deal not found" });
       res.json({ message: "Deal deleted" });
     } catch (error) {
@@ -53961,13 +54092,13 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/deals/:id/car-rental-balance", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
+      const [deal] = await db.select().from(deals).where(and25(eq28(deals.id, req.params.id), eq28(deals.organizationId, user.organizationId)));
       if (!deal) return res.status(404).json({ message: "Deal not found" });
       if (!deal.vehicleId) return res.status(400).json({ message: "Deal has no linked vehicle" });
-      const [vehicle] = await db.select().from(vehicles).where(and24(eq27(vehicles.id, deal.vehicleId), eq27(vehicles.organizationId, user.organizationId)));
+      const [vehicle] = await db.select().from(vehicles).where(and25(eq28(vehicles.id, deal.vehicleId), eq28(vehicles.organizationId, user.organizationId)));
       if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
-      const fines = await db.select().from(vehicleFines).where(and24(eq27(vehicleFines.vehicleId, deal.vehicleId), eq27(vehicleFines.organizationId, user.organizationId))).orderBy(desc15(vehicleFines.createdAt));
-      const payments = await db.select().from(rentalPayments).where(and24(eq27(rentalPayments.dealId, req.params.id), eq27(rentalPayments.organizationId, user.organizationId))).orderBy(desc15(rentalPayments.createdAt));
+      const fines = await db.select().from(vehicleFines).where(and25(eq28(vehicleFines.vehicleId, deal.vehicleId), eq28(vehicleFines.organizationId, user.organizationId))).orderBy(desc15(vehicleFines.createdAt));
+      const payments = await db.select().from(rentalPayments).where(and25(eq28(rentalPayments.dealId, req.params.id), eq28(rentalPayments.organizationId, user.organizationId))).orderBy(desc15(rentalPayments.createdAt));
       res.json({ vehicle, fines, payments });
     } catch (error) {
       console.error("Car rental balance error:", error);
@@ -53977,9 +54108,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/deals/:id/history", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
+      const [deal] = await db.select().from(deals).where(and25(eq28(deals.id, req.params.id), eq28(deals.organizationId, user.organizationId)));
       if (!deal) return res.status(404).json({ message: "Deal not found" });
-      const history = await db.select().from(dealStageHistory).where(eq27(dealStageHistory.dealId, req.params.id)).orderBy(desc15(dealStageHistory.createdAt));
+      const history = await db.select().from(dealStageHistory).where(eq28(dealStageHistory.dealId, req.params.id)).orderBy(desc15(dealStageHistory.createdAt));
       res.json(history);
     } catch (error) {
       console.error("Get deal history error:", error);
@@ -53989,16 +54120,16 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/commissions", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      let commConditions = [eq27(commissions.organizationId, user.organizationId)];
+      let commConditions = [eq28(commissions.organizationId, user.organizationId)];
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null) {
         if (scopedIds.length === 0) return res.json([]);
-        const scopedDeals = await db.select({ id: deals.id }).from(deals).where(and24(eq27(deals.organizationId, user.organizationId), inArray7(deals.assignedUserId, scopedIds)));
+        const scopedDeals = await db.select({ id: deals.id }).from(deals).where(and25(eq28(deals.organizationId, user.organizationId), inArray7(deals.assignedUserId, scopedIds)));
         const scopedDealIds = scopedDeals.map((d) => d.id);
         if (scopedDealIds.length === 0) return res.json([]);
         commConditions.push(inArray7(commissions.dealId, scopedDealIds));
       }
-      const items = await db.select().from(commissions).where(and24(...commConditions)).orderBy(desc15(commissions.createdAt));
+      const items = await db.select().from(commissions).where(and25(...commConditions)).orderBy(desc15(commissions.createdAt));
       res.json(items);
     } catch (error) {
       console.error("Get commissions error:", error);
@@ -54051,7 +54182,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/external-agents", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const items = await db.select().from(externalAgents).where(eq27(externalAgents.organizationId, user.organizationId)).orderBy(asc(externalAgents.name));
+      const items = await db.select().from(externalAgents).where(eq28(externalAgents.organizationId, user.organizationId)).orderBy(asc(externalAgents.name));
       res.json(items);
     } catch (error) {
       console.error("Get external agents error:", error);
@@ -54083,7 +54214,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { id: _id, organizationId: _org, createdAt: _c, ...data } = req.body;
       if (data.name !== void 0 && !data.name?.trim()) return res.status(400).json({ message: "Name is required" });
       data.updatedAt = /* @__PURE__ */ new Date();
-      const [agent] = await db.update(externalAgents).set(data).where(and24(eq27(externalAgents.id, req.params.id), eq27(externalAgents.organizationId, user.organizationId))).returning();
+      const [agent] = await db.update(externalAgents).set(data).where(and25(eq28(externalAgents.id, req.params.id), eq28(externalAgents.organizationId, user.organizationId))).returning();
       if (!agent) return res.status(404).json({ message: "External agent not found" });
       res.json(agent);
     } catch (error) {
@@ -54094,7 +54225,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/external-agents/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.delete(externalAgents).where(and24(eq27(externalAgents.id, req.params.id), eq27(externalAgents.organizationId, user.organizationId)));
+      await db.delete(externalAgents).where(and25(eq28(externalAgents.id, req.params.id), eq28(externalAgents.organizationId, user.organizationId)));
       res.json({ success: true });
     } catch (error) {
       console.error("Delete external agent error:", error);
@@ -54122,7 +54253,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         updateData.paymentDate = null;
       }
       updateData.updatedAt = /* @__PURE__ */ new Date();
-      const [commission] = await db.update(commissions).set(updateData).where(and24(eq27(commissions.id, req.params.id), eq27(commissions.organizationId, user.organizationId))).returning();
+      const [commission] = await db.update(commissions).set(updateData).where(and25(eq28(commissions.id, req.params.id), eq28(commissions.organizationId, user.organizationId))).returning();
       if (!commission) return res.status(404).json({ message: "Commission not found" });
       res.json(commission);
     } catch (error) {
@@ -54133,16 +54264,16 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/commissions/summary", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      let summaryConditions = [eq27(commissions.organizationId, user.organizationId)];
+      let summaryConditions = [eq28(commissions.organizationId, user.organizationId)];
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null && scopedIds.length > 0) {
-        const scopedDeals = await db.select({ id: deals.id }).from(deals).where(and24(eq27(deals.organizationId, user.organizationId), inArray7(deals.assignedUserId, scopedIds)));
+        const scopedDeals = await db.select({ id: deals.id }).from(deals).where(and25(eq28(deals.organizationId, user.organizationId), inArray7(deals.assignedUserId, scopedIds)));
         const scopedDealIds = scopedDeals.map((d) => d.id);
         if (scopedDealIds.length > 0) summaryConditions.push(inArray7(commissions.dealId, scopedDealIds));
       } else if (scopedIds !== null && scopedIds.length === 0) {
         return res.json({ totalExpected: 0, totalInvoiced: 0, totalPaid: 0, count: 0 });
       }
-      const allCommissions = await db.select().from(commissions).where(and24(...summaryConditions));
+      const allCommissions = await db.select().from(commissions).where(and25(...summaryConditions));
       const summary = {
         totalExpected: 0,
         totalInvoiced: 0,
@@ -54164,10 +54295,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/leads/:id/matches", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [lead] = await db.select().from(leads).where(and24(eq27(leads.id, req.params.id), eq27(leads.organizationId, user.organizationId)));
+      const [lead] = await db.select().from(leads).where(and25(eq28(leads.id, req.params.id), eq28(leads.organizationId, user.organizationId)));
       if (!lead) return res.status(404).json({ message: "Lead not found" });
-      const [client] = await db.select().from(clients).where(eq27(clients.id, lead.clientId));
-      const properties = await db.select().from(inventory).where(eq27(inventory.organizationId, user.organizationId));
+      const [client] = await db.select().from(clients).where(eq28(clients.id, lead.clientId));
+      const properties = await db.select().from(inventory).where(eq28(inventory.organizationId, user.organizationId));
       const budget = parseFloat(lead.budget || client?.value || "0");
       const area = lead.areaPreference || "";
       const beds = lead.bedsRequired;
@@ -54199,15 +54330,15 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/deals/:id/matches", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [deal] = await db.select().from(deals).where(and24(eq27(deals.id, req.params.id), eq27(deals.organizationId, user.organizationId)));
+      const [deal] = await db.select().from(deals).where(and25(eq28(deals.id, req.params.id), eq28(deals.organizationId, user.organizationId)));
       if (!deal) return res.status(404).json({ message: "Deal not found" });
       let lead = null;
       if (deal.leadId) {
-        const [l] = await db.select().from(leads).where(eq27(leads.id, deal.leadId));
+        const [l] = await db.select().from(leads).where(eq28(leads.id, deal.leadId));
         lead = l;
       }
-      const [client] = await db.select().from(clients).where(eq27(clients.id, deal.clientId));
-      const properties = await db.select().from(inventory).where(eq27(inventory.organizationId, user.organizationId));
+      const [client] = await db.select().from(clients).where(eq28(clients.id, deal.clientId));
+      const properties = await db.select().from(inventory).where(eq28(inventory.organizationId, user.organizationId));
       const budget = parseFloat(deal.dealValue || lead?.budget || client?.value || "0");
       const area = lead?.areaPreference || "";
       const beds = lead?.bedsRequired;
@@ -54248,7 +54379,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/inventory-sources", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const sources = await db.select().from(inventorySources).where(eq27(inventorySources.organizationId, user.organizationId)).orderBy(desc15(inventorySources.createdAt));
+      const sources = await db.select().from(inventorySources).where(eq28(inventorySources.organizationId, user.organizationId)).orderBy(desc15(inventorySources.createdAt));
       res.json(sources);
     } catch (error) {
       console.error("Get inventory sources error:", error);
@@ -54280,9 +54411,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { name, url, type, logoUrl, scrapeConfig, scrapeIntervalHours, isActive } = req.body;
-      const [source] = await db.update(inventorySources).set({ name, url, type, logoUrl, scrapeConfig, scrapeIntervalHours, isActive, updatedAt: /* @__PURE__ */ new Date() }).where(and24(
-        eq27(inventorySources.id, req.params.id),
-        eq27(inventorySources.organizationId, user.organizationId)
+      const [source] = await db.update(inventorySources).set({ name, url, type, logoUrl, scrapeConfig, scrapeIntervalHours, isActive, updatedAt: /* @__PURE__ */ new Date() }).where(and25(
+        eq28(inventorySources.id, req.params.id),
+        eq28(inventorySources.organizationId, user.organizationId)
       )).returning();
       if (!source) return res.status(404).json({ message: "Source not found" });
       res.json(source);
@@ -54294,13 +54425,13 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/inventory-sources/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.update(inventory).set({ sourceId: null }).where(and24(
-        eq27(inventory.organizationId, user.organizationId),
-        eq27(inventory.sourceId, req.params.id)
+      await db.update(inventory).set({ sourceId: null }).where(and25(
+        eq28(inventory.organizationId, user.organizationId),
+        eq28(inventory.sourceId, req.params.id)
       ));
-      const [source] = await db.delete(inventorySources).where(and24(
-        eq27(inventorySources.id, req.params.id),
-        eq27(inventorySources.organizationId, user.organizationId)
+      const [source] = await db.delete(inventorySources).where(and25(
+        eq28(inventorySources.id, req.params.id),
+        eq28(inventorySources.organizationId, user.organizationId)
       )).returning();
       if (!source) return res.status(404).json({ message: "Source not found" });
       res.json({ message: "Source deleted" });
@@ -54312,9 +54443,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.post("/api/inventory-sources/:id/scrape", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [source] = await db.select().from(inventorySources).where(and24(
-        eq27(inventorySources.id, req.params.id),
-        eq27(inventorySources.organizationId, user.organizationId)
+      const [source] = await db.select().from(inventorySources).where(and25(
+        eq28(inventorySources.id, req.params.id),
+        eq28(inventorySources.organizationId, user.organizationId)
       ));
       if (!source) return res.status(404).json({ message: "Source not found" });
       let scraperResult;
@@ -54335,17 +54466,17 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         return res.status(503).json({ message: "Scraper service is unavailable" });
       }
       if (!scraperResult?.success || !scraperResult?.listings?.length) {
-        await db.update(inventorySources).set({ lastError: scraperResult?.errors?.join("; ") || "No listings found", updatedAt: /* @__PURE__ */ new Date() }).where(eq27(inventorySources.id, source.id));
+        await db.update(inventorySources).set({ lastError: scraperResult?.errors?.join("; ") || "No listings found", updatedAt: /* @__PURE__ */ new Date() }).where(eq28(inventorySources.id, source.id));
         return res.json({ message: "Scrape completed but no listings found", listings: 0 });
       }
       let upsertCount = 0;
       for (const listing of scraperResult.listings) {
-        const existingCheck = listing.external_id ? await db.select({ id: inventory.id }).from(inventory).where(and24(
-          eq27(inventory.organizationId, user.organizationId),
-          eq27(inventory.externalId, listing.external_id)
-        )).limit(1) : listing.source_url ? await db.select({ id: inventory.id }).from(inventory).where(and24(
-          eq27(inventory.organizationId, user.organizationId),
-          eq27(inventory.sourceUrl, listing.source_url)
+        const existingCheck = listing.external_id ? await db.select({ id: inventory.id }).from(inventory).where(and25(
+          eq28(inventory.organizationId, user.organizationId),
+          eq28(inventory.externalId, listing.external_id)
+        )).limit(1) : listing.source_url ? await db.select({ id: inventory.id }).from(inventory).where(and25(
+          eq28(inventory.organizationId, user.organizationId),
+          eq28(inventory.sourceUrl, listing.source_url)
         )).limit(1) : [];
         const propertyData = {
           title: listing.title || "Untitled Property",
@@ -54374,7 +54505,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           updatedAt: /* @__PURE__ */ new Date()
         };
         if (existingCheck.length > 0) {
-          await db.update(inventory).set(propertyData).where(eq27(inventory.id, existingCheck[0].id));
+          await db.update(inventory).set(propertyData).where(eq28(inventory.id, existingCheck[0].id));
         } else {
           propertyData.createdByUserId = user.id;
           await db.insert(inventory).values(propertyData);
@@ -54386,7 +54517,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         scrapedCount: upsertCount,
         lastError: null,
         updatedAt: /* @__PURE__ */ new Date()
-      }).where(eq27(inventorySources.id, source.id));
+      }).where(eq28(inventorySources.id, source.id));
       res.json({ message: `Scraped ${upsertCount} listings from ${source.name}`, listings: upsertCount });
     } catch (error) {
       console.error("Inventory scrape error:", error);
@@ -54397,7 +54528,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(user.role);
-      const branchCond = isBranchRestricted && user.branchId ? or15(isNull8(inventory.branchId), eq27(inventory.branchId, user.branchId)) : void 0;
+      const branchCond = isBranchRestricted && user.branchId ? or15(isNull8(inventory.branchId), eq28(inventory.branchId, user.branchId)) : void 0;
       const items = await db.select({
         id: inventory.id,
         organizationId: inventory.organizationId,
@@ -54441,7 +54572,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         clientPhone: clients.phone,
         salesRepName: users.name,
         salesRepEmail: users.email
-      }).from(inventory).leftJoin(clients, eq27(inventory.clientId, clients.id)).leftJoin(users, eq27(inventory.assignedUserId, users.id)).where(and24(eq27(inventory.organizationId, user.organizationId), branchCond)).orderBy(desc15(inventory.createdAt));
+      }).from(inventory).leftJoin(clients, eq28(inventory.clientId, clients.id)).leftJoin(users, eq28(inventory.assignedUserId, users.id)).where(and25(eq28(inventory.organizationId, user.organizationId), branchCond)).orderBy(desc15(inventory.createdAt));
       res.json(items);
     } catch (error) {
       console.error("Get inventory error:", error);
@@ -54451,9 +54582,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/inventory/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.select().from(inventory).where(and24(
-        eq27(inventory.id, req.params.id),
-        eq27(inventory.organizationId, user.organizationId)
+      const [item] = await db.select().from(inventory).where(and25(
+        eq28(inventory.id, req.params.id),
+        eq28(inventory.organizationId, user.organizationId)
       ));
       if (!item) return res.status(404).json({ message: "Property not found" });
       res.json(item);
@@ -54480,9 +54611,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { id, organizationId: organizationId2, createdAt, ...updateData } = req.body;
-      const [item] = await db.update(inventory).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and24(
-        eq27(inventory.id, req.params.id),
-        eq27(inventory.organizationId, user.organizationId)
+      const [item] = await db.update(inventory).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and25(
+        eq28(inventory.id, req.params.id),
+        eq28(inventory.organizationId, user.organizationId)
       )).returning();
       if (!item) return res.status(404).json({ message: "Property not found" });
       const resolvedClientId = item.clientId;
@@ -54496,10 +54627,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           };
           const dealType = dealTypeMap[listingCat] || "rental";
           const activeStage = dealType === "rental" ? "tenancy_contract_signed" : "offer_made";
-          const existingPropertyDeals = await db.select({ id: deals.id, stage: deals.stage }).from(deals).where(and24(
-            eq27(deals.organizationId, user.organizationId),
-            eq27(deals.propertyId, item.id),
-            sql18`deals.industry = 'real_estate'`
+          const existingPropertyDeals = await db.select({ id: deals.id, stage: deals.stage }).from(deals).where(and25(
+            eq28(deals.organizationId, user.organizationId),
+            eq28(deals.propertyId, item.id),
+            sql19`deals.industry = 'real_estate'`
           ));
           const hasDuplicate = existingPropertyDeals.some(
             (d) => !["closed_won", "closed_lost", "closed"].includes(d.stage)
@@ -54569,7 +54700,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         vehiclePlate: vehicles.plateNumber,
         propertyTitle: inventory.title,
         propertyArea: inventory.area
-      }).from(maintenanceTickets).leftJoin(clients, eq27(maintenanceTickets.clientId, clients.id)).leftJoin(users, eq27(maintenanceTickets.assignedUserId, users.id)).leftJoin(vehicles, eq27(maintenanceTickets.vehicleId, vehicles.id)).leftJoin(inventory, eq27(maintenanceTickets.propertyId, inventory.id)).where(eq27(maintenanceTickets.organizationId, user.organizationId)).orderBy(desc15(maintenanceTickets.createdAt));
+      }).from(maintenanceTickets).leftJoin(clients, eq28(maintenanceTickets.clientId, clients.id)).leftJoin(users, eq28(maintenanceTickets.assignedUserId, users.id)).leftJoin(vehicles, eq28(maintenanceTickets.vehicleId, vehicles.id)).leftJoin(inventory, eq28(maintenanceTickets.propertyId, inventory.id)).where(eq28(maintenanceTickets.organizationId, user.organizationId)).orderBy(desc15(maintenanceTickets.createdAt));
       res.json(tickets);
     } catch (error) {
       console.error("Get maintenance tickets error:", error);
@@ -54585,9 +54716,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         createdByUserId: user.id
       }).returning();
       try {
-        const branchManagers = await db.select({ id: users.id, branchId: users.branchId }).from(users).where(and24(
-          eq27(users.organizationId, user.organizationId),
-          eq27(users.role, "Branch Manager")
+        const branchManagers = await db.select({ id: users.id, branchId: users.branchId }).from(users).where(and25(
+          eq28(users.organizationId, user.organizationId),
+          eq28(users.role, "Branch Manager")
         ));
         for (const manager of branchManagers) {
           notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
@@ -54613,8 +54744,8 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { id, organizationId: organizationId2, createdAt, ...updateData } = req.body;
-      const [existing] = await db.select().from(maintenanceTickets).where(and24(eq27(maintenanceTickets.id, req.params.id), eq27(maintenanceTickets.organizationId, user.organizationId)));
-      const [ticket] = await db.update(maintenanceTickets).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and24(eq27(maintenanceTickets.id, req.params.id), eq27(maintenanceTickets.organizationId, user.organizationId))).returning();
+      const [existing] = await db.select().from(maintenanceTickets).where(and25(eq28(maintenanceTickets.id, req.params.id), eq28(maintenanceTickets.organizationId, user.organizationId)));
+      const [ticket] = await db.update(maintenanceTickets).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and25(eq28(maintenanceTickets.id, req.params.id), eq28(maintenanceTickets.organizationId, user.organizationId))).returning();
       if (!ticket) return res.status(404).json({ message: "Ticket not found" });
       try {
         const newAssigned = updateData.assignedUserId;
@@ -54650,7 +54781,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/maintenance-tickets/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.delete(maintenanceTickets).where(and24(eq27(maintenanceTickets.id, req.params.id), eq27(maintenanceTickets.organizationId, user.organizationId)));
+      await db.delete(maintenanceTickets).where(and25(eq28(maintenanceTickets.id, req.params.id), eq28(maintenanceTickets.organizationId, user.organizationId)));
       res.json({ message: "Ticket deleted" });
     } catch (error) {
       console.error("Delete maintenance ticket error:", error);
@@ -54661,9 +54792,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { dealId, vehicleId: qVehicleId } = req.query;
-      const conditions = [eq27(rentalPayments.organizationId, user.organizationId)];
-      if (dealId) conditions.push(eq27(rentalPayments.dealId, dealId));
-      if (qVehicleId) conditions.push(eq27(rentalPayments.vehicleId, qVehicleId));
+      const conditions = [eq28(rentalPayments.organizationId, user.organizationId)];
+      if (dealId) conditions.push(eq28(rentalPayments.dealId, dealId));
+      if (qVehicleId) conditions.push(eq28(rentalPayments.vehicleId, qVehicleId));
       const rows = await db.select({
         id: rentalPayments.id,
         vehicleId: rentalPayments.vehicleId,
@@ -54683,7 +54814,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         vehiclePlate: vehicles.plateNumber,
         clientName: clients.name,
         clientPhone: clients.phone
-      }).from(rentalPayments).leftJoin(vehicles, eq27(rentalPayments.vehicleId, vehicles.id)).leftJoin(clients, eq27(rentalPayments.clientId, clients.id)).where(and24(...conditions)).orderBy(desc15(rentalPayments.dueDate));
+      }).from(rentalPayments).leftJoin(vehicles, eq28(rentalPayments.vehicleId, vehicles.id)).leftJoin(clients, eq28(rentalPayments.clientId, clients.id)).where(and25(...conditions)).orderBy(desc15(rentalPayments.dueDate));
       res.json(rows);
     } catch (error) {
       console.error("Fetch rental payments error:", error);
@@ -54707,7 +54838,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { id, organizationId: organizationId2, createdAt, ...updateData } = req.body;
-      const [payment] = await db.update(rentalPayments).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and24(eq27(rentalPayments.id, req.params.id), eq27(rentalPayments.organizationId, user.organizationId))).returning();
+      const [payment] = await db.update(rentalPayments).set({ ...updateData, updatedAt: /* @__PURE__ */ new Date() }).where(and25(eq28(rentalPayments.id, req.params.id), eq28(rentalPayments.organizationId, user.organizationId))).returning();
       if (!payment) return res.status(404).json({ message: "Payment not found" });
       res.json(payment);
     } catch (error) {
@@ -54718,7 +54849,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/rental-payments/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.delete(rentalPayments).where(and24(eq27(rentalPayments.id, req.params.id), eq27(rentalPayments.organizationId, user.organizationId)));
+      await db.delete(rentalPayments).where(and25(eq28(rentalPayments.id, req.params.id), eq28(rentalPayments.organizationId, user.organizationId)));
       res.json({ message: "Payment deleted" });
     } catch (error) {
       console.error("Delete rental payment error:", error);
@@ -54728,9 +54859,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/inventory/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.delete(inventory).where(and24(
-        eq27(inventory.id, req.params.id),
-        eq27(inventory.organizationId, user.organizationId)
+      const [item] = await db.delete(inventory).where(and25(
+        eq28(inventory.id, req.params.id),
+        eq28(inventory.organizationId, user.organizationId)
       )).returning();
       if (!item) return res.status(404).json({ message: "Property not found" });
       res.json({ message: "Property deleted" });
@@ -54742,17 +54873,17 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/expenses", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      let expConditions = [eq27(expenses.organizationId, user.organizationId)];
+      let expConditions = [eq28(expenses.organizationId, user.organizationId)];
       const scopedIds = await getBranchScopedUserIds(user);
       if (scopedIds !== null) {
         if (scopedIds.length === 0) return res.json([]);
         if (user.role === "Branch Manager" && user.branchId) {
-          expConditions.push(eq27(expenses.branchId, user.branchId));
+          expConditions.push(eq28(expenses.branchId, user.branchId));
         } else {
           expConditions.push(inArray7(expenses.createdByUserId, scopedIds));
         }
       }
-      const items = await db.select().from(expenses).where(and24(...expConditions)).orderBy(desc15(expenses.date));
+      const items = await db.select().from(expenses).where(and25(...expConditions)).orderBy(desc15(expenses.date));
       res.json(items);
     } catch (error) {
       console.error("Get expenses error:", error);
@@ -54799,7 +54930,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (receiptUrl !== void 0) updateData.receiptUrl = receiptUrl;
       if (notes !== void 0) updateData.notes = notes;
       if (branchId !== void 0) updateData.branchId = branchId;
-      const [item] = await db.update(expenses).set(updateData).where(and24(eq27(expenses.id, req.params.id), eq27(expenses.organizationId, user.organizationId))).returning();
+      const [item] = await db.update(expenses).set(updateData).where(and25(eq28(expenses.id, req.params.id), eq28(expenses.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Expense not found" });
       res.json(item);
     } catch (error) {
@@ -54810,7 +54941,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/expenses/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.delete(expenses).where(and24(eq27(expenses.id, req.params.id), eq27(expenses.organizationId, user.organizationId))).returning();
+      const [item] = await db.delete(expenses).where(and25(eq28(expenses.id, req.params.id), eq28(expenses.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Expense not found" });
       res.json({ message: "Expense deleted" });
     } catch (error) {
@@ -54844,7 +54975,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         createdByUserId: documents.createdByUserId,
         createdAt: documents.createdAt,
         updatedAt: documents.updatedAt
-      }).from(documents).where(eq27(documents.organizationId, user.organizationId)).orderBy(desc15(documents.createdAt));
+      }).from(documents).where(eq28(documents.organizationId, user.organizationId)).orderBy(desc15(documents.createdAt));
       res.json(rows);
     } catch (err) {
       console.error("GET /api/documents error:", err);
@@ -54858,9 +54989,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const prefix = docType === "quotation" ? "QUO" : docType === "invoice" ? "INV" : "MAIN";
       const year = (/* @__PURE__ */ new Date()).getFullYear();
       const existing = await db.select({ documentNumber: documents.documentNumber }).from(documents).where(
-        and24(
-          eq27(documents.organizationId, user.organizationId),
-          eq27(documents.documentType, docType)
+        and25(
+          eq28(documents.organizationId, user.organizationId),
+          eq28(documents.documentType, docType)
         )
       );
       const nums = existing.map((r) => {
@@ -54877,7 +55008,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/documents/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [doc] = await db.select().from(documents).where(and24(eq27(documents.id, req.params.id), eq27(documents.organizationId, user.organizationId)));
+      const [doc] = await db.select().from(documents).where(and25(eq28(documents.id, req.params.id), eq28(documents.organizationId, user.organizationId)));
       if (!doc) return res.status(404).json({ message: "Document not found" });
       res.json(doc);
     } catch (err) {
@@ -54913,7 +55044,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         validUntil: body.validUntil ? new Date(body.validUntil) : null,
         dueDate: body.dueDate ? new Date(body.dueDate) : null
       };
-      const [doc] = await db.update(documents).set(data).where(and24(eq27(documents.id, req.params.id), eq27(documents.organizationId, user.organizationId))).returning();
+      const [doc] = await db.update(documents).set(data).where(and25(eq28(documents.id, req.params.id), eq28(documents.organizationId, user.organizationId))).returning();
       if (!doc) return res.status(404).json({ message: "Document not found" });
       res.json(doc);
     } catch (err) {
@@ -54924,7 +55055,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/documents/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      await db.delete(documents).where(and24(eq27(documents.id, req.params.id), eq27(documents.organizationId, user.organizationId)));
+      await db.delete(documents).where(and25(eq28(documents.id, req.params.id), eq28(documents.organizationId, user.organizationId)));
       res.json({ message: "Document deleted" });
     } catch (err) {
       console.error("DELETE /api/documents/:id error:", err);
@@ -54934,7 +55065,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.post("/api/documents/:id/send", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [doc] = await db.select().from(documents).where(and24(eq27(documents.id, req.params.id), eq27(documents.organizationId, user.organizationId)));
+      const [doc] = await db.select().from(documents).where(and25(eq28(documents.id, req.params.id), eq28(documents.organizationId, user.organizationId)));
       if (!doc) return res.status(404).json({ message: "Document not found" });
       const { toEmail, toName, emailBody, htmlContent } = req.body;
       if (!toEmail) return res.status(400).json({ message: "Recipient email is required" });
@@ -54956,7 +55087,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         html
       });
       if (!sent) return res.status(500).json({ message: "Failed to send email \u2014 check Mailgun config" });
-      await db.update(documents).set({ status: "sent", sentAt: /* @__PURE__ */ new Date(), updatedAt: /* @__PURE__ */ new Date() }).where(eq27(documents.id, doc.id));
+      await db.update(documents).set({ status: "sent", sentAt: /* @__PURE__ */ new Date(), updatedAt: /* @__PURE__ */ new Date() }).where(eq28(documents.id, doc.id));
       res.json({ message: "Document sent successfully" });
     } catch (err) {
       console.error("POST /api/documents/:id/send error:", err);
@@ -54967,7 +55098,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const isBranchRestricted = !BRANCH_FULL_ACCESS.includes(user.role);
-      const vehicleBranchCond = isBranchRestricted && user.branchId ? or15(isNull8(vehicles.branchId), eq27(vehicles.branchId, user.branchId)) : void 0;
+      const vehicleBranchCond = isBranchRestricted && user.branchId ? or15(isNull8(vehicles.branchId), eq28(vehicles.branchId, user.branchId)) : void 0;
       const items = await db.select({
         id: vehicles.id,
         organizationId: vehicles.organizationId,
@@ -55004,7 +55135,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         clientPhone: clients.phone,
         salesRepName: users.name,
         salesRepEmail: users.email
-      }).from(vehicles).leftJoin(clients, eq27(vehicles.clientId, clients.id)).leftJoin(users, eq27(vehicles.assignedUserId, users.id)).where(and24(eq27(vehicles.organizationId, user.organizationId), vehicleBranchCond)).orderBy(asc(vehicles.make), asc(vehicles.model));
+      }).from(vehicles).leftJoin(clients, eq28(vehicles.clientId, clients.id)).leftJoin(users, eq28(vehicles.assignedUserId, users.id)).where(and25(eq28(vehicles.organizationId, user.organizationId), vehicleBranchCond)).orderBy(asc(vehicles.make), asc(vehicles.model));
       res.json(items);
     } catch (error) {
       console.error("Get vehicles error:", error);
@@ -55014,7 +55145,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/vehicles/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.select().from(vehicles).where(and24(eq27(vehicles.id, req.params.id), eq27(vehicles.organizationId, user.organizationId)));
+      const [item] = await db.select().from(vehicles).where(and25(eq28(vehicles.id, req.params.id), eq28(vehicles.organizationId, user.organizationId)));
       if (!item) return res.status(404).json({ message: "Vehicle not found" });
       res.json(item);
     } catch (error) {
@@ -55066,7 +55197,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const { make, model, year, color, plateNumber, chassisNumber, category, status, dailyRate, weeklyRate, monthlyRate, mileage, fuelType, transmission, seats, mulkiyaExpiry, insuranceExpiry, insuranceCompany, salikTag, notes, currentRenterName, currentRenterPhone, rentalStartDate, rentalEndDate, clientId, assignedUserId, securityDeposit, rentalAmount, rentalType, mileageLimit, mileageStart, mileageReturn } = req.body;
-      const [existing] = await db.select().from(vehicles).where(and24(eq27(vehicles.id, req.params.id), eq27(vehicles.organizationId, user.organizationId)));
+      const [existing] = await db.select().from(vehicles).where(and25(eq28(vehicles.id, req.params.id), eq28(vehicles.organizationId, user.organizationId)));
       const updates = { updatedAt: /* @__PURE__ */ new Date() };
       if (make !== void 0) updates.make = make;
       if (model !== void 0) updates.model = model;
@@ -55100,7 +55231,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (mileageLimit !== void 0) updates.mileageLimit = mileageLimit ? parseInt(mileageLimit) : null;
       if (mileageStart !== void 0) updates.mileageStart = mileageStart ? parseInt(mileageStart) : null;
       if (mileageReturn !== void 0) updates.mileageReturn = mileageReturn ? parseInt(mileageReturn) : null;
-      const [item] = await db.update(vehicles).set(updates).where(and24(eq27(vehicles.id, req.params.id), eq27(vehicles.organizationId, user.organizationId))).returning();
+      const [item] = await db.update(vehicles).set(updates).where(and25(eq28(vehicles.id, req.params.id), eq28(vehicles.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Vehicle not found" });
       let autoDealId = null;
       if (item.status === "rented") {
@@ -55113,10 +55244,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
           const dealTitle = resolvedClientIdForDeal ? `${vehicleName} \u2014 ${rentalTypeLabel}` : renterName ? `${vehicleName} \u2014 ${rentalTypeLabel} (${renterName})` : `${vehicleName} \u2014 ${rentalTypeLabel}`;
           const activeStage = resolvedRentalType === "long_term_lease" ? "active_lease" : "active_rental";
           const activeDealTypes = ["daily_rental", "monthly_rental", "long_term_lease"];
-          const existingVehicleDeals = await db.select({ id: deals.id, title: deals.title, stage: deals.stage }).from(deals).where(and24(
-            eq27(deals.organizationId, user.organizationId),
+          const existingVehicleDeals = await db.select({ id: deals.id, title: deals.title, stage: deals.stage }).from(deals).where(and25(
+            eq28(deals.organizationId, user.organizationId),
             inArray7(deals.dealType, activeDealTypes),
-            sql18`deals.industry = 'car_rental'`
+            sql19`deals.industry = 'car_rental'`
           ));
           const existingDeal = existingVehicleDeals.find(
             (d) => d.title?.includes(item.plateNumber) && !["closed_won", "closed_lost"].includes(d.stage)
@@ -55153,7 +55284,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/vehicles/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.delete(vehicles).where(and24(eq27(vehicles.id, req.params.id), eq27(vehicles.organizationId, user.organizationId))).returning();
+      const [item] = await db.delete(vehicles).where(and25(eq28(vehicles.id, req.params.id), eq28(vehicles.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Vehicle not found" });
       res.json({ message: "Vehicle deleted" });
     } catch (error) {
@@ -55164,7 +55295,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/vehicles/:id/fines", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const items = await db.select().from(vehicleFines).where(and24(eq27(vehicleFines.vehicleId, req.params.id), eq27(vehicleFines.organizationId, user.organizationId))).orderBy(desc15(vehicleFines.createdAt));
+      const items = await db.select().from(vehicleFines).where(and25(eq28(vehicleFines.vehicleId, req.params.id), eq28(vehicleFines.organizationId, user.organizationId))).orderBy(desc15(vehicleFines.createdAt));
       res.json(items);
     } catch (error) {
       console.error("Get vehicle fines error:", error);
@@ -55200,7 +55331,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (status !== void 0) updates.status = status;
       if (paidDate !== void 0) updates.paidDate = paidDate ? new Date(paidDate) : null;
       if (notes !== void 0) updates.notes = notes;
-      const [item] = await db.update(vehicleFines).set(updates).where(and24(eq27(vehicleFines.id, req.params.id), eq27(vehicleFines.organizationId, user.organizationId))).returning();
+      const [item] = await db.update(vehicleFines).set(updates).where(and25(eq28(vehicleFines.id, req.params.id), eq28(vehicleFines.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Fine not found" });
       res.json(item);
     } catch (error) {
@@ -55227,8 +55358,8 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const role = user.role;
-      const allOrgRequests = await db.select().from(timeOffRequests).where(eq27(timeOffRequests.organizationId, user.organizationId)).orderBy(desc15(timeOffRequests.createdAt));
-      const orgUsers = await db.select({ id: users.id, role: users.role }).from(users).where(eq27(users.organizationId, user.organizationId));
+      const allOrgRequests = await db.select().from(timeOffRequests).where(eq28(timeOffRequests.organizationId, user.organizationId)).orderBy(desc15(timeOffRequests.createdAt));
+      const orgUsers = await db.select({ id: users.id, role: users.role }).from(users).where(eq28(users.organizationId, user.organizationId));
       const userRoleMap = {};
       orgUsers.forEach((u) => {
         userRoleMap[u.id] = u.role;
@@ -55268,10 +55399,10 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       try {
         const approverRole = getLeaveApproverRole(user.role);
         const approvers = await db.select().from(users).where(
-          and24(
-            eq27(users.organizationId, user.organizationId),
-            eq27(users.role, approverRole),
-            eq27(users.isActive, true)
+          and25(
+            eq28(users.organizationId, user.organizationId),
+            eq28(users.role, approverRole),
+            eq28(users.isActive, true)
           )
         );
         const leaveTypeLabel = type.charAt(0).toUpperCase() + type.slice(1);
@@ -55301,9 +55432,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const approver = req.user;
       const { status, rejectionReason } = req.body;
       if (!["approved", "rejected", "cancelled"].includes(status)) return res.status(400).json({ message: "Invalid status" });
-      const [existing] = await db.select().from(timeOffRequests).where(and24(eq27(timeOffRequests.id, req.params.id), eq27(timeOffRequests.organizationId, approver.organizationId)));
+      const [existing] = await db.select().from(timeOffRequests).where(and25(eq28(timeOffRequests.id, req.params.id), eq28(timeOffRequests.organizationId, approver.organizationId)));
       if (!existing) return res.status(404).json({ message: "Leave request not found" });
-      const [requester] = await db.select().from(users).where(eq27(users.id, existing.userId));
+      const [requester] = await db.select().from(users).where(eq28(users.id, existing.userId));
       if (!canApproveLeave(approver, existing, requester)) {
         return res.status(403).json({ message: "You are not authorised to approve this leave request" });
       }
@@ -55313,7 +55444,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
         updateData.approvedAt = /* @__PURE__ */ new Date();
       }
       if (status === "rejected" && rejectionReason) updateData.rejectionReason = rejectionReason;
-      const [item] = await db.update(timeOffRequests).set(updateData).where(eq27(timeOffRequests.id, req.params.id)).returning();
+      const [item] = await db.update(timeOffRequests).set(updateData).where(eq28(timeOffRequests.id, req.params.id)).returning();
       try {
         const outcome = status === "approved" ? "approved \u2705" : status === "rejected" ? "rejected \u274C" : "cancelled";
         notificationEvents.emit(NOTIFICATION_EVENTS.GENERIC, {
@@ -55337,7 +55468,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.delete("/api/time-off-requests/:id", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const [item] = await db.delete(timeOffRequests).where(and24(eq27(timeOffRequests.id, req.params.id), eq27(timeOffRequests.organizationId, user.organizationId))).returning();
+      const [item] = await db.delete(timeOffRequests).where(and25(eq28(timeOffRequests.id, req.params.id), eq28(timeOffRequests.organizationId, user.organizationId))).returning();
       if (!item) return res.status(404).json({ message: "Leave request not found" });
       res.json({ message: "Leave request deleted" });
     } catch (error) {
@@ -55391,7 +55522,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       if (metaPageAccessToken && !metaPageAccessToken.startsWith("\u2022\u2022")) {
         updates.metaPageAccessToken = metaPageAccessToken;
       }
-      await db.update(organizations3).set(updates).where(eq27(organizations3.id, user.organizationId));
+      await db.update(organizations3).set(updates).where(eq28(organizations3.id, user.organizationId));
       res.json({ message: "Meta settings saved" });
     } catch (e) {
       console.error("Meta settings PUT error:", e);
@@ -55483,7 +55614,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
   app2.get("/api/whatsapp/conversations", authenticateToken, async (req, res) => {
     try {
       const user = req.user;
-      const rows = await db.execute(sql18`
+      const rows = await db.execute(sql19`
         SELECT DISTINCT ON (contact_phone)
           contact_phone, contact_name, message_text, direction, is_aria_reply, sent_at
         FROM whatsapp_messages
@@ -55501,9 +55632,9 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const user = req.user;
       const phone = decodeURIComponent(req.params.phone).replace(/^\+/, "");
       const msgs = await db.select().from(waMessagesTable).where(
-        and24(
-          eq27(waMessagesTable.organizationId, user.organizationId),
-          eq27(waMessagesTable.contactPhone, phone)
+        and25(
+          eq28(waMessagesTable.organizationId, user.organizationId),
+          eq28(waMessagesTable.contactPhone, phone)
         )
       ).orderBy(asc(waMessagesTable.sentAt)).limit(200);
       res.json(msgs);
@@ -55517,7 +55648,7 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const user = req.user;
       const { whatsappPhone } = req.body;
       const normalized = whatsappPhone ? whatsappPhone.replace(/^\+/, "").replace(/\s/g, "") : null;
-      await db.update(users).set({ whatsappPhone: normalized, updatedAt: /* @__PURE__ */ new Date() }).where(eq27(users.id, user.id));
+      await db.update(users).set({ whatsappPhone: normalized, updatedAt: /* @__PURE__ */ new Date() }).where(eq28(users.id, user.id));
       res.json({ message: "WhatsApp phone saved", whatsappPhone: normalized });
     } catch (e) {
       console.error("WhatsApp phone save error:", e);
@@ -55528,8 +55659,8 @@ This is a test message from ARIA. Your Telegram integration is working correctly
     try {
       const user = req.user;
       const [[u], [profile]] = await Promise.all([
-        db.select({ whatsappPhone: users.whatsappPhone }).from(users).where(eq27(users.id, user.id)),
-        db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq27(userProfiles.userId, user.id))
+        db.select({ whatsappPhone: users.whatsappPhone }).from(users).where(eq28(users.id, user.id)),
+        db.select({ preferences: userProfiles.preferences }).from(userProfiles).where(eq28(userProfiles.userId, user.id))
       ]);
       const prefs = profile?.preferences || {};
       res.json({
@@ -55546,11 +55677,11 @@ This is a test message from ARIA. Your Telegram integration is working correctly
       const { notifChannel } = req.body;
       const valid = ["email", "telegram", "whatsapp", "both", "all"];
       if (!valid.includes(notifChannel)) return res.status(400).json({ message: "Invalid channel" });
-      const [existing] = await db.select().from(userProfiles).where(eq27(userProfiles.userId, user.id));
+      const [existing] = await db.select().from(userProfiles).where(eq28(userProfiles.userId, user.id));
       const currentPrefs = existing?.preferences || {};
       const newPrefs = { ...currentPrefs, notificationDeliveryChannel: notifChannel };
       if (existing) {
-        await db.update(userProfiles).set({ preferences: newPrefs }).where(eq27(userProfiles.userId, user.id));
+        await db.update(userProfiles).set({ preferences: newPrefs }).where(eq28(userProfiles.userId, user.id));
       } else {
         await db.insert(userProfiles).values({ userId: user.id, organizationId: user.organizationId, preferences: newPrefs });
       }

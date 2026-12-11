@@ -109,6 +109,19 @@ const Leads: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [showCc, setShowCc] = useState(false);
+
+  const assignLead = async (leadId: string, assignedUserId: string) => {
+    if (!assignedUserId) return;
+    try {
+      const res: any = await apiCall(`/api/leads/${leadId}`, { method: 'PATCH' as any, body: { assignedUserId }, token: token! });
+      toast.success('Lead assigned');
+      reportAssignmentEmail(res?.assignmentEmail);
+      refetch();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to assign the lead');
+    }
+  };
   const [formData, setFormData] = useState({
     clientId: '',
     industry: 'real_estate' as IndustryKey,
@@ -141,13 +154,14 @@ const Leads: React.FC = () => {
     }
     setIsSubmitting(true);
     try {
-      await apiCall('/api/leads', {
+      const created: any = await apiCall('/api/leads', {
         method: 'POST',
         body: formData,
         token: token!,
       });
       toast.success('Lead created successfully');
       setShowModal(false);
+      reportAssignmentEmail(created?.assignmentEmail);
       refetch();
     } catch (error: any) {
       if (error.message?.includes('409') || error.message?.includes('conflict') || error.message?.includes('already exists')) {
@@ -211,12 +225,20 @@ const Leads: React.FC = () => {
               Pipeline qualification tracker.
             </p>
           </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={() => setShowCc(true)}
+            style={{ padding: '8px 16px', backgroundColor: 'transparent', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px', fontSize: '8px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer' }}
+          >
+            Email CC
+          </button>
           <button
             onClick={() => setShowModal(true)}
             style={{ padding: '8px 16px', backgroundColor: '#ffffff', color: '#000000', border: 'none', borderRadius: '8px', fontSize: '8px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
           >
             <Plus size={12} /> New Lead
           </button>
+          </div>
         </div>
       </header>
 
@@ -339,7 +361,16 @@ const Leads: React.FC = () => {
                       {lead.source || '—'}
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '14px', color: 'hsl(var(--text-secondary))', borderBottom: '1px solid hsl(var(--border-subtle))' }}>
-                      {lead.assignedUserName || '—'}
+                      <select
+                        aria-label={`Assign ${lead.clientName || 'lead'}`}
+                        value={lead.assignedUserId || ''}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => assignLead(lead.id, e.target.value)}
+                        style={{ maxWidth: '170px', padding: '6px 8px', background: 'hsl(var(--surface-raised))', color: 'hsl(var(--text-primary))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)', fontSize: '13px', cursor: 'pointer' }}
+                      >
+                        <option value="" disabled>Assign to...</option>
+                        {(users || []).map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                      </select>
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '14px', color: 'hsl(var(--text-primary))', borderBottom: '1px solid hsl(var(--border-subtle))' }}>
                       {formatBudgetRange(lead, formatCurrency)}
@@ -573,6 +604,8 @@ const Leads: React.FC = () => {
       )}
       </div>
 
+      {showCc && <CcModal token={token!} onClose={() => setShowCc(false)} />}
+
       {selectedLead && (
         <LeadDetailPanel
           lead={selectedLead}
@@ -585,6 +618,50 @@ const Leads: React.FC = () => {
     </div>
   );
 };
+
+// Says whether the "assigned to you" email actually left.
+function reportAssignmentEmail(email?: { sent: boolean; cc: string[]; reason?: string }) {
+  if (!email) return;
+  if (email.sent) toast.success(email.cc.length ? `Email sent, copying ${email.cc.length}` : 'Email sent to the new owner');
+  else toast.error(`Assigned, but no email went out. ${email.reason || ''}`, { duration: 8000 });
+}
+
+// Who gets a copy of every "lead assigned" email.
+function CcModal({ token, onClose }: { token: string; onClose: () => void }) {
+  const [cc, setCc] = useState('');
+  const [state, setState] = useState<'loading' | 'ready' | 'readonly' | 'saving'>('loading');
+  useEffect(() => {
+    apiCall('/api/leads/email-settings', { token })
+      .then((r: any) => { setCc(r.cc || ''); setState(r.canEdit ? 'ready' : 'readonly'); })
+      .catch((e: any) => { toast.error(e.message || 'Could not load the CC list'); onClose(); });
+  }, []);
+  const save = async () => {
+    setState('saving');
+    try {
+      await apiCall('/api/leads/email-settings', { method: 'PUT' as any, body: { cc }, token });
+      toast.success('CC list saved');
+      onClose();
+    } catch (e: any) {
+      toast.error(e.message || 'Could not save');
+      setState('ready');
+    }
+  };
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '440px', background: 'hsl(var(--surface))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)', padding: '20px' }}>
+        <h3 style={{ margin: '0 0 6px', fontSize: '16px', color: 'hsl(var(--text-primary))' }}>Copy these people on assignment emails</h3>
+        <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'hsl(var(--text-secondary))' }}>One email address per line. They are CC'd each time a lead is assigned.</p>
+        <textarea value={cc} onChange={(e) => setCc(e.target.value.replace(/,\s*/g, '\n'))} rows={5} disabled={state !== 'ready'} placeholder="manager@company.com"
+          style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', background: 'hsl(var(--surface-raised))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)', color: 'hsl(var(--text-primary))', fontSize: '14px' }} />
+        {state === 'readonly' && <p style={{ fontSize: '12px', color: 'hsl(var(--text-secondary))' }}>Only an admin or branch manager can change this.</p>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '14px' }}>
+          <button type="button" onClick={onClose} style={{ padding: '8px 16px', background: 'hsl(var(--surface-raised))', color: 'hsl(var(--text-primary))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)', cursor: 'pointer' }}>Close</button>
+          <button type="button" onClick={save} disabled={state !== 'ready'} style={{ padding: '8px 16px', background: 'hsl(var(--primary))', color: '#fff', border: 'none', borderRadius: 'var(--radius)', cursor: 'pointer' }}>Save</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 interface LeadDetailPanelProps {
   lead: any;
@@ -902,7 +979,24 @@ function LeadDetailPanel({ lead, users, onClose, onSaved, token }: LeadDetailPan
             </div>
             <div>
               <span style={panelLabel}>Assigned Agent</span>
-              <p style={{ fontSize: '14px', color: 'hsl(var(--text-primary))', margin: 0 }}>{lead.assignedUserName || 'Unassigned'}</p>
+              <select
+                value={lead.assignedUserId || ''}
+                onChange={async (e) => {
+                  if (!e.target.value) return;
+                  try {
+                    const res: any = await apiCall(`/api/leads/${lead.id}`, { method: 'PATCH' as any, body: { assignedUserId: e.target.value }, token });
+                    toast.success('Lead assigned');
+                    reportAssignmentEmail(res?.assignmentEmail);
+                    onSaved();
+                  } catch (err: any) {
+                    toast.error(err.message || 'Failed to assign the lead');
+                  }
+                }}
+                style={{ width: '100%', padding: '6px 8px', background: 'hsl(var(--surface-raised))', color: 'hsl(var(--text-primary))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)', fontSize: '13px' }}
+              >
+                <option value="" disabled>Unassigned</option>
+                {users.map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              </select>
             </div>
           </div>
 

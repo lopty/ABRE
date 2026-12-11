@@ -5,6 +5,7 @@ const mailgun = new Mailgun(FormData);
 
 interface EmailParams {
   to: string;
+  cc?: string[];
   from: string;
   subject: string;
   text?: string;
@@ -89,6 +90,7 @@ export async function sendEmail(params: EmailParams): Promise<boolean> {
       createParams['h:In-Reply-To'] = params.inReplyTo;
       createParams['h:References'] = params.references || params.inReplyTo;
     }
+    if (params.cc?.length) createParams.cc = params.cc.filter(isValidEmail);
     const result = await mg.messages.create(process.env.MAILGUN_DOMAIN, createParams);
 
     console.log(`Email sent successfully to ${emailProvider}:`, result.id);

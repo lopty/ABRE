@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { storage } from './storage';
 import { db } from './db';
 import { eq, and, or, ne, sql } from 'drizzle-orm';
-import { 
+import {
+  leads, 
   insertClientSchema, 
   insertClientInteractionSchema,
   insertReachOutAttemptSchema,
@@ -21,6 +22,7 @@ import os from 'os';
 import path from 'path';
 import * as XLSX from 'xlsx';
 import { CRMEmailService } from './crmEmailService';
+import { sendLeadAssignedEmail, crmBaseUrl } from './leadAssignmentEmail';
 import { notificationEvents, NOTIFICATION_EVENTS } from './notificationEvents';
 
 // CRM routes will use parent app authentication
@@ -694,27 +696,21 @@ router.put('/clients/:clientId/assign', requireCRMAccess, async (req: any, res) 
     
     const client = await storage.updateClient(clientId, updateData);
     
-    // Send email notification to assignee
+    // Keep the lead in step with the contact, then email the new owner (with the CC list).
+    let assignmentEmail;
     if (userId && userId !== existingClient.assignedUserId) {
       try {
-        const assignee = await storage.getUserById(userId);
-        if (assignee && assignee.email) {
-          console.log(`📧 Sending assignment email to ${assignee.email}`);
-          await CRMEmailService.sendLeadAssignmentEmail(
-            assignee.email,
-            assignee.name,
-            client,
-            currentUser.name
-          );
-          console.log(`✅ Assignment email sent successfully to ${assignee.email}`);
-        }
-      } catch (emailError) {
-        console.error('❌ Failed to send assignment email:', emailError);
-        // Don't fail the assignment if email fails
+        await db.update(leads).set({ assignedUserId: userId, updatedAt: new Date() }).where(eq(leads.clientId, clientId));
+      } catch (e) {
+        console.error('Failed to update the lead owner:', e);
       }
+      assignmentEmail = await sendLeadAssignedEmail({
+        organizationId: currentUser.organizationId, clientId, assigneeId: userId,
+        assignerName: currentUser.name || 'your manager', baseUrl: crmBaseUrl(req),
+      });
     }
     
-    res.json(client);
+    res.json({ ...client, assignmentEmail });
   } catch (error: any) {
     console.error('Error assigning client:', error);
     res.status(500).json({ 
