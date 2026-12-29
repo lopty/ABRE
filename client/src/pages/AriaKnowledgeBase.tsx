@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SearchableSelect from '@/components/SearchableSelect';
+import { RentalContractFields, OwnerReportButton, TENANCY_STATUS_LABEL, type RentalContract } from '@/components/RentalContractDetails';
 
 interface KnowledgeItem {
   id: string;
@@ -54,6 +55,7 @@ interface RentalCheque {
   bank: string;
   amount: string;
   dueDate: string;
+  depositedDate?: string;
   status: 'pending' | 'cleared' | 'bounced';
 }
 
@@ -113,6 +115,7 @@ interface InventoryItem {
   chillerAccountNumber?: string;
   chillerProvider?: string;
   rentalCheques?: RentalCheque[];
+  rentalContract?: RentalContract | null;
   // Shared fields
   propertyInventoryList?: PropertyInventoryItem[];
   serviceFeeAmount?: string;
@@ -1462,6 +1465,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
   const [imgInput, setImgInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [rentalCheques, setRentalCheques] = useState<RentalCheque[]>(editItem?.rentalCheques || []);
+  const [rentalContract, setRentalContract] = useState<RentalContract>(editItem?.rentalContract || {});
   const [propInventory, setPropInventory] = useState<PropertyInventoryItem[]>(editItem?.propertyInventoryList || []);
   const [clientTagFilter, setClientTagFilter] = useState<'all' | 'landlord' | 'developer'>('all');
   const [clientSearch, setClientSearch] = useState('');
@@ -1555,6 +1559,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
       body.type = form.type || 'residential';
       body.images = images.filter(Boolean);
       body.rentalCheques = rentalCheques;
+      body.rentalContract = rentalContract;
       body.propertyInventoryList = propInventory;
 
       if (isEditing) {
@@ -1934,7 +1939,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                 {/* Dates */}
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Contract Expiry</label>
+                    <label className="block text-xs font-medium text-[var(--theme-text-muted)] mb-1.5 uppercase tracking-wider">Lease End / Expiry</label>
                     <input type="date" value={form.contractExpiryDate} onChange={e => updateField('contractExpiryDate', e.target.value)} className={inputClass} />
                   </div>
                   <div>
@@ -1994,7 +1999,7 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                   <div className="flex items-center justify-between mb-2">
                     <label className="block text-xs font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">Rental Cheques</label>
                     <button type="button"
-                      onClick={() => setRentalCheques(c => [...c, { chequeNumber: '', bank: '', amount: '', dueDate: '', status: 'pending' }])}
+                      onClick={() => setRentalCheques(c => [...c, { chequeNumber: '', bank: '', amount: '', dueDate: '', depositedDate: '', status: 'pending' }])}
                       className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
                       + Add Cheque
                     </button>
@@ -2004,14 +2009,16 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                   )}
                   <div className="space-y-2">
                     {rentalCheques.map((ch, idx) => (
-                      <div key={idx} className="grid grid-cols-5 gap-2 items-center">
+                      <div key={idx} className="grid grid-cols-6 gap-2 items-center">
                         <input value={ch.chequeNumber} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, chequeNumber: e.target.value} : v))}
                           placeholder="Cheque #" className={`${inputClass} text-xs`} />
                         <input value={ch.bank} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, bank: e.target.value} : v))}
                           placeholder="Bank" className={`${inputClass} text-xs`} />
                         <input type="number" value={ch.amount} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, amount: e.target.value} : v))}
                           placeholder="Amount" className={`${inputClass} text-xs`} />
-                        <input type="date" value={ch.dueDate} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, dueDate: e.target.value} : v))}
+                        <input type="date" value={ch.dueDate} title="Due date" onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, dueDate: e.target.value} : v))}
+                          className={`${inputClass} text-xs`} />
+                        <input type="date" value={ch.depositedDate || ''} title="Deposited on" onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, depositedDate: e.target.value} : v))}
                           className={`${inputClass} text-xs`} />
                         <div className="flex gap-1">
                           <select value={ch.status} onChange={e => setRentalCheques(c => c.map((v,i) => i===idx ? {...v, status: e.target.value as any} : v))}
@@ -2028,7 +2035,10 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
                       </div>
                     ))}
                   </div>
+                  {rentalCheques.length > 0 && <p className="text-[10px] text-[var(--theme-text-dim)] mt-1">Columns: cheque #, bank, amount, due date, deposited on, status</p>}
                 </div>
+
+                <RentalContractFields value={rentalContract} onChange={setRentalContract} inputClass={inputClass} />
               </div>
             </div>
           )}
@@ -2128,6 +2138,8 @@ function AddPropertyModal({ onClose, editItem }: { onClose: () => void; editItem
 }
 
 function PropertyDetailModal({ item, onClose, onEdit }: { item: InventoryItem; onClose: () => void; onEdit: (item: InventoryItem) => void }) {
+  const { user } = useAuth();
+  const rc = item.rentalContract || {};
   const images = Array.isArray(item.images) ? item.images : [];
   const features = Array.isArray(item.features) ? item.features : [];
   const tags = Array.isArray(item.tags) ? item.tags : [];
@@ -2146,6 +2158,7 @@ function PropertyDetailModal({ item, onClose, onEdit }: { item: InventoryItem; o
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {item.listingCategory === 'rental' && <OwnerReportButton property={item as any} signer={user?.name || 'Property Management Team'} />}
             <button
               onClick={() => onEdit(item)}
               className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg hover:bg-white/[0.05] text-[var(--theme-text-muted)] hover:text-[var(--theme-accent)] transition-colors"
@@ -2341,13 +2354,30 @@ function PropertyDetailModal({ item, onClose, onEdit }: { item: InventoryItem; o
           )}
 
           {/* ── RENTAL DETAILS ── */}
-          {item.listingCategory === 'rental' && (item.contractExpiryDate || item.moveInDate || item.moveOutDate || item.securityDepositAmount || item.dewaAccountNumber || item.chillerAccountNumber) && (
+          {item.listingCategory === 'rental' && (item.contractExpiryDate || item.moveInDate || item.moveOutDate || item.securityDepositAmount || item.dewaAccountNumber || item.chillerAccountNumber || rc.tenancyStatus || rc.tenantName || rc.ejariNumber || rc.annualRent) && (
             <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(59,130,246,0.2)' }}>
               <div className="px-4 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid rgba(59,130,246,0.15)', backgroundColor: 'rgba(59,130,246,0.06)' }}>
                 <ClipboardList className="w-3.5 h-3.5 text-blue-400" />
                 <p className="text-xs font-semibold text-blue-400 uppercase tracking-wider">Rental Details</p>
               </div>
               <div className="p-4 space-y-4">
+                {(rc.tenancyStatus || rc.tenantName || rc.ejariNumber || rc.annualRent || rc.leaseStartDate) && (
+                  <div className="grid grid-cols-3 gap-3">
+                    {[
+                      ['Tenancy Status', rc.tenancyStatus ? TENANCY_STATUS_LABEL[rc.tenancyStatus] : ''],
+                      ['Tenant', [rc.tenantName, rc.tenantPhone].filter(Boolean).join(' · ')],
+                      ['Ejari', rc.ejariNumber || ''],
+                      ['Lease Start', rc.leaseStartDate ? new Date(rc.leaseStartDate).toLocaleDateString('en-GB') : ''],
+                      ['Annual Rent', rc.annualRent ? `AED ${parseFloat(rc.annualRent).toLocaleString()}` : ''],
+                      ['Utilities', rc.utilitiesNote || ''],
+                    ].filter(([, v]) => v).map(([k, v]) => (
+                      <div key={k} className="bg-[var(--theme-bg-secondary)] rounded-lg px-3 py-2">
+                        <p className="text-[10px] text-[var(--theme-text-muted)] uppercase tracking-wider mb-0.5">{k}</p>
+                        <p className="text-xs font-semibold text-[var(--theme-text-primary)]">{v}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {/* Dates */}
                 {(item.contractExpiryDate || item.moveInDate || item.moveOutDate) && (
                   <div className="grid grid-cols-3 gap-3">
@@ -2416,7 +2446,7 @@ function PropertyDetailModal({ item, onClose, onEdit }: { item: InventoryItem; o
                 <table className="w-full text-xs">
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--theme-border-subtle)' }}>
-                      {['Cheque #', 'Bank', 'Amount', 'Due Date', 'Status'].map(h => (
+                      {['Cheque #', 'Bank', 'Amount', 'Due Date', 'Deposited', 'Status'].map(h => (
                         <th key={h} className="px-2 py-1.5 text-left text-[10px] font-medium text-[var(--theme-text-muted)] uppercase tracking-wider">{h}</th>
                       ))}
                     </tr>
@@ -2431,6 +2461,7 @@ function PropertyDetailModal({ item, onClose, onEdit }: { item: InventoryItem; o
                           <td className="px-2 py-2 text-[var(--theme-text-muted)]">{ch.bank || '—'}</td>
                           <td className="px-2 py-2 text-[var(--theme-text-primary)] font-medium">{ch.amount ? `AED ${parseFloat(ch.amount).toLocaleString()}` : '—'}</td>
                           <td className="px-2 py-2 text-[var(--theme-text-muted)]">{ch.dueDate ? new Date(ch.dueDate).toLocaleDateString('en-GB') : '—'}</td>
+                          <td className="px-2 py-2 text-[var(--theme-text-muted)]">{ch.depositedDate ? new Date(ch.depositedDate).toLocaleDateString('en-GB') : '—'}</td>
                           <td className="px-2 py-2">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-medium capitalize" style={{ color: stColor, backgroundColor: stBg }}>{ch.status}</span>
                           </td>

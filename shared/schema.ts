@@ -4528,6 +4528,8 @@ export const inventory = pgTable("inventory", {
   chillerAccountNumber: text("chiller_account_number"),
   chillerProvider: text("chiller_provider"),
   rentalCheques: jsonb("rental_cheques").default("[]"),
+  // Tenancy, rent collection, inspections, payouts and owner report notes (see RentalContractDetails.tsx)
+  rentalContract: jsonb("rental_contract").default("{}"),
 
   // Shared fields (rental + sale)
   propertyInventoryList: jsonb("property_inventory_list").default("[]"),

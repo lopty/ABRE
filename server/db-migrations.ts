@@ -439,6 +439,7 @@ export async function runMigrations() {
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS chiller_account_number TEXT`);
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS chiller_provider TEXT`);
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS rental_cheques JSONB DEFAULT '[]'`);
+    await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS rental_contract JSONB DEFAULT '{}'`);
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS property_inventory_list JSONB DEFAULT '[]'`);
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS service_fee_amount DECIMAL(10,2)`);
     await db.execute(sql`ALTER TABLE inventory ADD COLUMN IF NOT EXISTS service_fee_period TEXT`);
